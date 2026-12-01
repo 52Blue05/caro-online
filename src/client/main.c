@@ -7,6 +7,7 @@
 #include <stdint.h>
 #include <ctype.h>
 #include <signal.h>
+#include <errno.h>
 
 #if defined(_WIN32)
     #include <winsock2.h>
@@ -20,7 +21,6 @@
 #else
     #include <unistd.h>
     #include <fcntl.h>
-    #include <errno.h>
     #include <arpa/inet.h>
     #include <sys/socket.h>
     #include <poll.h>
@@ -81,6 +81,20 @@ typedef struct {
     proto_cmd_t         last_pending_cmd;
     uint32_t            last_req_id;
     char                pending_username[32];
+
+    /* Week 4 Leaderboard & Game Log Streaming State */
+    bool                lb_active;
+    uint32_t            lb_req_id;
+    uint32_t            lb_total;
+    uint32_t            lb_offset;
+    uint32_t            lb_expected_count;
+    uint32_t            lb_received_rows;
+
+    bool                glog_active;
+    uint32_t            glog_req_id;
+    uint32_t            glog_game_id;
+    uint32_t            glog_expected_moves;
+    uint32_t            glog_received_moves;
 } client_ctx_t;
 
 /* Volatile flag for graceful signal handling */
@@ -105,6 +119,179 @@ static char *trim_whitespace(char *str) {
         end--;
     }
     return str;
+}
+
+/* Portable C11 case-insensitive string comparison */
+static int client_strcasecmp(const char *a, const char *b) {
+    if (a == b) return 0;
+    if (!a) return -1;
+    if (!b) return 1;
+    while (*a && *b) {
+        int ca = tolower((unsigned char)*a);
+        int cb = tolower((unsigned char)*b);
+        if (ca != cb) {
+            return ca - cb;
+        }
+        a++;
+        b++;
+    }
+    return tolower((unsigned char)*a) - tolower((unsigned char)*b);
+}
+
+/* Strict non-negative uint32_t parser (digits only, no sign, no overflow) */
+static bool client_parse_strict_uint32(const char *str, uint32_t *out_val) {
+    if (!str || *str == '\0' || !out_val) {
+        return false;
+    }
+    for (const char *p = str; *p != '\0'; ++p) {
+        if (!isdigit((unsigned char)*p)) {
+            return false;
+        }
+    }
+    errno = 0;
+    char *endptr = NULL;
+    unsigned long long val = strtoull(str, &endptr, 10);
+    if (errno == ERANGE || endptr == str || *endptr != '\0' || val > UINT32_MAX) {
+        return false;
+    }
+    *out_val = (uint32_t)val;
+    return true;
+}
+
+/* Parse optional [limit] [offset] for rank/leaderboard; defaults to (10, 0) */
+static int client_parse_rank_args(const char *args, uint32_t *out_limit,
+                                  uint32_t *out_offset, char *err_buf, size_t err_sz) {
+    if (!out_limit || !out_offset) {
+        return -1;
+    }
+    *out_limit = 10;
+    *out_offset = 0;
+    if (err_buf && err_sz > 0) {
+        err_buf[0] = '\0';
+    }
+    if (!args) {
+        return 0;
+    }
+
+    const char *p = args;
+    while (*p && isspace((unsigned char)*p)) p++;
+    if (*p == '\0') {
+        return 0;
+    }
+
+    const char *tok1_start = p;
+    while (*p && !isspace((unsigned char)*p)) p++;
+    size_t tok1_len = (size_t)(p - tok1_start);
+    if (tok1_len >= 64) {
+        if (err_buf && err_sz > 0) {
+            snprintf(err_buf, err_sz, "Invalid limit argument. Usage: rank [limit] [offset]");
+        }
+        return -1;
+    }
+    char tok1[64];
+    memcpy(tok1, tok1_start, tok1_len);
+    tok1[tok1_len] = '\0';
+
+    if (!client_parse_strict_uint32(tok1, out_limit)) {
+        if (err_buf && err_sz > 0) {
+            snprintf(err_buf, err_sz,
+                     "Invalid limit '%.63s'. Usage: rank [limit] [offset] (non-negative integer)",
+                     tok1);
+        }
+        return -1;
+    }
+
+    while (*p && isspace((unsigned char)*p)) p++;
+    if (*p == '\0') {
+        return 0;
+    }
+
+    const char *tok2_start = p;
+    while (*p && !isspace((unsigned char)*p)) p++;
+    size_t tok2_len = (size_t)(p - tok2_start);
+    if (tok2_len >= 64) {
+        if (err_buf && err_sz > 0) {
+            snprintf(err_buf, err_sz, "Invalid offset argument. Usage: rank [limit] [offset]");
+        }
+        return -1;
+    }
+    char tok2[64];
+    memcpy(tok2, tok2_start, tok2_len);
+    tok2[tok2_len] = '\0';
+
+    if (!client_parse_strict_uint32(tok2, out_offset)) {
+        if (err_buf && err_sz > 0) {
+            snprintf(err_buf, err_sz,
+                     "Invalid offset '%.63s'. Usage: rank [limit] [offset] (non-negative integer)",
+                     tok2);
+        }
+        return -1;
+    }
+
+    while (*p && isspace((unsigned char)*p)) p++;
+    if (*p != '\0') {
+        if (err_buf && err_sz > 0) {
+            snprintf(err_buf, err_sz, "Too many arguments. Usage: rank [limit] [offset]");
+        }
+        return -1;
+    }
+
+    return 0;
+}
+
+/* Parse required positive uint32_t <game_id> for log command */
+static int client_parse_log_args(const char *args, uint32_t *out_game_id,
+                                 char *err_buf, size_t err_sz) {
+    if (!out_game_id) {
+        return -1;
+    }
+    *out_game_id = 0;
+    if (err_buf && err_sz > 0) {
+        err_buf[0] = '\0';
+    }
+
+    const char *p = args ? args : "";
+    while (*p && isspace((unsigned char)*p)) p++;
+    if (*p == '\0') {
+        if (err_buf && err_sz > 0) {
+            snprintf(err_buf, err_sz, "Missing game_id. Usage: log <game_id>");
+        }
+        return -1;
+    }
+
+    const char *tok1_start = p;
+    while (*p && !isspace((unsigned char)*p)) p++;
+    size_t tok1_len = (size_t)(p - tok1_start);
+    if (tok1_len >= 64) {
+        if (err_buf && err_sz > 0) {
+            snprintf(err_buf, err_sz, "Invalid game_id. Usage: log <game_id> (positive integer > 0)");
+        }
+        return -1;
+    }
+    char tok1[64];
+    memcpy(tok1, tok1_start, tok1_len);
+    tok1[tok1_len] = '\0';
+
+    while (*p && isspace((unsigned char)*p)) p++;
+    if (*p != '\0') {
+        if (err_buf && err_sz > 0) {
+            snprintf(err_buf, err_sz, "Too many arguments. Usage: log <game_id>");
+        }
+        return -1;
+    }
+
+    uint32_t gid = 0;
+    if (!client_parse_strict_uint32(tok1, &gid) || gid == 0) {
+        if (err_buf && err_sz > 0) {
+            snprintf(err_buf, err_sz,
+                     "Invalid game_id '%.63s'. Usage: log <game_id> (positive integer > 0)",
+                     tok1);
+        }
+        return -1;
+    }
+
+    *out_game_id = gid;
+    return 0;
 }
 
 /* Initialize socket subsystem (Winsock on Windows) */
@@ -425,7 +612,7 @@ static void client_display_game_over(const client_ctx_t *ctx, const char *outcom
         printf("*                       *** MATCH DRAW ***                           *\n");
         printf("*  Match #%-6u ended in a DRAW                                       *\n", ctx->current_game_id);
         printf("*  Reason: %-58s*\n", reason ? reason : "Draw agreement or full board");
-    } else if (ctx->logged_in && winner_name && strcmp(winner_name, ctx->username) == 0) {
+    } else if (ctx->logged_in && winner_name && client_strcasecmp(winner_name, ctx->username) == 0) {
         printf("*                        *** YOU WON! ***                            *\n");
         printf("*  Congratulations, %-15s! You won Match #%-6u             *\n", ctx->username, ctx->current_game_id);
         printf("*  Reason: %-58s*\n", reason ? reason : "Victory condition met");
@@ -537,6 +724,12 @@ static void client_print_help(const client_ctx_t *ctx) {
         printf("    resign                         : Forfeit current match\n");
     }
 
+    if (ctx && ctx->logged_in) {
+        printf("  Ranking & Match History Commands:\n");
+        printf("    rank [limit] [offset]          : Show player rankings (alias: leaderboard)\n");
+        printf("    log <game_id>                  : View move-by-move log of a match\n");
+    }
+
     printf("  General Commands:\n");
     printf("    help / ?                       : Show this context-sensitive help\n");
     printf("    ping <msg>                     : Ping the server to test connection\n");
@@ -579,10 +772,11 @@ static void client_display_server_message(client_ctx_t *ctx, const char *payload
 
             client_display_error(code, err_text);
 
-            /* Reset invite state on invite error / timeout */
+            /* Reset invite state on invite error / timeout / server DB error */
             if (ctx->state == CLI_STATE_IN_INVITE) {
                 if (code == ERR_INVITE_EXPIRED || code == ERR_INVITE_INVALID ||
-                    code == ERR_USER_BUSY || code == ERR_USER_NOT_FOUND) {
+                    code == ERR_USER_BUSY || code == ERR_USER_NOT_FOUND ||
+                    code == ERR_DATABASE || code == ERR_INTERNAL_SERVER) {
                     ctx->state = ctx->logged_in ? CLI_STATE_IN_LOBBY : CLI_STATE_UNAUTHENTICATED;
                     ctx->pending_invite_id = 0;
                     ctx->pending_user[0] = '\0';
@@ -592,6 +786,13 @@ static void client_display_server_message(client_ctx_t *ctx, const char *payload
             if (ctx->last_pending_cmd != CMD_UNKNOWN) {
                 ctx->last_pending_cmd = CMD_UNKNOWN;
             }
+            if (ctx->lb_active && (msg.request_id == 0 || msg.request_id == ctx->lb_req_id)) {
+                ctx->lb_active = false;
+            }
+            if (ctx->glog_active && (msg.request_id == 0 || msg.request_id == ctx->glog_req_id)) {
+                ctx->glog_active = false;
+            }
+            fflush(stdout);
             break;
         }
 
@@ -780,11 +981,176 @@ static void client_display_server_message(client_ctx_t *ctx, const char *payload
             break;
         }
 
+        case CMD_LEADERBOARD_HDR: {
+            ctx->lb_active = true;
+            ctx->lb_req_id = msg.request_id;
+            ctx->lb_total = msg.data.leaderboard_hdr.total;
+            ctx->lb_offset = msg.data.leaderboard_hdr.offset;
+            ctx->lb_expected_count = msg.data.leaderboard_hdr.count;
+            ctx->lb_received_rows = 0;
+
+            printf("\n======================================================================\n");
+            printf("  LEADERBOARD (Total: %u | Offset: %u | Showing: %u)\n",
+                   (unsigned int)ctx->lb_total,
+                   (unsigned int)ctx->lb_offset,
+                   (unsigned int)ctx->lb_expected_count);
+            printf("======================================================================\n");
+            if (ctx->lb_expected_count == 0) {
+                printf("  (No leaderboard entries in this range)\n");
+            } else {
+                printf("  %-6s | %-24s | %-6s | %-5s | %-5s | %-5s\n",
+                       "Rank", "Username", "Points", "W", "D", "L");
+                printf("----------------------------------------------------------------------\n");
+            }
+            fflush(stdout);
+            break;
+        }
+
+        case CMD_LEADERBOARD_ROW: {
+            if (ctx->lb_active && msg.request_id == ctx->lb_req_id) {
+                ctx->lb_received_rows++;
+            }
+            printf("  #%-5u | %-24s | %-6u | %-5u | %-5u | %-5u\n",
+                   (unsigned int)msg.data.leaderboard_row.rank,
+                   msg.data.leaderboard_row.username,
+                   (unsigned int)msg.data.leaderboard_row.points,
+                   (unsigned int)msg.data.leaderboard_row.wins,
+                   (unsigned int)msg.data.leaderboard_row.draws,
+                   (unsigned int)msg.data.leaderboard_row.losses);
+            fflush(stdout);
+            break;
+        }
+
+        case CMD_LEADERBOARD_END: {
+            uint32_t shown = msg.data.leaderboard_end.count;
+            printf("----------------------------------------------------------------------\n");
+            if (ctx->lb_active && msg.request_id == ctx->lb_req_id) {
+                if (ctx->lb_total == 0) {
+                    printf("  Leaderboard is empty (0 players).\n");
+                } else if (shown == 0) {
+                    printf("  Showing 0 of %u players (offset %u).\n",
+                           (unsigned int)ctx->lb_total,
+                           (unsigned int)ctx->lb_offset);
+                } else {
+                    uint32_t start_rank = ctx->lb_offset + 1;
+                    uint32_t end_rank = ctx->lb_offset + shown;
+                    printf("  Showing %u of %u players (ranks %u-%u).\n",
+                           (unsigned int)shown,
+                           (unsigned int)ctx->lb_total,
+                           (unsigned int)start_rank,
+                           (unsigned int)end_rank);
+                }
+                ctx->lb_active = false;
+            } else {
+                printf("  End of Leaderboard (%u entries).\n", (unsigned int)shown);
+            }
+            printf("======================================================================\n\n");
+            fflush(stdout);
+            break;
+        }
+
+        case CMD_GAME_LOG_HDR: {
+            ctx->glog_active = true;
+            ctx->glog_req_id = msg.request_id;
+            ctx->glog_game_id = msg.game_id;
+            ctx->glog_expected_moves = msg.data.game_log_hdr.total_moves;
+            ctx->glog_received_moves = 0;
+
+            const char *title = (msg.request_id == 0) ? "END-OF-GAME LOG" : "GAME LOG";
+            const char *outcome = msg.data.game_log_hdr.outcome[0] ? msg.data.game_log_hdr.outcome : "NONE";
+            const char *winner = msg.data.game_log_hdr.winner[0] ? msg.data.game_log_hdr.winner : "NONE";
+            const char *reason = msg.data.game_log_hdr.reason[0] ? msg.data.game_log_hdr.reason : "NONE";
+
+            printf("\n======================================================================\n");
+            printf("  %s | Match #%u\n", title, (unsigned int)msg.game_id);
+            printf("======================================================================\n");
+            printf("  Players     : %s [X]  vs  %s [O]\n",
+                   msg.data.game_log_hdr.player_x,
+                   msg.data.game_log_hdr.player_o);
+            printf("  Status      : %s | Outcome: %s\n",
+                   msg.data.game_log_hdr.status,
+                   outcome);
+            printf("  Winner      : %s | Reason: %s\n",
+                   winner,
+                   reason);
+            printf("  Total Moves : %u\n",
+                   (unsigned int)msg.data.game_log_hdr.total_moves);
+            printf("----------------------------------------------------------------------\n");
+            if (msg.data.game_log_hdr.total_moves == 0) {
+                printf("  (No moves recorded in this match)\n");
+            } else {
+                printf("  %-4s | %-5s | %-20s | %-10s | %s\n",
+                       "Seq", "Stone", "Player", "Coord", "Timestamp");
+                printf("----------------------------------------------------------------------\n");
+            }
+            fflush(stdout);
+            break;
+        }
+
+        case CMD_GAME_LOG_MOVE: {
+            if (ctx->glog_active &&
+                msg.request_id == ctx->glog_req_id &&
+                msg.game_id == ctx->glog_game_id) {
+                ctx->glog_received_moves++;
+            }
+            char coord_buf[32];
+            snprintf(coord_buf, sizeof(coord_buf), "(%d, %d)", msg.move_row, msg.move_col);
+            printf("  #%-3u | %-5s | %-20s | %-10s | %s\n",
+                   (unsigned int)msg.seq,
+                   msg.data.game_log_move.stone,
+                   msg.data.game_log_move.username,
+                   coord_buf,
+                   msg.data.game_log_move.created_at);
+            fflush(stdout);
+            break;
+        }
+
+        case CMD_GAME_LOG_END: {
+            printf("----------------------------------------------------------------------\n");
+            printf("  End of Game Log (Match #%u, %u moves)\n",
+                   (unsigned int)msg.game_id,
+                   (unsigned int)msg.data.game_log_end.total_moves);
+            printf("======================================================================\n\n");
+            if (ctx->glog_active &&
+                msg.request_id == ctx->glog_req_id &&
+                msg.game_id == ctx->glog_game_id) {
+                ctx->glog_active = false;
+            }
+            fflush(stdout);
+            break;
+        }
+
+        case CMD_STATS_UPDATE: {
+            if (ctx->logged_in && msg.data.stats_update.user_id == ctx->user_id) {
+                ctx->points = (int)msg.data.stats_update.points;
+                ctx->wins   = (int)msg.data.stats_update.wins;
+                ctx->draws  = (int)msg.data.stats_update.draws;
+                ctx->losses = (int)msg.data.stats_update.losses;
+                printf("\n[STATS UPDATED] %s (UID: %u) -> Points: %u | Wins: %u | Draws: %u | Losses: %u\n",
+                       ctx->username[0] ? ctx->username : "Player",
+                       (unsigned int)msg.data.stats_update.user_id,
+                       (unsigned int)msg.data.stats_update.points,
+                       (unsigned int)msg.data.stats_update.wins,
+                       (unsigned int)msg.data.stats_update.draws,
+                       (unsigned int)msg.data.stats_update.losses);
+            } else {
+                printf("\n[STATS UPDATE] UID: %u -> Points: %u | Wins: %u | Draws: %u | Losses: %u\n",
+                       (unsigned int)msg.data.stats_update.user_id,
+                       (unsigned int)msg.data.stats_update.points,
+                       (unsigned int)msg.data.stats_update.wins,
+                       (unsigned int)msg.data.stats_update.draws,
+                       (unsigned int)msg.data.stats_update.losses);
+            }
+            fflush(stdout);
+            break;
+        }
+
         default: {
             printf("\n[SERVER] %s\n", msg.raw_payload);
             break;
         }
     }
+    fflush(stdout);
 }
 
 /* ------------------------------------------------------------------------- */
@@ -1076,6 +1442,68 @@ static int client_dispatch_user_input(client_ctx_t *ctx, char *line, bool *out_r
         return 0;
     }
 
+    /* 14b. rank [limit] [offset] / leaderboard [limit] [offset] */
+    bool is_rank = (strncmp(cmd, "rank", 4) == 0 &&
+                    (cmd[4] == ' ' || cmd[4] == '\t' || cmd[4] == '\0'));
+    bool is_leaderboard = (strncmp(cmd, "leaderboard", 11) == 0 &&
+                           (cmd[11] == ' ' || cmd[11] == '\t' || cmd[11] == '\0'));
+    if (is_rank || is_leaderboard) {
+        if (!ctx->logged_in) {
+            printf("[!] Please log in first: 'login <username> <password>'.\n");
+            fflush(stdout);
+            return 0;
+        }
+        const char *args = is_rank ? (cmd + 4) : (cmd + 11);
+        uint32_t limit = 10;
+        uint32_t offset = 0;
+        char err_buf[256];
+        if (client_parse_rank_args(args, &limit, &offset, err_buf, sizeof(err_buf)) < 0) {
+            printf("[!] %s\n", err_buf);
+            fflush(stdout);
+            return 0;
+        }
+        uint32_t req_id = ++ctx->req_id_counter;
+        char payload[128];
+        snprintf(payload, sizeof(payload), "GET_LEADERBOARD\t%u\t%u\t%u\n",
+                 (unsigned int)req_id, (unsigned int)limit, (unsigned int)offset);
+        if (client_send_msg(ctx->sock_fd, payload) == 0) {
+            printf("[*] Requesting leaderboard (limit=%u, offset=%u)...\n",
+                   (unsigned int)limit, (unsigned int)offset);
+        } else {
+            fprintf(stderr, "[-] Failed to request leaderboard.\n");
+        }
+        fflush(stdout);
+        return 0;
+    }
+
+    /* 14c. log <game_id> */
+    if (strncmp(cmd, "log", 3) == 0 &&
+        (cmd[3] == ' ' || cmd[3] == '\t' || cmd[3] == '\0')) {
+        if (!ctx->logged_in) {
+            printf("[!] Please log in first: 'login <username> <password>'.\n");
+            fflush(stdout);
+            return 0;
+        }
+        uint32_t gid = 0;
+        char err_buf[256];
+        if (client_parse_log_args(cmd + 3, &gid, err_buf, sizeof(err_buf)) < 0) {
+            printf("[!] %s\n", err_buf);
+            fflush(stdout);
+            return 0;
+        }
+        uint32_t req_id = ++ctx->req_id_counter;
+        char payload[96];
+        snprintf(payload, sizeof(payload), "GET_GAME_LOG\t%u\t%u\n",
+                 (unsigned int)req_id, (unsigned int)gid);
+        if (client_send_msg(ctx->sock_fd, payload) == 0) {
+            printf("[*] Requesting game log for Match #%u...\n", (unsigned int)gid);
+        } else {
+            fprintf(stderr, "[-] Failed to request game log.\n");
+        }
+        fflush(stdout);
+        return 0;
+    }
+
     /* 15. move <row> <col> or direct coordinates */
     bool is_explicit_move = (strncmp(cmd, "move", 4) == 0 && (cmd[4] == ' ' || cmd[4] == '\t'));
     bool is_implicit_move = (ctx->state == CLI_STATE_IN_GAME &&
@@ -1240,7 +1668,7 @@ static int client_run_interactive_loop(const char *host, int port) {
                     rx_len -= consumed;
                 }
 
-                if (running && any_msg_displayed) {
+                if (running && any_msg_displayed && !ctx.lb_active && !ctx.glog_active) {
                     client_print_prompt(&ctx);
                 }
             } else if (n == 0) {
@@ -1314,7 +1742,7 @@ static int client_run_interactive_loop(const char *host, int port) {
                     rx_len -= consumed;
                 }
 
-                if (running && any_msg_displayed) {
+                if (running && any_msg_displayed && !ctx.lb_active && !ctx.glog_active) {
                     client_print_prompt(&ctx);
                 }
             } else if (n == 0) {
@@ -1641,8 +2069,276 @@ static int client_run_self_test(void) {
     }
     printf("[+] Test 9 passed: client state machine transitions cleanly through all phases\n");
 
+    /* Test 10: Week 4 strict argument parsing, case-insensitive compare & dispatch framing */
+    if (client_strcasecmp("Alice", "aLiCe") != 0 ||
+        client_strcasecmp("Alice", "Bob") == 0 ||
+        client_strcasecmp("Alice", "Alice2") == 0) {
+        fprintf(stderr, "[-] Test 10a failed: client_strcasecmp\n");
+        return 1;
+    }
+    uint32_t u32_val = 0;
+    if (!client_parse_strict_uint32("0", &u32_val) || u32_val != 0 ||
+        !client_parse_strict_uint32("4294967295", &u32_val) || u32_val != UINT32_MAX ||
+        client_parse_strict_uint32(NULL, &u32_val) ||
+        client_parse_strict_uint32("", &u32_val) ||
+        client_parse_strict_uint32("-1", &u32_val) ||
+        client_parse_strict_uint32("+1", &u32_val) ||
+        client_parse_strict_uint32("12abc", &u32_val) ||
+        client_parse_strict_uint32("4294967296", &u32_val)) {
+        fprintf(stderr, "[-] Test 10b failed: client_parse_strict_uint32\n");
+        return 1;
+    }
+    uint32_t lb_lim = 0, lb_off = 0, gid_val = 0;
+    char err_buf[256];
+    if (client_parse_rank_args("", &lb_lim, &lb_off, err_buf, sizeof(err_buf)) != 0 ||
+        lb_lim != 10 || lb_off != 0 ||
+        client_parse_rank_args("  25 ", &lb_lim, &lb_off, err_buf, sizeof(err_buf)) != 0 ||
+        lb_lim != 25 || lb_off != 0 ||
+        client_parse_rank_args("5 10", &lb_lim, &lb_off, err_buf, sizeof(err_buf)) != 0 ||
+        lb_lim != 5 || lb_off != 10 ||
+        client_parse_rank_args("0 0", &lb_lim, &lb_off, err_buf, sizeof(err_buf)) != 0 ||
+        lb_lim != 0 || lb_off != 0) {
+        fprintf(stderr, "[-] Test 10c failed: client_parse_rank_args valid inputs\n");
+        return 1;
+    }
+    if (client_parse_rank_args("-1", &lb_lim, &lb_off, err_buf, sizeof(err_buf)) == 0 ||
+        client_parse_rank_args("abc", &lb_lim, &lb_off, err_buf, sizeof(err_buf)) == 0 ||
+        client_parse_rank_args("10 -5", &lb_lim, &lb_off, err_buf, sizeof(err_buf)) == 0 ||
+        client_parse_rank_args("10 20 30", &lb_lim, &lb_off, err_buf, sizeof(err_buf)) == 0 ||
+        client_parse_rank_args("4294967296", &lb_lim, &lb_off, err_buf, sizeof(err_buf)) == 0) {
+        fprintf(stderr, "[-] Test 10d failed: client_parse_rank_args invalid inputs\n");
+        return 1;
+    }
+    if (client_parse_log_args("42", &gid_val, err_buf, sizeof(err_buf)) != 0 || gid_val != 42 ||
+        client_parse_log_args(" 7 ", &gid_val, err_buf, sizeof(err_buf)) != 0 || gid_val != 7 ||
+        client_parse_log_args("", &gid_val, err_buf, sizeof(err_buf)) == 0 ||
+        client_parse_log_args("0", &gid_val, err_buf, sizeof(err_buf)) == 0 ||
+        client_parse_log_args("-5", &gid_val, err_buf, sizeof(err_buf)) == 0 ||
+        client_parse_log_args("abc", &gid_val, err_buf, sizeof(err_buf)) == 0 ||
+        client_parse_log_args("1 2", &gid_val, err_buf, sizeof(err_buf)) == 0 ||
+        client_parse_log_args("4294967296", &gid_val, err_buf, sizeof(err_buf)) == 0) {
+        fprintf(stderr, "[-] Test 10e failed: client_parse_log_args\n");
+        return 1;
+    }
+#if !defined(_WIN32)
+    {
+        int sv[2];
+        if (socketpair(AF_UNIX, SOCK_STREAM, 0, sv) != 0) {
+            fprintf(stderr, "[-] Test 10f failed: socketpair\n");
+            return 1;
+        }
+        client_ctx_t dctx;
+        client_ctx_init(&dctx, sv[0]);
+        bool d_running = true;
+        char cmd_buf[128];
+
+        /* Pre-login gating: must not send anything */
+        snprintf(cmd_buf, sizeof(cmd_buf), "rank");
+        client_dispatch_user_input(&dctx, cmd_buf, &d_running);
+        snprintf(cmd_buf, sizeof(cmd_buf), "log 1");
+        client_dispatch_user_input(&dctx, cmd_buf, &d_running);
+
+        uint8_t sock_rx[2048];
+        ssize_t n_pre = recv(sv[1], sock_rx, sizeof(sock_rx), MSG_DONTWAIT);
+        if (n_pre >= 0 || (errno != EAGAIN && errno != EWOULDBLOCK)) {
+            socket_close(sv[0]);
+            socket_close(sv[1]);
+            fprintf(stderr, "[-] Test 10g failed: pre-login rank/log sent wire data\n");
+            return 1;
+        }
+
+        /* Logged-in dispatch (even in CLI_STATE_IN_GAME, before is_implicit_move) */
+        dctx.logged_in = true;
+        dctx.state = CLI_STATE_IN_GAME;
+        dctx.current_game_id = 55;
+        dctx.last_pending_cmd = CMD_UNKNOWN;
+
+        snprintf(cmd_buf, sizeof(cmd_buf), "rank -1");
+        client_dispatch_user_input(&dctx, cmd_buf, &d_running);
+        snprintf(cmd_buf, sizeof(cmd_buf), "log 0");
+        client_dispatch_user_input(&dctx, cmd_buf, &d_running);
+        snprintf(cmd_buf, sizeof(cmd_buf), "log abc");
+        client_dispatch_user_input(&dctx, cmd_buf, &d_running);
+        if (recv(sv[1], sock_rx, sizeof(sock_rx), MSG_DONTWAIT) >= 0) {
+            socket_close(sv[0]);
+            socket_close(sv[1]);
+            fprintf(stderr, "[-] Test 10h failed: invalid rank/log sent wire data\n");
+            return 1;
+        }
+
+        snprintf(cmd_buf, sizeof(cmd_buf), "rank");
+        client_dispatch_user_input(&dctx, cmd_buf, &d_running);
+        snprintf(cmd_buf, sizeof(cmd_buf), "leaderboard 5 10");
+        client_dispatch_user_input(&dctx, cmd_buf, &d_running);
+        snprintf(cmd_buf, sizeof(cmd_buf), "log 42");
+        client_dispatch_user_input(&dctx, cmd_buf, &d_running);
+
+        if (dctx.last_pending_cmd != CMD_UNKNOWN) {
+            socket_close(sv[0]);
+            socket_close(sv[1]);
+            fprintf(stderr, "[-] Test 10i failed: last_pending_cmd mutated\n");
+            return 1;
+        }
+
+        ssize_t n_got = recv(sv[1], sock_rx, sizeof(sock_rx), MSG_DONTWAIT);
+        if (n_got <= 0) {
+            socket_close(sv[0]);
+            socket_close(sv[1]);
+            fprintf(stderr, "[-] Test 10j failed: expected framed messages on socketpair\n");
+            return 1;
+        }
+
+        size_t rx_off = 0;
+        const char *expected_cmds[3] = {
+            "GET_LEADERBOARD\t1001\t10\t0\n",
+            "GET_LEADERBOARD\t1002\t5\t10\n",
+            "GET_GAME_LOG\t1003\t42\n"
+        };
+        for (int k = 0; k < 3; ++k) {
+            char out_p[PROTO_MAX_PAYLOAD_SIZE + 1];
+            size_t out_len = 0, cons = 0;
+            if (protocol_unpack_frame(sock_rx + rx_off, (size_t)n_got - rx_off,
+                                      out_p, sizeof(out_p), &out_len, &cons) != PROTO_OK ||
+                strcmp(out_p, expected_cmds[k]) != 0) {
+                socket_close(sv[0]);
+                socket_close(sv[1]);
+                fprintf(stderr, "[-] Test 10k failed: frame %d mismatch ('%s')\n", k, out_p);
+                return 1;
+            }
+            rx_off += cons;
+        }
+        socket_close(sv[0]);
+        socket_close(sv[1]);
+    }
+#endif
+    printf("[+] Test 10 passed: Week 4 rank/log arg parsing, validation & wire framing\n");
+
+    /* Test 11: CMD_LEADERBOARD_HDR/ROW/END and CMD_ERR stream/invite recovery */
+    {
+        client_ctx_t lctx;
+        client_ctx_init(&lctx, -1);
+        lctx.logged_in = true;
+        lctx.state = CLI_STATE_IN_LOBBY;
+
+        const char *lb_hdr = "LEADERBOARD_HDR\t1001\t2\t0\t2\n";
+        const char *lb_r1  = "LEADERBOARD_ROW\t1001\t1\talice\t6\t2\t0\t0\n";
+        const char *lb_r2  = "LEADERBOARD_ROW\t1001\t2\tbob\t1\t0\t1\t1\n";
+        const char *lb_end = "LEADERBOARD_END\t1001\t2\n";
+
+        client_display_server_message(&lctx, lb_hdr, strlen(lb_hdr));
+        if (!lctx.lb_active || lctx.lb_req_id != 1001 || lctx.lb_total != 2 || lctx.lb_expected_count != 2) {
+            fprintf(stderr, "[-] Test 11a failed: CMD_LEADERBOARD_HDR state\n");
+            return 1;
+        }
+        client_display_server_message(&lctx, lb_r1, strlen(lb_r1));
+        client_display_server_message(&lctx, lb_r2, strlen(lb_r2));
+        if (!lctx.lb_active || lctx.lb_received_rows != 2) {
+            fprintf(stderr, "[-] Test 11b failed: CMD_LEADERBOARD_ROW count\n");
+            return 1;
+        }
+        client_display_server_message(&lctx, lb_end, strlen(lb_end));
+        if (lctx.lb_active) {
+            fprintf(stderr, "[-] Test 11c failed: CMD_LEADERBOARD_END did not clear lb_active\n");
+            return 1;
+        }
+
+        const char *lb_empty_hdr = "LEADERBOARD_HDR\t1002\t0\t0\t0\n";
+        const char *lb_empty_end = "LEADERBOARD_END\t1002\t0\n";
+        client_display_server_message(&lctx, lb_empty_hdr, strlen(lb_empty_hdr));
+        client_display_server_message(&lctx, lb_empty_end, strlen(lb_empty_end));
+        if (lctx.lb_active || lctx.lb_received_rows != 0) {
+            fprintf(stderr, "[-] Test 11d failed: empty leaderboard handling\n");
+            return 1;
+        }
+
+        /* Invite + stream recovery on ERR_DATABASE (501) */
+        lctx.state = CLI_STATE_IN_INVITE;
+        lctx.pending_invite_id = 88;
+        lctx.lb_active = true;
+        lctx.lb_req_id = 1003;
+        const char *err_db = "ERR\t1003\t501\tDatabase busy\n";
+        client_display_server_message(&lctx, err_db, strlen(err_db));
+        if (lctx.state != CLI_STATE_IN_LOBBY || lctx.lb_active) {
+            fprintf(stderr, "[-] Test 11e failed: ERR_DATABASE recovery\n");
+            return 1;
+        }
+    }
+    printf("[+] Test 11 passed: CMD_LEADERBOARD_* streaming & ERR recovery\n");
+
+    /* Test 12: CMD_GAME_LOG_HDR/MOVE/END (both req_id=0 auto-push & req_id>0 query) */
+    {
+        client_ctx_t gctx;
+        client_ctx_init(&gctx, -1);
+        gctx.logged_in = true;
+        gctx.state = CLI_STATE_IN_LOBBY;
+
+        const char *gl_push_hdr = "GAME_LOG_HDR\t0\t77\talice\tbob\tFINISHED\tWIN\talice\tRESIGN\t2\n";
+        const char *gl_push_m1  = "GAME_LOG_MOVE\t0\t77\t1\tX\talice\t7\t7\t2026-11-30T05:00:00Z\n";
+        const char *gl_push_m2  = "GAME_LOG_MOVE\t0\t77\t2\tO\tbob\t7\t8\t2026-11-30T05:00:05Z\n";
+        const char *gl_push_end = "GAME_LOG_END\t0\t77\t2\n";
+
+        client_display_server_message(&gctx, gl_push_hdr, strlen(gl_push_hdr));
+        if (!gctx.glog_active || gctx.glog_req_id != 0 || gctx.glog_game_id != 77) {
+            fprintf(stderr, "[-] Test 12a failed: CMD_GAME_LOG_HDR push state\n");
+            return 1;
+        }
+        client_display_server_message(&gctx, gl_push_m1, strlen(gl_push_m1));
+        client_display_server_message(&gctx, gl_push_m2, strlen(gl_push_m2));
+        if (!gctx.glog_active || gctx.glog_received_moves != 2) {
+            fprintf(stderr, "[-] Test 12b failed: CMD_GAME_LOG_MOVE count\n");
+            return 1;
+        }
+        client_display_server_message(&gctx, gl_push_end, strlen(gl_push_end));
+        if (gctx.glog_active) {
+            fprintf(stderr, "[-] Test 12c failed: CMD_GAME_LOG_END push did not clear glog_active\n");
+            return 1;
+        }
+
+        const char *gl_qry_hdr = "GAME_LOG_HDR\t1005\t88\talice\tbob\tINTERRUPTED\tABORTED\tNONE\tSERVER_CRASH\t0\n";
+        const char *gl_qry_end = "GAME_LOG_END\t1005\t88\t0\n";
+        client_display_server_message(&gctx, gl_qry_hdr, strlen(gl_qry_hdr));
+        if (!gctx.glog_active || gctx.glog_req_id != 1005 || gctx.glog_game_id != 88) {
+            fprintf(stderr, "[-] Test 12d failed: CMD_GAME_LOG_HDR query state\n");
+            return 1;
+        }
+        client_display_server_message(&gctx, gl_qry_end, strlen(gl_qry_end));
+        if (gctx.glog_active) {
+            fprintf(stderr, "[-] Test 12e failed: CMD_GAME_LOG_END query did not clear glog_active\n");
+            return 1;
+        }
+    }
+    printf("[+] Test 12 passed: CMD_GAME_LOG_* push (req_id=0) & query (req_id>0)\n");
+
+    /* Test 13: CMD_STATS_UPDATE updates matching logged-in user only */
+    {
+        client_ctx_t sctx;
+        client_ctx_init(&sctx, -1);
+        sctx.logged_in = true;
+        sctx.user_id = 7;
+        snprintf(sctx.username, sizeof(sctx.username), "alice");
+        sctx.points = 0;
+        sctx.wins = 0;
+        sctx.draws = 0;
+        sctx.losses = 0;
+
+        const char *other_stats = "STATS_UPDATE\t99\t10\t3\t1\t0\n";
+        client_display_server_message(&sctx, other_stats, strlen(other_stats));
+        if (sctx.points != 0 || sctx.wins != 0 || sctx.draws != 0 || sctx.losses != 0) {
+            fprintf(stderr, "[-] Test 13a failed: mismatched user_id modified stats\n");
+            return 1;
+        }
+
+        const char *my_stats = "STATS_UPDATE\t7\t4\t1\t1\t2\n";
+        client_display_server_message(&sctx, my_stats, strlen(my_stats));
+        if (sctx.points != 4 || sctx.wins != 1 || sctx.draws != 1 || sctx.losses != 2) {
+            fprintf(stderr, "[-] Test 13b failed: matching user_id did not update stats\n");
+            return 1;
+        }
+    }
+    printf("[+] Test 13 passed: CMD_STATS_UPDATE updates local player stats accurately\n");
+
     printf("======================================================================\n");
-    printf("[+] All client self-tests passed (9/9)\n");
+    printf("[+] All client self-tests passed (13/13)\n");
     printf("======================================================================\n");
     return 0;
 }

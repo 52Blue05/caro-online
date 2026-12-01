@@ -33,6 +33,13 @@ static const cmd_map_t CMD_TABLE[] = {
     { CMD_GAME_OVER,        "GAME_OVER" },
     { CMD_GET_LEADERBOARD,  "GET_LEADERBOARD" },
     { CMD_GET_GAME_LOG,     "GET_GAME_LOG" },
+    { CMD_LEADERBOARD_HDR,  "LEADERBOARD_HDR" },
+    { CMD_LEADERBOARD_ROW,  "LEADERBOARD_ROW" },
+    { CMD_LEADERBOARD_END,  "LEADERBOARD_END" },
+    { CMD_GAME_LOG_HDR,     "GAME_LOG_HDR" },
+    { CMD_GAME_LOG_MOVE,    "GAME_LOG_MOVE" },
+    { CMD_GAME_LOG_END,     "GAME_LOG_END" },
+    { CMD_STATS_UPDATE,     "STATS_UPDATE" },
     { CMD_UNKNOWN,          NULL }
 };
 
@@ -268,6 +275,44 @@ static bool parse_strict_uint32(const char *str, uint32_t *out_val) {
     return true;
 }
 
+static bool has_invalid_delim(const char *s) {
+    if (!s) {
+        return false;
+    }
+    for (const char *p = s; *p != '\0'; ++p) {
+        if (*p == '\t' || *p == '\r' || *p == '\n') {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void copy_str_field(char *dst, size_t dst_sz, const char *src) {
+    if (!dst || dst_sz == 0) {
+        return;
+    }
+    if (!src) {
+        dst[0] = '\0';
+        return;
+    }
+    size_t len = strlen(src);
+    if (len >= dst_sz) {
+        len = dst_sz - 1;
+    }
+    memcpy(dst, src, len);
+    dst[len] = '\0';
+}
+
+static int check_formatted_payload(int written, size_t max_out) {
+    if (written < 0 || (size_t)written >= max_out) {
+        return PROTO_ERR_BUFFER_OVERFLOW;
+    }
+    if ((size_t)written > PROTO_MAX_PAYLOAD_SIZE) {
+        return PROTO_ERR_PAYLOAD_TOO_LARGE;
+    }
+    return PROTO_OK;
+}
+
 int protocol_parse_msg(const char *payload, size_t payload_len, protocol_msg_t *msg) {
     if (!payload || !msg) {
         return PROTO_ERR_INVALID_PARAM;
@@ -381,13 +426,174 @@ int protocol_parse_msg(const char *payload, size_t payload_len, protocol_msg_t *
 
         case CMD_OK:
         case CMD_GET_ONLINE:
-        case CMD_ONLINE_LIST:
-        case CMD_GET_LEADERBOARD:
-        case CMD_GET_GAME_LOG: {
+        case CMD_ONLINE_LIST: {
             if (msg->token_count >= 2) {
                 if (!parse_strict_uint32(msg->tokens[1], &msg->request_id)) {
                     return PROTO_ERR_INVALID_PARAM;
                 }
+            }
+            break;
+        }
+
+        case CMD_GET_LEADERBOARD: {
+            if (msg->token_count < 2) {
+                return PROTO_ERR_INVALID_PARAM;
+            }
+            if (!parse_strict_uint32(msg->tokens[1], &msg->request_id)) {
+                return PROTO_ERR_INVALID_PARAM;
+            }
+            msg->data.get_leaderboard.limit = 10;
+            msg->data.get_leaderboard.offset = 0;
+            if (msg->token_count >= 3) {
+                if (!parse_strict_uint32(msg->tokens[2], &msg->data.get_leaderboard.limit)) {
+                    return PROTO_ERR_INVALID_PARAM;
+                }
+            }
+            if (msg->token_count >= 4) {
+                if (!parse_strict_uint32(msg->tokens[3], &msg->data.get_leaderboard.offset)) {
+                    return PROTO_ERR_INVALID_PARAM;
+                }
+            }
+            break;
+        }
+
+        case CMD_GET_GAME_LOG: {
+            if (msg->token_count < 3) {
+                return PROTO_ERR_INVALID_PARAM;
+            }
+            if (!parse_strict_uint32(msg->tokens[1], &msg->request_id)) {
+                return PROTO_ERR_INVALID_PARAM;
+            }
+            if (!parse_strict_uint32(msg->tokens[2], &msg->game_id) || msg->game_id == 0) {
+                return PROTO_ERR_INVALID_PARAM;
+            }
+            break;
+        }
+
+        case CMD_LEADERBOARD_HDR: {
+            if (msg->token_count < 5) {
+                return PROTO_ERR_INVALID_PARAM;
+            }
+            if (!parse_strict_uint32(msg->tokens[1], &msg->request_id) ||
+                !parse_strict_uint32(msg->tokens[2], &msg->data.leaderboard_hdr.total) ||
+                !parse_strict_uint32(msg->tokens[3], &msg->data.leaderboard_hdr.offset) ||
+                !parse_strict_uint32(msg->tokens[4], &msg->data.leaderboard_hdr.count)) {
+                return PROTO_ERR_INVALID_PARAM;
+            }
+            break;
+        }
+
+        case CMD_LEADERBOARD_ROW: {
+            if (msg->token_count < 8) {
+                return PROTO_ERR_INVALID_PARAM;
+            }
+            if (!parse_strict_uint32(msg->tokens[1], &msg->request_id) ||
+                !parse_strict_uint32(msg->tokens[2], &msg->data.leaderboard_row.rank) ||
+                msg->data.leaderboard_row.rank == 0 ||
+                msg->tokens[3][0] == '\0' ||
+                !parse_strict_uint32(msg->tokens[4], &msg->data.leaderboard_row.points) ||
+                !parse_strict_uint32(msg->tokens[5], &msg->data.leaderboard_row.wins) ||
+                !parse_strict_uint32(msg->tokens[6], &msg->data.leaderboard_row.draws) ||
+                !parse_strict_uint32(msg->tokens[7], &msg->data.leaderboard_row.losses)) {
+                return PROTO_ERR_INVALID_PARAM;
+            }
+            copy_str_field(msg->data.leaderboard_row.username,
+                           sizeof(msg->data.leaderboard_row.username),
+                           msg->tokens[3]);
+            break;
+        }
+
+        case CMD_LEADERBOARD_END: {
+            if (msg->token_count < 3) {
+                return PROTO_ERR_INVALID_PARAM;
+            }
+            if (!parse_strict_uint32(msg->tokens[1], &msg->request_id) ||
+                !parse_strict_uint32(msg->tokens[2], &msg->data.leaderboard_end.count)) {
+                return PROTO_ERR_INVALID_PARAM;
+            }
+            break;
+        }
+
+        case CMD_GAME_LOG_HDR: {
+            if (msg->token_count < 10) {
+                return PROTO_ERR_INVALID_PARAM;
+            }
+            if (!parse_strict_uint32(msg->tokens[1], &msg->request_id) ||
+                !parse_strict_uint32(msg->tokens[2], &msg->game_id) ||
+                msg->game_id == 0 ||
+                msg->tokens[3][0] == '\0' ||
+                msg->tokens[4][0] == '\0' ||
+                msg->tokens[5][0] == '\0' ||
+                !parse_strict_uint32(msg->tokens[9], &msg->data.game_log_hdr.total_moves)) {
+                return PROTO_ERR_INVALID_PARAM;
+            }
+            copy_str_field(msg->data.game_log_hdr.player_x,
+                           sizeof(msg->data.game_log_hdr.player_x), msg->tokens[3]);
+            copy_str_field(msg->data.game_log_hdr.player_o,
+                           sizeof(msg->data.game_log_hdr.player_o), msg->tokens[4]);
+            copy_str_field(msg->data.game_log_hdr.status,
+                           sizeof(msg->data.game_log_hdr.status), msg->tokens[5]);
+            copy_str_field(msg->data.game_log_hdr.outcome,
+                           sizeof(msg->data.game_log_hdr.outcome), msg->tokens[6]);
+            copy_str_field(msg->data.game_log_hdr.winner,
+                           sizeof(msg->data.game_log_hdr.winner), msg->tokens[7]);
+            copy_str_field(msg->data.game_log_hdr.reason,
+                           sizeof(msg->data.game_log_hdr.reason), msg->tokens[8]);
+            break;
+        }
+
+        case CMD_GAME_LOG_MOVE: {
+            if (msg->token_count < 9) {
+                return PROTO_ERR_INVALID_PARAM;
+            }
+            uint32_t r = 0, c = 0;
+            if (!parse_strict_uint32(msg->tokens[1], &msg->request_id) ||
+                !parse_strict_uint32(msg->tokens[2], &msg->game_id) ||
+                msg->game_id == 0 ||
+                !parse_strict_uint32(msg->tokens[3], &msg->seq) ||
+                msg->seq < 1 || msg->seq > 225 ||
+                (strcmp(msg->tokens[4], "X") != 0 && strcmp(msg->tokens[4], "O") != 0) ||
+                msg->tokens[5][0] == '\0' ||
+                !parse_strict_uint32(msg->tokens[6], &r) || r > 14 ||
+                !parse_strict_uint32(msg->tokens[7], &c) || c > 14 ||
+                msg->tokens[8][0] == '\0') {
+                return PROTO_ERR_INVALID_PARAM;
+            }
+            msg->move_row = (int)r;
+            msg->move_col = (int)c;
+            copy_str_field(msg->data.game_log_move.stone,
+                           sizeof(msg->data.game_log_move.stone), msg->tokens[4]);
+            copy_str_field(msg->data.game_log_move.username,
+                           sizeof(msg->data.game_log_move.username), msg->tokens[5]);
+            copy_str_field(msg->data.game_log_move.created_at,
+                           sizeof(msg->data.game_log_move.created_at), msg->tokens[8]);
+            break;
+        }
+
+        case CMD_GAME_LOG_END: {
+            if (msg->token_count < 4) {
+                return PROTO_ERR_INVALID_PARAM;
+            }
+            if (!parse_strict_uint32(msg->tokens[1], &msg->request_id) ||
+                !parse_strict_uint32(msg->tokens[2], &msg->game_id) ||
+                msg->game_id == 0 ||
+                !parse_strict_uint32(msg->tokens[3], &msg->data.game_log_end.total_moves)) {
+                return PROTO_ERR_INVALID_PARAM;
+            }
+            break;
+        }
+
+        case CMD_STATS_UPDATE: {
+            if (msg->token_count < 6) {
+                return PROTO_ERR_INVALID_PARAM;
+            }
+            if (!parse_strict_uint32(msg->tokens[1], &msg->data.stats_update.user_id) ||
+                msg->data.stats_update.user_id == 0 ||
+                !parse_strict_uint32(msg->tokens[2], &msg->data.stats_update.points) ||
+                !parse_strict_uint32(msg->tokens[3], &msg->data.stats_update.wins) ||
+                !parse_strict_uint32(msg->tokens[4], &msg->data.stats_update.draws) ||
+                !parse_strict_uint32(msg->tokens[5], &msg->data.stats_update.losses)) {
+                return PROTO_ERR_INVALID_PARAM;
             }
             break;
         }
@@ -456,4 +662,116 @@ int protocol_create_err(int err_code, const char *err_msg, char *out_payload, si
         return PROTO_ERR_BUFFER_OVERFLOW;
     }
     return PROTO_OK;
+}
+
+int protocol_create_leaderboard_hdr(uint32_t req_id, uint32_t total,
+                                    uint32_t offset, uint32_t count,
+                                    char *out_payload, size_t max_out) {
+    if (!out_payload || max_out == 0) {
+        return PROTO_ERR_INVALID_PARAM;
+    }
+    int written = snprintf(out_payload, max_out, "LEADERBOARD_HDR\t%u\t%u\t%u\t%u\n",
+                           (unsigned int)req_id, (unsigned int)total,
+                           (unsigned int)offset, (unsigned int)count);
+    return check_formatted_payload(written, max_out);
+}
+
+int protocol_create_leaderboard_row(uint32_t req_id, uint32_t rank,
+                                    const char *username, uint32_t points,
+                                    uint32_t wins, uint32_t draws,
+                                    uint32_t losses, char *out_payload,
+                                    size_t max_out) {
+    if (!out_payload || max_out == 0 || rank == 0 ||
+        !username || username[0] == '\0' || has_invalid_delim(username)) {
+        return PROTO_ERR_INVALID_PARAM;
+    }
+    int written = snprintf(out_payload, max_out,
+                           "LEADERBOARD_ROW\t%u\t%u\t%s\t%u\t%u\t%u\t%u\n",
+                           (unsigned int)req_id, (unsigned int)rank, username,
+                           (unsigned int)points, (unsigned int)wins,
+                           (unsigned int)draws, (unsigned int)losses);
+    return check_formatted_payload(written, max_out);
+}
+
+int protocol_create_leaderboard_end(uint32_t req_id, uint32_t count,
+                                    char *out_payload, size_t max_out) {
+    if (!out_payload || max_out == 0) {
+        return PROTO_ERR_INVALID_PARAM;
+    }
+    int written = snprintf(out_payload, max_out, "LEADERBOARD_END\t%u\t%u\n",
+                           (unsigned int)req_id, (unsigned int)count);
+    return check_formatted_payload(written, max_out);
+}
+
+int protocol_create_game_log_hdr(uint32_t req_id, uint32_t game_id,
+                                 const char *player_x, const char *player_o,
+                                 const char *status, const char *outcome,
+                                 const char *winner, const char *reason,
+                                 uint32_t total_moves, char *out_payload,
+                                 size_t max_out) {
+    if (!out_payload || max_out == 0 || game_id == 0 ||
+        !player_x || player_x[0] == '\0' || has_invalid_delim(player_x) ||
+        !player_o || player_o[0] == '\0' || has_invalid_delim(player_o) ||
+        !status || status[0] == '\0' || has_invalid_delim(status) ||
+        has_invalid_delim(outcome) || has_invalid_delim(winner) ||
+        has_invalid_delim(reason)) {
+        return PROTO_ERR_INVALID_PARAM;
+    }
+    const char *out_str = (outcome && outcome[0] != '\0') ? outcome : "NONE";
+    const char *win_str = (winner && winner[0] != '\0') ? winner : "NONE";
+    const char *rsn_str = (reason && reason[0] != '\0') ? reason : "NONE";
+    int written = snprintf(out_payload, max_out,
+                           "GAME_LOG_HDR\t%u\t%u\t%s\t%s\t%s\t%s\t%s\t%s\t%u\n",
+                           (unsigned int)req_id, (unsigned int)game_id,
+                           player_x, player_o, status, out_str, win_str,
+                           rsn_str, (unsigned int)total_moves);
+    return check_formatted_payload(written, max_out);
+}
+
+int protocol_create_game_log_move(uint32_t req_id, uint32_t game_id,
+                                  uint32_t seq, const char *stone,
+                                  const char *username, int row, int col,
+                                  const char *created_at, char *out_payload,
+                                  size_t max_out) {
+    if (!out_payload || max_out == 0 || game_id == 0 ||
+        seq < 1 || seq > 225 ||
+        !stone || (strcmp(stone, "X") != 0 && strcmp(stone, "O") != 0) ||
+        !username || username[0] == '\0' || has_invalid_delim(username) ||
+        row < 0 || row > 14 || col < 0 || col > 14 ||
+        has_invalid_delim(created_at)) {
+        return PROTO_ERR_INVALID_PARAM;
+    }
+    const char *ts_str = (created_at && created_at[0] != '\0') ? created_at : "N/A";
+    int written = snprintf(out_payload, max_out,
+                           "GAME_LOG_MOVE\t%u\t%u\t%u\t%s\t%s\t%d\t%d\t%s\n",
+                           (unsigned int)req_id, (unsigned int)game_id,
+                           (unsigned int)seq, stone, username, row, col, ts_str);
+    return check_formatted_payload(written, max_out);
+}
+
+int protocol_create_game_log_end(uint32_t req_id, uint32_t game_id,
+                                 uint32_t total_moves, char *out_payload,
+                                 size_t max_out) {
+    if (!out_payload || max_out == 0 || game_id == 0) {
+        return PROTO_ERR_INVALID_PARAM;
+    }
+    int written = snprintf(out_payload, max_out, "GAME_LOG_END\t%u\t%u\t%u\n",
+                           (unsigned int)req_id, (unsigned int)game_id,
+                           (unsigned int)total_moves);
+    return check_formatted_payload(written, max_out);
+}
+
+int protocol_create_stats_update(uint32_t user_id, uint32_t points,
+                                 uint32_t wins, uint32_t draws,
+                                 uint32_t losses, char *out_payload,
+                                 size_t max_out) {
+    if (!out_payload || max_out == 0 || user_id == 0) {
+        return PROTO_ERR_INVALID_PARAM;
+    }
+    int written = snprintf(out_payload, max_out,
+                           "STATS_UPDATE\t%u\t%u\t%u\t%u\t%u\n",
+                           (unsigned int)user_id, (unsigned int)points,
+                           (unsigned int)wins, (unsigned int)draws,
+                           (unsigned int)losses);
+    return check_formatted_payload(written, max_out);
 }

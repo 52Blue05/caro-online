@@ -32,13 +32,13 @@ Mọi thông điệp truyền trên kênh TCP giữa Client và Server bắt bu�
   - Tổng số byte thực tế truyền qua kết nối TCP cho gói tin này là: `4 + 11 = 15 bytes`.
 
 ### 1.3. Giới hạn kích thước và Bảo vệ chống tấn công (Limits & Safety)
-- **Giới hạn Payload tiêu chuẩn (`MAX_PAYLOAD_SIZE`):** **4096 bytes** (4 KB).
-  - Đây là kích thước tối đa cho mọi bản tin điều khiển, nước đi và thông báo trạng thái thông thường.
-- **Giới hạn Bộ đệm tối đa (`MAX_FRAME_BUFFER`):** **65536 bytes** (64 KB).
-  - Dành riêng cho các bản tin lớn ở Tuần 4–5 như tải toàn bộ nhật ký ván đấu hoặc danh sách bảng xếp hạng đầy đủ.
+- **Giới hạn Payload tối đa của một khung (`PROTO_MAX_PAYLOAD_SIZE`):** **4096 bytes** (4 KB).
+  - Đây là giới hạn cứng cho **mỗi khung đơn lẻ** (được kiểm tra bởi cả `protocol_pack_frame` và `protocol_unpack_frame`).
+  - Các phản hồi lớn ở Tuần 4 (`LEADERBOARD_*`, `GAME_LOG_*`) được phân luồng thành nhiều khung liên tiếp, mỗi khung `<= 4096` bytes.
+- **Kích thước Bộ đệm luồng TCP (`PROTO_MAX_FRAME_BUFFER`):** **65536 bytes** (64 KB).
+  - Là dung lượng bộ đệm tích lũy dòng byte TCP (`rx_buf` / `tx_buf`) ở tầng giao vận để ghép khung bị phân mảnh hoặc tách nhiều khung gộp (coalesced frames).
 - **Xử lý vi phạm:**
-  - Nếu bên nhận giải mã được giá trị Header `payload_len == 0`: Coi là frame rỗng không hợp lệ, ngắt kết nối.
-  - Nếu `payload_len > MAX_FRAME_BUFFER`: Xác định đây là dữ liệu rác, lỗi byte order hoặc hành vi tấn công từ chối dịch vụ (Buffer Overflow / Memory Exhaustion Attack). Bên nhận **ngay lập tức đóng kết nối TCP (`close(fd)`)** và giải phóng bộ đệm liên quan mà không cần chờ đọc tiếp.
+  - Nếu bên nhận giải mã được `payload_len == 0` (`PROTO_ERR_INVALID_FRAME`), `payload_len > PROTO_MAX_PAYLOAD_SIZE` (`4096`, `PROTO_ERR_PAYLOAD_TOO_LARGE`), hoặc khung không kết thúc bằng `'\n'` (`PROTO_ERR_INVALID_FRAME`): Xác định là khung lỗi, lỗi byte order hoặc hành vi tấn công DoS. Bên nhận **ngay lập tức đóng kết nối TCP (`close(fd)`)** và giải phóng bộ đệm liên quan mà không chờ đọc tiếp.
 
 ---
 
@@ -68,14 +68,14 @@ Mọi thông điệp truyền trên kênh TCP giữa Client và Server bắt bu�
 - **Kiểu dữ liệu:** Số nguyên dương không dấu 32-bit (`uint32_t`, biểu diễn dạng chuỗi số thập phân trong payload, ví dụ: `1001`).
 - **Mục đích:**
   - Trong mô hình I/O không chặn (non-blocking) và xử lý worker bất đồng bộ, các phản hồi từ Server không nhất thiết phải về theo thứ tự tuần tự tuyệt đối nếu có sự kiện hệ thống khác xen vào (như lời mời thách đấu từ người khác đẩy xuống).
-  - Client gắn `request_id` tăng dần cho mỗi yêu cầu phát ra (`REGISTER`, `LOGIN`, `GET_ONLINE_LIST`, `CHALLENGE`).
-  - Server khi gửi phản hồi `OK` hoặc `ERR` bắt buộc phải trả lại đúng `request_id` nhận được để Client CLI ghép nối chính xác phản hồi với tác vụ mà người dùng vừa thực hiện.
+  - Client gắn `request_id` tăng dần (`> 0`) cho mỗi yêu cầu phát ra (`REGISTER`, `LOGIN`, `GET_ONLINE`, `CHALLENGE`, `GET_LEADERBOARD`, `GET_GAME_LOG`). Giá trị `request_id = 0` được dùng cho các bản tin đẩy chủ động từ Server (như phát quảng bá `ONLINE_LIST` và nhật ký cuối trận `GAME_LOG_*`).
+  - Server khi gửi phản hồi `OK`, `ERR` hoặc dữ liệu truy vấn bắt buộc phải trả lại đúng `request_id` nhận được để Client CLI ghép nối chính xác phản hồi với tác vụ mà người dùng vừa thực hiện.
 
 ### 3.2. Trường `game_id` (Định danh ván cờ)
 - **Kiểu dữ liệu:** Số nguyên dương không dấu 32-bit (`uint32_t`, biểu diễn chuỗi số thập phân, ví dụ: `42`).
 - **Mục đích:**
   - Server hỗ trợ đồng thời ít nhất 10 ván cờ độc lập (`game_id = 1, 2, ...`).
-  - Mọi bản tin liên quan đến trận đấu (`GAME_START`, `MOVE`, `MOVE_ACK`, `MOVE_BROADCAST`, `RESIGN`, `OFFER_DRAW`, `GAME_OVER`) đều phải mang `game_id`.
+  - Mọi bản tin liên quan đến trận đấu (`GAME_START`, `MOVE`, `MOVE_ACK`, `MOVE_BROADCAST`, `RESIGN`, `OFFER_DRAW`, `DRAW_RESP`, `GAME_OVER`, `GET_GAME_LOG`, `GAME_LOG_HDR`, `GAME_LOG_MOVE`, `GAME_LOG_END`) đều phải mang `game_id`.
   - Giúp Server cô lập hoàn toàn các trận đấu: kiểm tra người gửi gói tin có thực sự là một trong hai đấu thủ của `game_id` đó hay không; ngăn chặn việc người chơi gửi nhầm hoặc cố ý can thiệp vào trận cờ của bàn khác.
 
 ### 3.3. Trường `expected_seq` / `seq` (Số thứ tự nước đi)
@@ -91,30 +91,31 @@ Mọi thông điệp truyền trên kênh TCP giữa Client và Server bắt bu�
 
 ## 4. BẢNG MÃ LỖI CHUẨN HÓA (ERROR CODES)
 
-Mọi phản hồi lỗi từ Server đều dùng cú pháp:
+Mọi phản hồi lỗi từ Server dùng một trong hai dạng cú pháp sau:
 ```
-ERR\t<request_id_or_game_id>\t<code>\t<message>\n
+ERR\t<ref_id>\t<code>\t<message>\n   (4 trường khi ref_id > 0: request_id, game_id hoặc invite_id)
+ERR\t<code>\t<message>\n            (3 trường khi ref_id == 0: lỗi cú pháp hoặc trạng thái chung)
 ```
 
 | Mã số (Code) | Tên định danh (Constant) | Ý nghĩa chi tiết |
 |---|---|---|
 | `100` | `ERR_BAD_FRAME` | Khung nhị phân lỗi, độ dài sai hoặc thiếu `\n` cuối payload |
 | `101` | `ERR_UNKNOWN_CMD` | Không nhận diện được tên lệnh |
-| `102` | `ERR_INVALID_PARAM` | Thiếu trường hoặc tham số không đúng kiểu/định dạng |
+| `102` | `ERR_INVALID_PARAM` | Thiếu trường, tham số sai kiểu/định dạng (bao gồm tọa độ `MOVE` ngoài `0..14` hoặc không phải số ở bước phân tích cú pháp với `ref_id = game_id`, và tham số `GET_LEADERBOARD` / `GET_GAME_LOG` không hợp lệ) |
 | `103` | `ERR_PAYLOAD_TOO_LARGE` | Kích thước payload vượt quá ngưỡng cho phép |
 | `200` | `ERR_UNAUTHORIZED` | Chưa đăng nhập nhưng cố gắng thực hiện hành động yêu cầu quyền |
-| `201` | `ERR_AUTH_FAILED` | Sai tên đăng nhập hoặc mật khẩu |
+| `201` | `ERR_AUTH_FAILED` | Sai tên đăng nhập hoặc mật khẩu (khóa tạm 30s sau 5 lần sai liên tiếp) |
 | `202` | `ERR_USER_EXISTS` | Tên đăng nhập đã tồn tại khi đăng ký |
 | `203` | `ERR_ALREADY_LOGGED_IN` | Tài khoản này đang được đăng nhập ở một phiên khác |
 | `300` | `ERR_USER_NOT_FOUND` | Không tìm thấy người chơi đích (thách đấu / xem thông tin) |
-| `301` | `ERR_USER_BUSY` | Đối thủ đang trong trận đấu hoặc đang bận |
+| `301` | `ERR_USER_BUSY` | Đối thủ đang trong trận đấu/bận, hoặc đã từ chối lời mời / ngắt kết nối khi đang mời |
 | `302` | `ERR_INVITE_EXPIRED` | Lời mời thách đấu đã hết hạn (quá 30 giây) |
 | `303` | `ERR_INVITE_INVALID` | Lời mời không tồn tại hoặc sai người phản hồi |
 | `400` | `ERR_NOT_IN_GAME` | Gửi lệnh trận đấu khi không tham gia ván nào |
 | `401` | `ERR_NOT_YOUR_TURN` | Đi quân khi chưa đến lượt mình |
-| `402` | `ERR_INVALID_MOVE` | Nước đi ngoài biên bàn cờ (0..14) hoặc ô đã có quân |
+| `402` | `ERR_INVALID_MOVE` | Nước đi vi phạm luật bàn cờ (ô đã có quân, hoặc ngoài biên `0..14` ở bước kiểm tra ván đấu; lỗi cú pháp/ngoài biên khi phân tích gói tin trả về `102`) |
 | `403` | `ERR_SEQ_MISMATCH` | Số thứ tự nước đi `seq` không khớp với `expected_seq` của Server |
-| `404` | `ERR_GAME_NOT_FOUND` | `game_id` không tồn tại hoặc đã kết thúc |
+| `404` | `ERR_GAME_NOT_FOUND` | `game_id` không tồn tại (trong trận đấu hoặc truy vấn `GET_GAME_LOG`) hoặc ván đấu đã kết thúc |
 | `500` | `ERR_INTERNAL_SERVER` | Lỗi nội bộ server (lỗi bộ nhớ, hàng đợi worker đầy) |
 | `501` | `ERR_DATABASE` | Lỗi thao tác cơ sở dữ liệu SQLite |
 
@@ -153,29 +154,45 @@ ERR\t<request_id_or_game_id>\t<code>\t<message>\n
 ### 5.2. Các thông điệp dự kiến cho Tuần 3–6 (Đã quy hoạch trước)
 
 #### 1. Xác thực tài khoản (Tuần 3)
-- `REGISTER\t<req_id>\t<username>\t<password>\n`
-- `LOGIN\t<req_id>\t<username>\t<password>\n`
-- `OK\t<req_id>\t<action_code>\t<optional_data>\n`
+- `REGISTER\t<req_id>\t<username>\t<password>\n` (`username`: 1..31 bytes, `password`: 1..63 bytes, không chứa `\t`/`\r`/`\n`)
+- `LOGIN\t<req_id>\t<username>\t<password>\n` (khóa tạm 30 giây bằng `ERR 201` sau 5 lần đăng nhập sai liên tiếp)
+- Các định dạng phản hồi `OK` cụ thể theo từng lệnh:
+  - `REGISTER` thành công: `OK\t<req_id>\t<user_id>\t<username>\n`
+  - `LOGIN` thành công: `OK\t<req_id>\t<user_id>\t<points>\t<wins>\t<draws>\t<losses>\n`
+  - `CHALLENGE` thành công (xác nhận đã gửi lời mời cho người thách đấu): `OK\t<req_id>\n`
 
-#### 2. Hiện diện và Thách đấu (Tuần 3)
-- `GET_ONLINE\t<req_id>\n` -> `ONLINE_LIST\t<req_id>\t<count>\t<user1:status>\t...\n`
-- `CHALLENGE\t<req_id>\t<target_user_id>\n`
+#### 2. Hiện diện và Thách đấu (Tuần 3 & 4)
+- `GET_ONLINE\t<req_id>\n` -> `ONLINE_LIST\t<req_id>\t<count>\t<user1:status>\t...\n` (hỗ trợ tối đa `SERVER_MAX_CLIENTS = 64` người dùng trực tuyến trong một khung `<= 4096` bytes với `PROTO_MAX_TOKENS = 80`, không bị cắt cụt ở 13 người dùng; các bản tin phát quảng bá tự động khi chuyển trạng thái dùng `req_id = 0` với trạng thái `IDLE|LOBBY|BUSY|IN_GAME`).
+- `CHALLENGE\t<req_id>\t<target_username>\n`
 - `CHALLENGE_REQ\t<invite_id>\t<challenger_id>\t<challenger_name>\n`
-- `CHALLENGE_RESP\t<invite_id>\t<ACCEPT|DECLINE>\n`
+- `CHALLENGE_RESP\t<invite_id>\t<ACCEPT|DECLINE|1|0>\n` (chấp nhận `"1"`/`"ACCEPT"` và `"0"`/`"DECLINE"`, không phân biệt hoa thường)
 
 #### 3. Diễn biến trận đấu (Tuần 3 & 4)
 - `GAME_START\t<game_id>\t<your_piece:X|O>\t<opponent_name>\n`
-- `MOVE\t<game_id>\t<seq>\t<x>\t<y>\n`
-- `MOVE_ACK\t<game_id>\t<seq>\t<x>\t<y>\n` (Gửi cho người vừa đi)
-- `MOVE_BROADCAST\t<game_id>\t<seq>\t<x>\t<y>\n` (Gửi cho đối thủ)
+- `MOVE\t<game_id>\t<seq>\t<row>\t<col>\n` (tọa độ 0-indexed `0..14`; ngoài biên/không phải số khi phân tích trả về `ERR 102`, ô đã có quân trả về `ERR 402`)
+- `MOVE_ACK\t<game_id>\t<seq>\t<row>\t<col>\n` (Gửi cho người vừa đi)
+- `MOVE_BROADCAST\t<game_id>\t<seq>\t<row>\t<col>\n` (Gửi cho đối thủ)
 - `RESIGN\t<game_id>\n`
 - `OFFER_DRAW\t<game_id>\n`
-- `DRAW_RESP\t<game_id>\t<ACCEPT|DECLINE>\n`
-- `GAME_OVER\t<game_id>\t<reason:WIN|DRAW|RESIGN|DISCONNECT>\t<winner_name>\t<score_p1>\t<score_p2>\n`
+- `DRAW_RESP\t<game_id>\t<ACCEPT|DECLINE|1|0>\n` (chấp nhận `"1"`/`"ACCEPT"` và `"0"`/`"DECLINE"`; khi từ chối, server chuyển tiếp `DRAW_RESP\t<game_id>\t0\n` tới đối thủ)
+- `GAME_OVER\t<game_id>\t<outcome>\t<winner_name>\t<reason>\n` (5 trường cố định; `winner_name` là `"NONE"` nếu hòa hoặc hủy trận)
 
-#### 4. Bảng xếp hạng và Nhật ký ván (Tuần 4)
-- `GET_LEADERBOARD\t<req_id>\t<limit>\t<offset>\n`
-- `GET_GAME_LOG\t<req_id>\t<game_id>\n`
+#### 4. Bảng xếp hạng, Nhật ký ván và Cập nhật điểm (Tuần 4)
+Mọi bản tin phản hồi đều tuân thủ giới hạn `<= 4096` bytes (`PROTO_MAX_PAYLOAD_SIZE`) và phân tách bằng `\t`:
+- **Yêu cầu & Phản hồi Bảng xếp hạng (phân trang theo dòng):**
+  - `GET_LEADERBOARD\t<req_id>\t[<limit>]\t[<offset>]\n` (mặc định `limit = 10`, `offset = 0`; yêu cầu đã đăng nhập, trả `ERR 200` nếu chưa đăng nhập; `limit = 0` hợp lệ và trả `count = 0`; tham số âm, không phải `uint32_t`, hoặc thiếu `req_id` trả `ERR 102`)
+  - `LEADERBOARD_HDR\t<req_id>\t<total>\t<offset>\t<count>\n`
+  - `LEADERBOARD_ROW\t<req_id>\t<rank>\t<username>\t<points>\t<wins>\t<draws>\t<losses>\n` (`rank >= 1`)
+  - `LEADERBOARD_END\t<req_id>\t<count>\n`
+- **Yêu cầu & Phản hồi Nhật ký ván đấu (gửi từng nước theo `seq = 1..total_moves`):**
+  - `GET_GAME_LOG\t<req_id>\t<game_id>\n` (`game_id > 0`; yêu cầu đã đăng nhập `ERR 200`, `game_id == 0`/âm/không hợp lệ trả `ERR 102`, không tìm thấy ván đấu trả `ERR 404`)
+  - `GAME_LOG_HDR\t<req_id>\t<game_id>\t<player_x>\t<player_o>\t<status>\t<outcome>\t<winner>\t<reason>\t<total_moves>\n`
+    - `req_id = 0` khi server chủ động đẩy nhật ký cuối trận ngay sau khi `GAME_OVER` commit; `req_id > 0` khi phản hồi lệnh `GET_GAME_LOG`.
+    - Các trường tùy chọn (`outcome`, `winner`, `reason`) được chuẩn hóa thành `"NONE"` khi đóng gói nếu rỗng/`NULL`; bộ phân tích chấp nhận cả `""`, `"NONE"` và `"-"`.
+  - `GAME_LOG_MOVE\t<req_id>\t<game_id>\t<seq>\t<stone:X|O>\t<username>\t<row>\t<col>\t<created_at>\n` (`seq` từ `1..225`, `row/col` từ `0..14`, `created_at` không chứa `\t`/`\r`/`\n`, chuẩn hóa `"N/A"` nếu rỗng)
+  - `GAME_LOG_END\t<req_id>\t<game_id>\t<total_moves>\n`
+- **Đẩy cập nhật thống kê cá nhân (sau khi quyết toán ván đấu commit):**
+  - `STATS_UPDATE\t<user_id>\t<points>\t<wins>\t<draws>\t<losses>\n` (`user_id > 0`)
 
 ---
 
@@ -215,25 +232,31 @@ ERR\t<request_id_or_game_id>\t<code>\t<message>\n
 
 ### 7.1. Đóng gói khung (Packing Algorithm)
 ```c
-int protocol_pack_frame(const char *payload, size_t payload_len, uint8_t *out_buf, size_t *out_len);
+int protocol_pack_frame(const char *payload, size_t payload_len,
+                        uint8_t *out_buf, size_t max_out, size_t *out_len);
 ```
-1. Kiểm tra `payload_len == 0` hoặc `payload_len > MAX_PAYLOAD_SIZE` -> Báo lỗi `ERR_INVALID_PARAM`.
-2. Kiểm tra `payload[payload_len - 1] != '\n'` -> Nếu thiếu ký tự dòng mới thì tự động bổ sung hoặc báo lỗi.
-3. Chuyển đổi `uint32_t len_be = htonl((uint32_t)payload_len);`.
-4. Copy 4 byte `len_be` vào `out_buf[0..3]`.
-5. Copy `payload_len` bytes từ `payload` vào `out_buf[4 .. 4 + payload_len - 1]`.
-6. Trả về `*out_len = 4 + payload_len`.
+1. Kiểm tra tham số con trỏ (`!payload || !out_buf || !out_len`) -> Báo lỗi `PROTO_ERR_INVALID_PARAM`. Nếu `payload_len == 0`, tự tính `strlen(payload)` (nếu vẫn rỗng trả `PROTO_ERR_INVALID_PARAM`).
+2. Kiểm tra `payload[payload_len - 1] != '\n'` -> Nếu thiếu ký tự dòng mới thì tự động bổ sung `'\n'` (tăng độ dài thêm 1 byte).
+3. Kiểm tra kích thước payload cuối cùng `> PROTO_MAX_PAYLOAD_SIZE` (`4096`) -> Báo lỗi `PROTO_ERR_PAYLOAD_TOO_LARGE`.
+4. Kiểm tra `max_out < 4 + final_payload_len` -> Báo lỗi `PROTO_ERR_BUFFER_OVERFLOW`.
+5. Chuyển đổi `uint32_t len_be = htonl((uint32_t)final_payload_len);`, copy 4 byte vào `out_buf[0..3]`, copy payload vào `out_buf[4..]` (bổ sung `'\n'` nếu cần), và trả về `*out_len = 4 + final_payload_len`.
 
 ### 7.2. Giải đóng khung từ bộ đệm tích lũy (Unpacking Algorithm)
 ```c
-int protocol_unpack_frame(const uint8_t *in_buf, size_t in_len, char *out_payload, size_t *out_payload_len, size_t *consumed_bytes);
+int protocol_unpack_frame(const uint8_t *in_buf, size_t in_len,
+                          char *out_payload, size_t max_payload,
+                          size_t *out_payload_len, size_t *consumed_bytes);
 ```
 Hàm này giải quyết bài toán:
 - **Dữ liệu chưa đủ Header (< 4 bytes):** Trả về mã chờ dữ liệu `PROTO_NEED_MORE_DATA`.
+- **Kiểm tra độ dài khung sau khi đọc 4 byte Header (`payload_len = ntohl(...)`):**
+  - Nếu `payload_len == 0`: Trả về `PROTO_ERR_INVALID_FRAME`.
+  - Nếu `payload_len > PROTO_MAX_PAYLOAD_SIZE` (`4096`): Trả về `PROTO_ERR_PAYLOAD_TOO_LARGE`.
+  - Nếu `max_payload < payload_len + 1`: Trả về `PROTO_ERR_BUFFER_OVERFLOW`.
 - **Dữ liệu chưa đủ Payload (< 4 + payload_len):** Trả về mã chờ dữ liệu `PROTO_NEED_MORE_DATA`.
 - **Đã đủ ít nhất 1 khung hoàn chỉnh:**
-  1. Trích xuất `payload_len = ntohl(*(uint32_t*)in_buf)`.
+  1. Kiểm tra ký tự cuối `in_buf[4 + payload_len - 1] == '\n'`; nếu thiếu trả về `PROTO_ERR_INVALID_FRAME`.
   2. Sao chép `payload_len` bytes vào `out_payload`, thêm ký tự kết thúc chuỗi `'\0'`.
-  3. Gán `*consumed_bytes = 4 + payload_len`.
+  3. Gán `*out_payload_len = payload_len` và `*consumed_bytes = 4 + payload_len`.
   4. Trả về mã thành công `PROTO_OK`.
   5. Bên gọi dịch chuyển dữ liệu còn dư trong `in_buf` lên đầu qua `memmove()` và tiếp tục lặp giải khung tiếp theo nếu có (xử lý coalesced frames).

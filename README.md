@@ -261,3 +261,31 @@ make test
    - Bàn cờ ASCII 15x15 cập nhật theo thời gian thực trên cả 2 màn hình!
 
 Chi tiết xem tại tài liệu nghiệm thu: [`docs/progress_week3.md`](docs/progress_week3.md).
+
+---
+
+## 10. Báo Cáo Tiến Độ Tuần 4 (Đạt Mốc Nghiệm Thu G4)
+
+Toàn bộ 8/8 đầu việc theo kế hoạch Tuần 4 đã hoàn thành 100%, biên dịch sạch **0 compiler warnings** và vượt qua toàn bộ **699 C unit tests** + **81/81 E2E tests G4** (cùng hồi quy G2 26/26, G3 28/28):
+- [x] **T4N1**: Mở rộng SQLite Worker với hàng đợi giới hạn (`DB_QUEUE_CAPACITY = 64`) và `self-pipe` cho `CREATE_GAME`, `RECORD_MOVE`, `SETTLE_GAME`, `ABORT_GAME`, `GET_LEADERBOARD`, `GET_GAME_LOG`.
+- [x] **T4N2**: Chốt ván và tính điểm nguyên tử trong transaction `BEGIN IMMEDIATE` (WIN +3, DRAW +1, LOSS +0; `ABORTED`/`INTERRUPTED` 0 điểm; chống cộng đúp *idempotent*).
+- [x] **T4N3**: Xử lý lỗi `SQLITE_BUSY` / `SQLITE_READONLY` trả `ERR 501` không báo thành công giả; tự động chuyển ván `ONGOING` → `INTERRUPTED` khi server khởi động lại sau crash (`SIGKILL`).
+- [x] **T4N4**: Đối chiếu nhất quán 3 chiều giữa dữ liệu SQLite, giao thức wire (`GAME_LOG_*`) và file `logs/game_<id>.log` trước và sau restart.
+- [x] **T4H1**: Hoàn thiện luồng menu Client CLI (`register`/`login`, `online`, `challenge`/`accept`/`decline`, `move`, `resign`, `draw`, `rank`, `log <id>`) không cần nhập `seq` thủ công (13/13 self-tests pass).
+- [x] **T4H2**: Cơ chế *Commit-Before-Confirm* (`pending_create`, `pending_move`, `pending_settle`), bảo toàn bàn cờ/lượt đi khi lỗi DB và xử lý ngắt kết nối khi đang chờ ghi.
+- [x] **T4H3**: Bảng xếp hạng phân trang chuẩn (`points DESC, wins DESC, username ASC`), luồng nhật ký ván đấu (`GAME_LOG_*` + `STATS_UPDATE`) gửi cho cả hai người chơi sau khi `COMMIT`.
+- [x] **T4H4**: Kiểm thử tích hợp 10 client / 5 trận đồng thời và 20 client / 10 trận đồng thời (`T4-01`, `T4-06`) đạt 0 cross-leak, 0 FD leak.
+
+### Lệnh chạy kiểm thử nghiệm thu Mốc G4:
+```bash
+# 1. Chạy trọn gói bộ 81 kịch bản kiểm thử E2E Tuần 4:
+bash tests/test_e2e_g4.sh --invite-timeout 1.0
+
+# 2. Chạy toàn bộ 699 Unit Tests (Protocol, Rules, Storage, Auth) & Client Self-Tests (13/13):
+make test && ./bin/caro_client --test
+
+# 3. Chạy kiểm thử hồi quy Mốc G2 và G3:
+bash tests/test_g2.sh && bash tests/test_g3.sh --invite-timeout 1.0
+```
+
+Chi tiết xem tại tài liệu nghiệm thu: [`docs/progress_week4.md`](docs/progress_week4.md).

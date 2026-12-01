@@ -21,7 +21,7 @@ extern "C" {
 #define PROTO_HEADER_SIZE        4
 #define PROTO_MAX_PAYLOAD_SIZE   4096
 #define PROTO_MAX_FRAME_BUFFER   65536
-#define PROTO_MAX_TOKENS         16
+#define PROTO_MAX_TOKENS         80
 #define PROTO_MAX_TOKEN_LEN      256
 
 /* Status codes for unpack / framing */
@@ -89,8 +89,69 @@ typedef enum {
     CMD_DRAW_RESP,
     CMD_GAME_OVER,
     CMD_GET_LEADERBOARD,
-    CMD_GET_GAME_LOG
+    CMD_GET_GAME_LOG,
+    /* Week 4 Ranking, Game Log & Stats Responses */
+    CMD_LEADERBOARD_HDR,
+    CMD_LEADERBOARD_ROW,
+    CMD_LEADERBOARD_END,
+    CMD_GAME_LOG_HDR,
+    CMD_GAME_LOG_MOVE,
+    CMD_GAME_LOG_END,
+    CMD_STATS_UPDATE
 } proto_cmd_t;
+
+/* Typed Command Payload Structs */
+typedef struct {
+    uint32_t limit;
+    uint32_t offset;
+} proto_get_leaderboard_t;
+
+typedef struct {
+    uint32_t total;
+    uint32_t offset;
+    uint32_t count;
+} proto_leaderboard_hdr_t;
+
+typedef struct {
+    uint32_t rank;
+    char     username[64];
+    uint32_t points;
+    uint32_t wins;
+    uint32_t draws;
+    uint32_t losses;
+} proto_leaderboard_row_t;
+
+typedef struct {
+    uint32_t count;
+} proto_leaderboard_end_t;
+
+typedef struct {
+    char     player_x[64];
+    char     player_o[64];
+    char     status[24];
+    char     outcome[24];
+    char     winner[64];
+    char     reason[64];
+    uint32_t total_moves;
+} proto_game_log_hdr_t;
+
+typedef struct {
+    char     stone[4];
+    char     username[64];
+    char     created_at[32];
+} proto_game_log_move_t;
+
+typedef struct {
+    uint32_t total_moves;
+} proto_game_log_end_t;
+
+typedef struct {
+    uint32_t user_id;
+    uint32_t points;
+    uint32_t wins;
+    uint32_t draws;
+    uint32_t losses;
+} proto_stats_update_t;
 
 /* Parsed Protocol Message */
 typedef struct {
@@ -104,6 +165,17 @@ typedef struct {
     uint32_t    seq;
     int         move_row;
     int         move_col;
+    /* Typed command payload union */
+    union {
+        proto_get_leaderboard_t get_leaderboard;
+        proto_leaderboard_hdr_t leaderboard_hdr;
+        proto_leaderboard_row_t leaderboard_row;
+        proto_leaderboard_end_t leaderboard_end;
+        proto_game_log_hdr_t    game_log_hdr;
+        proto_game_log_move_t   game_log_move;
+        proto_game_log_end_t    game_log_end;
+        proto_stats_update_t    stats_update;
+    } data;
     /* Raw payload copy (null-terminated, without trailing '\n') */
     char        raw_payload[PROTO_MAX_PAYLOAD_SIZE + 1];
     size_t      raw_payload_len;
@@ -191,6 +263,40 @@ int protocol_create_pong(const char *echo_str, char *out_payload, size_t max_out
  * @brief Helper to format an ERR payload: "ERR\t<code>\t<message>\n"
  */
 int protocol_create_err(int err_code, const char *err_msg, char *out_payload, size_t max_out);
+
+/**
+ * @brief Formatters for Leaderboard, Game Log, and Stats Update payloads.
+ */
+int protocol_create_leaderboard_hdr(uint32_t req_id, uint32_t total,
+                                    uint32_t offset, uint32_t count,
+                                    char *out_payload, size_t max_out);
+int protocol_create_leaderboard_row(uint32_t req_id, uint32_t rank,
+                                    const char *username, uint32_t points,
+                                    uint32_t wins, uint32_t draws,
+                                    uint32_t losses, char *out_payload,
+                                    size_t max_out);
+int protocol_create_leaderboard_end(uint32_t req_id, uint32_t count,
+                                    char *out_payload, size_t max_out);
+
+int protocol_create_game_log_hdr(uint32_t req_id, uint32_t game_id,
+                                 const char *player_x, const char *player_o,
+                                 const char *status, const char *outcome,
+                                 const char *winner, const char *reason,
+                                 uint32_t total_moves, char *out_payload,
+                                 size_t max_out);
+int protocol_create_game_log_move(uint32_t req_id, uint32_t game_id,
+                                  uint32_t seq, const char *stone,
+                                  const char *username, int row, int col,
+                                  const char *created_at, char *out_payload,
+                                  size_t max_out);
+int protocol_create_game_log_end(uint32_t req_id, uint32_t game_id,
+                                 uint32_t total_moves, char *out_payload,
+                                 size_t max_out);
+
+int protocol_create_stats_update(uint32_t user_id, uint32_t points,
+                                 uint32_t wins, uint32_t draws,
+                                 uint32_t losses, char *out_payload,
+                                 size_t max_out);
 
 /**
  * @brief Helper to get default error message string from error code.

@@ -120,6 +120,7 @@ typedef struct {
     char            username[32];               /* Logged in username */
     bool            is_guest;                   /* True if guest session, false if registered account */
     uint32_t        current_game_id;            /* Active game ID (0 if none) */
+    int             pending_game_slot;          /* Slot index if GAME_PENDING_CREATE (-1 if none) */
     uint32_t        pending_invite_id;          /* Active invite ID if STATE_IN_INVITE (0 if none) */
 } client_conn_t;
 
@@ -127,7 +128,12 @@ typedef struct {
 typedef enum {
     DB_REQ_REGISTER,
     DB_REQ_LOGIN,
-    DB_REQ_SETTLE_GAME
+    DB_REQ_CREATE_GAME,
+    DB_REQ_RECORD_MOVE,
+    DB_REQ_SETTLE_GAME,
+    DB_REQ_ABORT_GAME,
+    DB_REQ_GET_LEADERBOARD,
+    DB_REQ_GET_GAME_LOG
 } db_req_type_t;
 
 typedef struct {
@@ -137,13 +143,28 @@ typedef struct {
     db_req_type_t   type;
     char            username[32];
     char            password[64];
-    /* settlement fields */
+    /* game / move / settlement fields */
     uint32_t        game_id;
+    int             game_slot_idx;
+    uint32_t        player_x_id;
+    uint32_t        player_o_id;
+    int             player_x_idx;
+    uint32_t        player_x_gen;
+    int             player_o_idx;
+    uint32_t        player_o_gen;
+    uint32_t        seq;
+    uint32_t        move_user_id;
+    char            stone[4];
+    int             row;
+    int             col;
     uint32_t        winner_id;
     uint32_t        loser_id;
     bool            is_draw;
     char            outcome[16];
     char            reason[32];
+    /* leaderboard query fields */
+    uint32_t        limit;
+    uint32_t        offset;
 } db_request_t;
 
 typedef struct {
@@ -159,7 +180,34 @@ typedef struct {
     int             wins;
     int             draws;
     int             losses;
-    uint32_t        game_id;        /* Game ID for settlement response */
+    /* game / move / settlement fields */
+    uint32_t        game_id;
+    int             game_slot_idx;
+    uint32_t        seq;
+    int             row;
+    int             col;
+    char            stone[4];
+    /* post-settlement stats for both players */
+    uint32_t        px_id;
+    int             px_points;
+    int             px_wins;
+    int             px_draws;
+    int             px_losses;
+    uint32_t        po_id;
+    int             po_points;
+    int             po_wins;
+    int             po_draws;
+    int             po_losses;
+    /* heap-allocated leaderboard response */
+    storage_leaderboard_entry_t *lb_entries;
+    uint32_t        lb_count;
+    uint32_t        lb_total;
+    uint32_t        lb_offset;
+    /* heap-allocated game log response */
+    bool            has_game_log;
+    storage_game_summary_t log_summary;
+    storage_move_entry_t *log_moves;
+    uint32_t        log_move_count;
 } db_response_t;
 
 /* Per-user authentication throttling entry */
@@ -170,17 +218,35 @@ typedef struct {
     time_t          last_attempt_ts;
 } auth_throttle_entry_t;
 
-/* Active match management slot (F16-F20) */
+/* Active match management slot (F16-F20, Week 4 pending states) */
 typedef struct {
     game_t          game;               /* Pure Caro game engine instance */
     bool            active;             /* True if slot currently contains an ongoing match */
     bool            settled;            /* True if match has been concluded (idempotency flag) */
+    bool            pending_create;     /* True while DB_REQ_CREATE_GAME is in flight */
+    bool            pending_move;       /* True while DB_REQ_RECORD_MOVE is in flight */
+    bool            pending_settle;     /* True while DB_REQ_SETTLE_GAME is in flight */
     int             player_x_idx;       /* Client slot index for Player X */
     int             player_o_idx;       /* Client slot index for Player O */
     uint32_t        player_x_gen;       /* Client generation for Player X */
     uint32_t        player_o_gen;       /* Client generation for Player O */
     caro_cell_t     draw_offered_by;    /* CELL_EMPTY, CELL_X, or CELL_O */
     time_t          start_time;         /* Match start timestamp */
+    /* Pending move details awaiting DB COMMIT */
+    uint32_t        pending_move_seq;
+    int             pending_move_row;
+    int             pending_move_col;
+    int             pending_move_idx;
+    uint32_t        pending_move_gen;
+    caro_cell_t     pending_move_stone;
+    /* Deferred disconnect/resign if occurred during pending_move */
+    int             pending_disconnect_idx;
+    int             pending_resign_idx;
+    /* Pending settlement metadata awaiting DB COMMIT */
+    char            pending_outcome[16];
+    char            pending_reason[32];
+    uint32_t        pending_winner_uid;
+    char            pending_winner_name[32];
 } game_slot_t;
 
 /* Server master structure */

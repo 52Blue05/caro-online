@@ -132,7 +132,7 @@ $(TEST_GAME_BIN): $(TEST_GAME_OBJS)
 
 $(TEST_STORAGE_BIN): $(TEST_STORAGE_OBJS)
 	@echo [LD] $@
-	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS) -lsqlite3
+	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS) -lsqlite3 -lpthread
 
 $(TEST_AUTH_BIN): $(TEST_AUTH_OBJS)
 	@echo [LD] $@
