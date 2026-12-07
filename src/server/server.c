@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdarg.h>
 #include <signal.h>
 #include <time.h>
 #include <strings.h>
@@ -15,8 +16,10 @@
     #include <unistd.h>
     #include <fcntl.h>
     #include <errno.h>
+    #include <dirent.h>
     #include <arpa/inet.h>
     #include <sys/socket.h>
+    #include <sys/resource.h>
     #include <poll.h>
 #endif
 
@@ -36,6 +39,129 @@ static int64_t current_time_ms(void) {
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (int64_t)ts.tv_sec * 1000 + (ts.tv_nsec / 1000000);
 #endif
+}
+
+static void server_format_timestamp(char *buf, size_t len) {
+    if (!buf || len == 0) return;
+#if defined(_WIN32)
+    SYSTEMTIME st;
+    GetLocalTime(&st);
+    snprintf(buf, len, "%04u-%02u-%02u %02u:%02u:%02u.%03u",
+             st.wYear, st.wMonth, st.wDay,
+             st.wHour, st.wMinute, st.wSecond, st.wMilliseconds);
+#else
+    struct timespec ts;
+    clock_gettime(CLOCK_REALTIME, &ts);
+    struct tm tm_buf;
+    localtime_r(&ts.tv_sec, &tm_buf);
+    long ms = ts.tv_nsec / 1000000L;
+    if (ms < 0) ms = 0;
+    if (ms > 999) ms = 999;
+    snprintf(buf, len, "%04d-%02d-%02d %02d:%02d:%02d.%03ld",
+             tm_buf.tm_year + 1900, tm_buf.tm_mon + 1, tm_buf.tm_mday,
+             tm_buf.tm_hour, tm_buf.tm_min, tm_buf.tm_sec, ms);
+#endif
+}
+
+static void server_log_event(FILE *stream, const char *tag, const char *fmt, ...) {
+    char ts[64];
+    server_format_timestamp(ts, sizeof(ts));
+    fprintf(stream, "[%s] [%s] ", ts, tag ? tag : "INFO");
+    va_list args;
+    va_start(args, fmt);
+    vfprintf(stream, fmt, args);
+    va_end(args);
+    fputc('\n', stream);
+}
+
+int server_count_open_fds(void) {
+#if defined(_WIN32)
+    return -1;
+#else
+    DIR *dir = opendir("/proc/self/fd");
+    if (!dir) return -1;
+    int count = 0;
+    struct dirent *ent;
+    while ((ent = readdir(dir)) != NULL) {
+        if (strcmp(ent->d_name, ".") == 0 || strcmp(ent->d_name, "..") == 0) {
+            continue;
+        }
+        count++;
+    }
+    closedir(dir);
+    /* Exclude the temporary fd opened by opendir("/proc/self/fd") */
+    return (count > 0) ? (count - 1) : 0;
+#endif
+}
+
+long server_get_rss_kb(void) {
+#if defined(_WIN32)
+    return -1;
+#else
+    FILE *f = fopen("/proc/self/statm", "r");
+    if (f) {
+        unsigned long total_pages = 0;
+        unsigned long rss_pages = 0;
+        int scanned = fscanf(f, "%lu %lu", &total_pages, &rss_pages);
+        fclose(f);
+        if (scanned == 2) {
+            long page_size = sysconf(_SC_PAGESIZE);
+            if (page_size > 0) {
+                return (long)((rss_pages * (unsigned long)page_size) / 1024UL);
+            }
+        }
+    }
+    struct rusage ru;
+    if (getrusage(RUSAGE_SELF, &ru) == 0) {
+        return ru.ru_maxrss;
+    }
+    return -1;
+#endif
+}
+
+void server_request_diag(server_t *srv) {
+    if (srv) {
+        srv->diag_requested = 1;
+    }
+}
+
+void server_log_diagnostics(server_t *srv, const char *trigger) {
+    if (!srv) return;
+    int db_req_q = 0;
+    int db_resp_q = 0;
+    uint64_t db_drop = 0;
+
+    if (srv->db_worker_started) {
+        pthread_mutex_lock(&srv->db_queue_mutex);
+        db_req_q = srv->db_req_count;
+        db_resp_q = srv->db_resp_count;
+        db_drop = srv->diag_db_resp_dropped;
+        pthread_mutex_unlock(&srv->db_queue_mutex);
+    } else {
+        db_req_q = srv->db_req_count;
+        db_resp_q = srv->db_resp_count;
+        db_drop = srv->diag_db_resp_dropped;
+    }
+
+    int open_fds = server_count_open_fds();
+    long rss_kb = server_get_rss_kb();
+
+    server_log_event(stdout, "DIAG",
+                     "trigger=%s clients=%zu/%d games=%zu/%d db_req=%d/%d db_resp=%d/%d "
+                     "db_total=%llu db_rej=%llu db_drop=%llu tx_ovf=%llu rx_err=%llu "
+                     "frames=%llu fds=%d rss_kb=%ld",
+                     trigger ? trigger : "periodic",
+                     srv->active_clients_count, SERVER_MAX_CLIENTS,
+                     srv->active_games_count, CARO_MAX_GAMES,
+                     db_req_q, DB_QUEUE_CAPACITY,
+                     db_resp_q, DB_QUEUE_CAPACITY,
+                     (unsigned long long)srv->diag_db_req_total,
+                     (unsigned long long)srv->diag_db_req_rejected,
+                     (unsigned long long)db_drop,
+                     (unsigned long long)srv->diag_tx_overflow_drops,
+                     (unsigned long long)srv->diag_rx_errors,
+                     (unsigned long long)srv->diag_frames_processed,
+                     open_fds, rss_kb);
 }
 
 /* ------------------------------------------------------------------------- */
@@ -437,7 +563,10 @@ static void *db_worker_thread_func(void *arg) {
             srv->db_resp_count++;
             caro_pipe_notify(srv->db_pipe[1]);
         } else {
-            fprintf(stderr, "[-] DB response queue full; response dropped\n");
+            srv->diag_db_resp_dropped++;
+            server_log_event(stderr, "DB_OVERLOAD",
+                             "resp_queue_full cap=%d client=%d game=%u seq=%u",
+                             DB_QUEUE_CAPACITY, resp.client_idx, resp.game_id, resp.seq);
             free(resp.lb_entries);
             free(resp.log_moves);
         }
@@ -456,11 +585,20 @@ static bool server_client_alive(const server_t *srv, int idx, uint32_t gen) {
 int server_queue_db_request(server_t *srv, const db_request_t *req) {
     if (!srv || !req) return -1;
 
+    srv->diag_db_req_total++;
+
     pthread_mutex_lock(&srv->db_queue_mutex);
     if (srv->db_req_count >= DB_QUEUE_CAPACITY) {
+        int qcount = srv->db_req_count;
         pthread_mutex_unlock(&srv->db_queue_mutex);
+        srv->diag_db_req_rejected++;
+        server_log_event(stderr, "DB_OVERLOAD",
+                         "req_queue_full count=%d/%d client=%d game=%u seq=%u req=%u type=%d",
+                         qcount, DB_QUEUE_CAPACITY, req->client_idx,
+                         req->game_id, req->seq, req->req_id, (int)req->type);
         /* Reject on full: immediate non-blocking 500 error */
-        if (req->client_idx >= 0 && req->client_idx < SERVER_MAX_CLIENTS) {
+        if (req->client_idx >= 0 && req->client_idx < SERVER_MAX_CLIENTS &&
+            srv->clients[req->client_idx].fd >= 0) {
             server_send_err_ref(srv, req->client_idx, req->req_id, ERR_INTERNAL_SERVER, "Server busy, please retry");
         }
         return -1;
@@ -609,8 +747,8 @@ void server_handle_db_responses(server_t *srv) {
             server_send_payload_str(srv, po, start_payload);
 
             game_log_init(gid, cX->username, cX->user_id, cO->username, cO->user_id);
-            printf("[GAME] Match started (committed): game_id=%u | P1 '%s' (X, slot %d) vs P2 '%s' (O, slot %d)\n",
-                   gid, cX->username, px, cO->username, po);
+            server_log_event(stdout, "GAME", "start game=%u px=%s(client=%d) po=%s(client=%d)",
+                             gid, cX->username, px, cO->username, po);
             server_broadcast_online_list(srv);
             server_free_db_response_mem(resp);
             continue;
@@ -757,8 +895,8 @@ void server_handle_db_responses(server_t *srv) {
                 srv->active_games_count--;
             }
 
-            printf("[DB] Settlement committed for game %u (outcome=%s, reason=%s, winner=%s)\n",
-                   resp->game_id, slot->pending_outcome, slot->pending_reason, slot->pending_winner_name);
+            server_log_event(stdout, "DB", "settle game=%u outcome=%s reason=%s winner=%s",
+                             resp->game_id, slot->pending_outcome, slot->pending_reason, slot->pending_winner_name);
             server_broadcast_online_list(srv);
             server_free_db_response_mem(resp);
             continue;
@@ -854,8 +992,8 @@ void server_handle_db_responses(server_t *srv) {
             c->is_guest = false;
             c->state = STATE_IN_LOBBY;
 
-            printf("[PRESENCE] User '%s' (user_id=%u) authenticated on slot %d\n",
-                   c->username, c->user_id, idx);
+            server_log_event(stdout, "PRESENCE", "login user=%s user_id=%u client=%d req=%u",
+                             c->username, c->user_id, idx, resp->req_id);
 
             char extra[128];
             snprintf(extra, sizeof(extra), "%u\t%d\t%d\t%d\t%d",
@@ -948,6 +1086,18 @@ int server_init(server_t *srv, const char *host, int port, const char *db_path) 
     srv->active_games_count = 0;
     srv->next_game_id = 1;
 
+    /* Diagnostics configuration (T5N1) */
+    srv->diag_interval_sec = 10;
+    const char *env_diag = getenv("CARO_DIAG_INTERVAL");
+    if (env_diag && *env_diag) {
+        int val = atoi(env_diag);
+        if (val >= 0) {
+            srv->diag_interval_sec = val;
+        }
+    }
+    srv->last_diag_ms = current_time_ms();
+    srv->diag_requested = 0;
+
 #if defined(_WIN32)
     WSADATA wsa;
     if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) {
@@ -981,6 +1131,8 @@ int server_init(server_t *srv, const char *host, int port, const char *db_path) 
 
     if (pthread_create(&srv->db_worker_thread, NULL, db_worker_thread_func, srv) != 0) {
         fprintf(stderr, "[-] Failed to create DB worker thread\n");
+        pthread_mutex_destroy(&srv->db_queue_mutex);
+        pthread_cond_destroy(&srv->db_queue_cond);
         caro_pipe_close(srv->db_pipe);
         storage_close();
         return -1;
@@ -1034,8 +1186,9 @@ int server_init(server_t *srv, const char *host, int port, const char *db_path) 
     srv->listen_fd = listen_fd;
     srv->running = true;
 
-    printf("[+] Caro Server initialized on %s:%d (listen_fd=%d, db=%s)\n",
-           srv->host, srv->port, srv->listen_fd, srv->db_path);
+    server_log_event(stdout, "INIT", "host=%s port=%d listen_fd=%d db=%s diag_interval=%ds",
+                     srv->host, srv->port, srv->listen_fd, srv->db_path, srv->diag_interval_sec);
+    server_log_diagnostics(srv, "startup");
     return 0;
 }
 
@@ -1820,25 +1973,35 @@ void server_disconnect_client(server_t *srv, int idx, const char *reason) {
     client_conn_t *c = &srv->clients[idx];
     if (c->fd < 0) return;
 
-    printf("[-] Client disconnected [slot %d, fd=%d, gen=%u, %s:%u]: %s\n",
-           idx, c->fd, c->generation, c->ip_str, c->port, reason ? reason : "Unknown reason");
+    int old_fd = c->fd;
+    uint32_t old_gen = c->generation;
+    uint32_t gid = c->current_game_id;
+
+    server_log_event(stdout, "DISCONNECT", "client=%d fd=%d gen=%u addr=%s:%u game=%u reason=%s",
+                     idx, old_fd, old_gen, c->ip_str, c->port, gid,
+                     reason ? reason : "Unknown reason");
+
+    /* Close socket and mark disconnected early to prevent re-entrant broadcasts/sends */
+    socket_close(old_fd);
+    c->fd = -1;
+    c->state = STATE_DISCONNECTED;
+    c->rx_len = 0;
+    c->tx_len = 0;
+    c->tx_offset = 0;
+    if (srv->active_clients_count > 0) {
+        srv->active_clients_count--;
+    }
 
     /* Handle challenge disconnect cleanup (F15) */
     challenge_handle_disconnect(srv, idx);
 
     /* If client was in an active game, forfeit cleanly and notify opponent via GAME_OVER (F19) */
-    if (c->current_game_id > 0) {
+    if (gid > 0) {
         game_manager_handle_disconnect(srv, idx);
         c->current_game_id = 0;
     }
 
-    socket_close(c->fd);
-    c->fd = -1;
-    c->state = STATE_DISCONNECTED;
     c->generation++; /* Monotonically increment generation counter to discard stale results */
-    c->rx_len = 0;
-    c->tx_len = 0;
-    c->tx_offset = 0;
     c->last_active_ts = 0;
     c->user_id = 0;
     c->username[0] = '\0';
@@ -1849,16 +2012,14 @@ void server_disconnect_client(server_t *srv, int idx, const char *reason) {
     memset(c->rx_buf, 0, sizeof(c->rx_buf));
     memset(c->tx_buf, 0, sizeof(c->tx_buf));
 
-    if (srv->active_clients_count > 0) {
-        srv->active_clients_count--;
-    }
-
     /* Broadcast updated presence list to lobby */
     server_broadcast_online_list(srv);
 }
 
 void server_cleanup(server_t *srv) {
     if (!srv) return;
+
+    server_log_diagnostics(srv, "shutdown");
 
     /* 1. Disconnect all clients */
     for (int i = 0; i < SERVER_MAX_CLIENTS; ++i) {
@@ -1904,10 +2065,12 @@ void server_cleanup(server_t *srv) {
     srv->running = false;
     srv->active_clients_count = 0;
 
+    server_log_diagnostics(srv, "cleanup_done");
+
 #if defined(_WIN32)
     WSACleanup();
 #endif
-    printf("[+] Server cleanup completed\n");
+    server_log_event(stdout, "SHUTDOWN", "Server cleanup completed");
 }
 
 int server_queue_send(server_t *srv, int idx, const uint8_t *data, size_t len) {
@@ -1931,8 +2094,9 @@ int server_queue_send(server_t *srv, int idx, const uint8_t *data, size_t len) {
     }
 
     if (c->tx_len + len > sizeof(c->tx_buf)) {
-        fprintf(stderr, "[-] TX buffer overflow for client slot %d (queued %zu, adding %zu)\n",
-                idx, c->tx_len, len);
+        srv->diag_tx_overflow_drops++;
+        server_log_event(stderr, "TX_OVERFLOW", "client=%d queued=%zu add=%zu cap=%zu",
+                         idx, c->tx_len, len, sizeof(c->tx_buf));
         server_disconnect_client(srv, idx, "TX buffer overflow");
         return -1;
     }
@@ -2317,7 +2481,9 @@ int server_process_pending_frames(server_t *srv, int idx) {
             break;
         }
         if (status != PROTO_OK) {
-            fprintf(stderr, "[-] Framing violation from client %d (status=%d)\n", idx, status);
+            srv->diag_rx_errors++;
+            server_log_event(stderr, "FRAMING_ERR", "client=%d status=%d rx_len=%zu",
+                             idx, status, c->rx_len);
             server_disconnect_client(srv, idx, "Protocol framing violation");
             return -1;
         }
@@ -2329,6 +2495,7 @@ int server_process_pending_frames(server_t *srv, int idx) {
         }
 
         frames_processed++;
+        srv->diag_frames_processed++;
         c->last_active_ts = time(NULL);
 
         /* Dispatch application message */
@@ -2510,14 +2677,14 @@ int server_accept_new_client(server_t *srv) {
             c->port = ntohs(client_addr.sin_port);
             srv->active_clients_count++;
             accepted_count++;
-            printf("[+] Client accepted [slot %d, fd=%d, gen=%u, %s:%u, name=%s]\n",
-                   slot, client_fd, c->generation, c->ip_str, c->port, c->username);
+            server_log_event(stdout, "ACCEPT", "client=%d fd=%d gen=%u addr=%s:%u name=%s",
+                             slot, client_fd, c->generation, c->ip_str, c->port, c->username);
 
             /* Broadcast updated presence list to lobby */
             server_broadcast_online_list(srv);
         } else {
-            fprintf(stderr, "[-] Server full (%d clients): rejected new connection\n",
-                    SERVER_MAX_CLIENTS);
+            server_log_event(stderr, "OVERLOAD", "server_full max_clients=%d rejected_fd=%d",
+                             SERVER_MAX_CLIENTS, client_fd);
             socket_close(client_fd);
         }
     }
@@ -2592,24 +2759,30 @@ int server_run(server_t *srv) {
             break;
         }
 
-        /* Slowloris attack mitigation */
+        /* Slowloris attack mitigation: check only clients holding an incomplete frame */
         time_t now = time(NULL);
         for (int i = 0; i < SERVER_MAX_CLIENTS; ++i) {
             client_conn_t *c = &srv->clients[i];
-            if (c->fd >= 0 && c->rx_len > 0) {
-                char dummy_payload[PROTO_MAX_PAYLOAD_SIZE + 1];
-                size_t dummy_payload_len = 0;
-                size_t dummy_consumed = 0;
-                int status = protocol_unpack_frame(c->rx_buf, c->rx_len,
-                                                   dummy_payload, sizeof(dummy_payload),
-                                                   &dummy_payload_len, &dummy_consumed);
-                if (status == PROTO_NEED_MORE_DATA) {
-                    if (now - c->last_active_ts > SERVER_FRAME_TIMEOUT_SEC) {
-                        printf("[-] Client slot %d timed out holding incomplete frame (%ld sec)\n",
-                               i, (long)(now - c->last_active_ts));
-                        server_disconnect_client(srv, i, "Incomplete frame timeout");
-                    }
+            if (c->fd >= 0 && c->rx_len > 0 && !server_client_has_pending_frame(c)) {
+                if (now - c->last_active_ts > SERVER_FRAME_TIMEOUT_SEC) {
+                    server_log_event(stderr, "TIMEOUT",
+                                     "client=%d incomplete_frame_sec=%ld rx_len=%zu",
+                                     i, (long)(now - c->last_active_ts), c->rx_len);
+                    server_disconnect_client(srv, i, "Incomplete frame timeout");
                 }
+            }
+        }
+
+        /* On-demand or periodic server diagnostics (T5N1) */
+        if (srv->diag_requested) {
+            srv->diag_requested = 0;
+            srv->last_diag_ms = current_time_ms();
+            server_log_diagnostics(srv, "signal");
+        } else if (srv->diag_interval_sec > 0) {
+            int64_t now_ms = current_time_ms();
+            if (now_ms - srv->last_diag_ms >= (int64_t)srv->diag_interval_sec * 1000) {
+                srv->last_diag_ms = now_ms;
+                server_log_diagnostics(srv, "periodic");
             }
         }
 

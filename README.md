@@ -289,3 +289,28 @@ bash tests/test_g2.sh && bash tests/test_g3.sh --invite-timeout 1.0
 ```
 
 Chi tiết xem tại tài liệu nghiệm thu: [`docs/progress_week4.md`](docs/progress_week4.md).
+
+---
+
+## 11. Báo Cáo Tiến Độ Tuần 5 (Đạt Mốc Nghiệm Thu G5)
+
+Toàn bộ 8/8 đầu việc theo kế hoạch Tuần 5 (`T5N1`–`T5N4`, `T5H1`–`T5H4`) đã hoàn thành 100%, biên dịch sạch **0 compiler warnings**, đạt **0 lỗi / 0 rò rỉ bộ nhớ** dưới `ASan + UBSan + LSan` (`make sanitize`) và vượt qua toàn bộ kiểm thử hồi quy G2 (26/26), G3 (28/28), G4 (81/81) và G5 (7/7):
+- [x] **T5N1**: Bổ sung log có cấu trúc (`server_log_event`) và telemetry `[DIAG]` định kỳ / `SIGUSR1` (số FD mở `/proc/self/fd`, RSS `/proc/self/statm`, độ sâu hàng đợi DB, `tx_ovf`, `rx_err`), tuyệt đối không log mật khẩu.
+- [x] **T5N2**: Gia cố công bằng `poll()` và chống quá tải dưới tải 20 client / 10 trận (`server_disconnect_client()` an toàn tái nhập, `server_client_has_pending_frame()`, `POLLOUT` chỉ bật khi có dữ liệu gửi, giới hạn hàng đợi DB trả `ERR 500`).
+- [x] **T5N3**: Kiểm chứng bộ nhớ bằng `make sanitize` (`-fsanitize=address,undefined`) và đường cơ sở FD (`startup fds=10` → `cleanup_done fds=4`, `T5H1-01 FDs=10->10`), **0 ASan/UBSan/LSan errors** (`tests/g5_asan.log`).
+- [x] **T5N4**: Bản build phát hành sạch 0 cảnh báo (`make clean && make all && make test`).
+- [x] **T5H1**: Bộ kiểm thử tải 20 tài khoản / 10 trận đồng thời (`tests/test_g5_suite.py`, `tests/test_g5.sh`, hỗ trợ `--duration 1800` cho soak 30 phút). Đợt chạy 15s đạt **22 vòng, 220 trận, 1980 nước, p50=50.88ms, p95=97.56ms**.
+- [x] **T5H2**: 5/5 kịch bản tranh chấp giao thức/trạng thái dưới tải (frame lỗi/quá khổ/0-byte/phân mảnh/gộp gói, slow peer, TCP RST đột ngột, mời trùng/hết hạn, `MOVE` sai lượt/sai `seq`/sai `game_id`/OOB/ô đã đánh).
+- [x] **T5H3**: Kiểm thử tương tác 2-CLI nhận lời mời/nước cờ bất đồng bộ khi chờ `stdin` (0 cross-leak) và đối soát `ss -tan` (`tests/g5_ss.log`).
+- [x] **T5H4**: Kiểm thử hồi quy toàn diện G1–G5 đạt 100%.
+
+### Lệnh chạy kiểm thử nghiệm thu Mốc G5:
+```bash
+# 1. Chạy bộ kiểm thử tải, tranh chấp & 2-CLI Tuần 5 (mặc định 15s; dùng --duration 1800 cho soak 30 phút):
+bash tests/test_g5.sh
+
+# 2. Biên dịch & kiểm chứng bộ nhớ với AddressSanitizer + UBSan + LSan:
+make sanitize && make test && ./bin/caro_client --test && bash tests/test_g5.sh --duration 5
+```
+
+Chi tiết xem tại tài liệu nghiệm thu: [`docs/progress_week5.md`](docs/progress_week5.md).

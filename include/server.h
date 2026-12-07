@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <time.h>
+#include <signal.h>
 #include <pthread.h>
 
 #if defined(_WIN32)
@@ -299,6 +300,17 @@ typedef struct {
     game_slot_t         games[CARO_MAX_GAMES];
     size_t              active_games_count;
     uint32_t            next_game_id;
+
+    /* Diagnostics & Instrumentation (T5N1/T5N2) */
+    int                 diag_interval_sec;
+    int64_t             last_diag_ms;
+    volatile sig_atomic_t diag_requested;
+    uint64_t            diag_db_req_total;
+    uint64_t            diag_db_req_rejected;
+    uint64_t            diag_db_resp_dropped;
+    uint64_t            diag_tx_overflow_drops;
+    uint64_t            diag_rx_errors;
+    uint64_t            diag_frames_processed;
 } server_t;
 
 /**
@@ -436,6 +448,12 @@ void game_manager_handle_disconnect(server_t *srv, int disconnected_idx);
 int game_log_init(uint32_t game_id, const char *pX_name, uint32_t pX_id, const char *pO_name, uint32_t pO_id);
 int game_log_move(uint32_t game_id, uint32_t seq, const char *stone, uint32_t user_id, const char *username, int row, int col);
 int game_log_conclude(uint32_t game_id, const char *outcome, const char *reason, uint32_t winner_id, const char *winner_name, uint32_t total_moves);
+
+/* Server Diagnostics & Resource Telemetry (T5N1) */
+int server_count_open_fds(void);
+long server_get_rss_kb(void);
+void server_log_diagnostics(server_t *srv, const char *trigger);
+void server_request_diag(server_t *srv);
 
 #ifdef __cplusplus
 }

@@ -80,10 +80,14 @@ TEST_AUTH_OBJS := $(BUILD_DIR)/tests/test_auth.o \
                   $(BUILD_DIR)/common/sha256.o \
                   $(BUILD_DIR)/server/storage.o
 
-.PHONY: all server client test test_game test_storage test_auth clean dirs
+.PHONY: all server client test test_game test_storage test_auth sanitize clean dirs
 .SECONDARY:
 
 all: dirs server client test test_auth
+
+sanitize:
+	$(MAKE) clean
+	$(MAKE) all CFLAGS="-Wall -Wextra -std=c11 -pedantic -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -D_POSIX_C_SOURCE=200809L -Iinclude" LDFLAGS="-fsanitize=address,undefined"
 
 dirs:
 	$(MAKE_DIRS)
