@@ -1,0 +1,11 @@
+[2026-12-01 18:48:11] [PASS] T5H1-01 (24906.5 ms) - 20-account / 10-concurrent-match load test (duration=15.0s) | rounds=22, matches=220, moves=1980, p50=50.88ms, p95=97.56ms, max=186.01ms, FDs=10->10
+[2026-12-01 18:48:13] [PASS] T5H2-01 (2335.7 ms) - Malformed/oversized/zero-len/fragmented/coalesced frames under concurrent load | Oversized/zero/malformed/fragmented/coalesced handled; 4 background matches unaffected
+[2026-12-01 18:48:15] [PASS] T5H2-02 (1409.5 ms) - Slow peer (recv stalled) does not stall active concurrent matches | 4 background matches completed cleanly while slow peer recv was stalled
+[2026-12-01 18:48:16] [PASS] T5H2-03 (1643.0 ms) - Abrupt TCP RST disconnects during match/challenge settle cleanly under load | Abrupt RST settled gid=233 (['GAME_OVER', '233', 'DISCONNECT', 't5h2_vic_02', 'DISCONNECT']); 4 background matches unaffected
+[2026-12-01 18:48:20] [PASS] T5H2-04 (3548.4 ms) - Duplicate & expired invites rejected cleanly while background matches proceed | Duplicate (ERR 301) & expired (ERR 302/303) invites handled; post-expiry match & 4 bg matches OK
+[2026-12-01 18:48:22] [PASS] T5H2-05 (1732.8 ms) - Invalid MOVE (wrong game/turn/seq/OOB) rejected without corrupting match or bg load | Wrong turn(401), seq(403), game(400/404), OOB(402) rejected; match & 4 bg matches unaffected
+[2026-12-01 18:48:22] [PASS] T5H3-01 (456.0 ms) - 2-CLI interactive async invite/move while waiting on stdin + ss -tan + no cross-match leakage | 2-CLI async invite/move OK, no bg_gid=244 leakage, ss -tan verified (LISTEN=1, ESTAB=8)
+=================================================================
+G5 SUMMARY: 7/7 tests PASSED
+T5H1 LOAD METRICS: rounds=22, matches=220, moves=1980, p50=50.88ms, p95=97.56ms, avg=57.24ms, max=186.01ms, FDs=10->10
+=================================================================

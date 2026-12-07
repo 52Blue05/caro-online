@@ -1,0 +1,20 @@
+# ASan + UBSan Clean Run Summary (extracted from tests/g5_asan.log)
+# Build flags: -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer
+
+## Sanitizer Error Check
+ASan/LSan/UBSan errors found: 0
+
+## Unit & Self-Test Summaries (under ASan+UBSan)
+Auth Tests Summary: 52 / 52 passed
+Auth Tests Summary: 52 / 52 passed
+Auth Tests Summary: 52 / 52 passed
+[+] All client self-tests passed (13/13)
+G5 SUMMARY: 7/7 tests PASSED
+[+] SUCCESS: Week 5 (G5) suite passed cleanly (Exit Code: 0)!
+
+## Server Shutdown Diagnostics (under ASan+UBSan)
+
+[*] Received shutdown signal, stopping server...
+[2026-12-01 18:43:52.088] [DIAG] trigger=shutdown clients=0/64 games=0/32 db_req=0/64 db_resp=0/64 db_total=1165 db_rej=0 db_drop=0 tx_ovf=0 rx_err=2 frames=1221 fds=10 rss_kb=80640
+[2026-12-01 18:43:52.111] [DIAG] trigger=cleanup_done clients=0/64 games=0/32 db_req=0/64 db_resp=0/64 db_total=1165 db_rej=0 db_drop=0 tx_ovf=0 rx_err=2 frames=1221 fds=4 rss_kb=80636
+[2026-12-01 18:43:52.112] [SHUTDOWN] Server cleanup completed

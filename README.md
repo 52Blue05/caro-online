@@ -68,12 +68,16 @@ caro-online/
 
 ---
 
-## 3. Yêu Cầu Môi Trường
+## 3. Yêu Cầu Môi Trường & Cài Đặt Nhanh (Clean-Clone Setup)
 
 - **Hệ điều hành**: Linux (Ubuntu 20.04/22.04/24.04, Debian) hoặc Windows với WSL (Khuyến nghị WSL Ubuntu) hoặc MinGW-w64 (MSYS2 UCRT64).
 - **Trình biên dịch**: GCC (hỗ trợ C11, cờ `-Wall -Wextra -std=c11 -pedantic -O2 -D_POSIX_C_SOURCE=200809L`).
-- **Công cụ build**: GNU Make (>= 4.0).
-- **Python**: Python 3.8+ (dành cho kịch bản kiểm thử tích hợp tự động).
+- **Công cụ build & thư viện**: GNU Make (>= 4.0), `libsqlite3-dev`, Python 3.8+, `valgrind`, `iproute2` (`ss`).
+
+Cài đặt đầy đủ các gói phụ thuộc trên Ubuntu / Debian / WSL chỉ với một lệnh:
+```bash
+sudo apt update && sudo apt install -y build-essential gcc make libsqlite3-dev python3 valgrind iproute2
+```
 
 ---
 
@@ -314,3 +318,16 @@ make sanitize && make test && ./bin/caro_client --test && bash tests/test_g5.sh 
 ```
 
 Chi tiết xem tại tài liệu nghiệm thu: [`docs/progress_week5.md`](docs/progress_week5.md).
+
+---
+
+## 12. Báo Cáo Tiến Độ Tuần 6 (Đạt Mốc Nghiệm Thu G6 — Hoàn Thiện & Bảo Vệ)
+
+Toàn bộ các đầu việc Tuần 6 (`T6N1`–`T6N4`, `T6H1`–`T6H4`) hoàn thiện hồ sơ kỹ thuật, kiểm chứng Valgrind & Clean-Clone, tài liệu demo/slide/hỏi đáp bảo vệ và kiểm thử hồi quy phát hành cuối cùng (**Mốc G6**):
+
+- **Báo cáo kỹ thuật tổng kết (`T6N1`)**: [`docs/technical_report.md`](docs/technical_report.md) — Kiến trúc tổng thể, giao thức framing 4-byte + `\t`/`\n`, event loop `poll()`, state machine *Commit-Before-Confirm*, thiết kế SQLite & số liệu đo đạc thực tế G1–G6.
+- **Hướng dẫn cài đặt sạch (`T6N2`)**: Tài liệu hóa đầy đủ phụ thuộc (`build-essential`, `gcc`, `make`, `libsqlite3-dev`, `python3`, `valgrind`, `iproute2`) và quy trình `make clean && make all && make test`.
+- **Hướng dẫn sử dụng & Kịch bản Demo (`T6H1`)**: [`docs/demo_guide.md`](docs/demo_guide.md) — Kịch bản demo từng bước (đăng ký/đăng nhập, thách đấu, thắng 5 quân, lỗi `ERR 401`/`403`, ngắt kết nối forfeit, `rank`, `log <id>`, demo 2 laptop qua LAN & đối soát DB/log).
+- **Slide thuyết trình (`T6H2`)**: [`docs/presentation_slides.md`](docs/presentation_slides.md) — Bộ 10 slide trình bày kèm sơ đồ Mermaid kiến trúc/tuần tự, số liệu đo đạc thực tế, phân công đóng góp và giới hạn hệ thống.
+- **Tài liệu ôn tập & Hỏi đáp bảo vệ (`T6N3` / `T6H3`)**: [`docs/defense_qa.md`](docs/defense_qa.md) — Giải đáp chuyên sâu cho cả 2 thành viên cùng bài tập thực hành sửa code trực tiếp.
+- **Bằng chứng kiểm chứng Valgrind & Nghiệm thu G6 (`T6N4` / `T6H4`)**: Thư mục [`docs/evidence/`](docs/evidence/) (bao gồm `valgrind_report.txt`) và báo cáo nghiệm thu [`docs/progress_week6.md`](docs/progress_week6.md).

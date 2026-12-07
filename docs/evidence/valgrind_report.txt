@@ -1,0 +1,979 @@
+================================================================
+VALGRIND RUN: ./bin/test_protocol
+================================================================
+==970== Memcheck, a memory error detector
+==970== Copyright (C) 2002-2024, and GNU GPL'd, by Julian Seward et al.
+==970== Using Valgrind-3.26.0 and LibVEX; rerun with -h for copyright info
+==970== Command: ./bin/test_protocol
+==970== 
+=========================================
+   RUNNING PROTOCOL UNIT TESTS (T1H2)   
+=========================================
+[+] PASS: test_pack_frame_basic: Packing valid payload succeeds
+[+] PASS: test_pack_frame_basic: Output length matches header + payload
+[+] PASS: test_pack_frame_basic: Decoded big-endian header matches payload length
+[+] PASS: test_pack_frame_basic: Payload bytes match verbatim
+[+] PASS: test_pack_frame_auto_newline: Packing payload without newline succeeds
+[+] PASS: test_pack_frame_auto_newline: Output length accounts for added newline
+[+] PASS: test_pack_frame_auto_newline: Header includes added newline in length
+[+] PASS: test_pack_frame_auto_newline: Last byte is newline
+[+] PASS: test_unpack_frame_complete: Unpacking complete frame succeeds
+[+] PASS: test_unpack_frame_complete: Consumed bytes equals total wire length
+[+] PASS: test_unpack_frame_complete: Extracted payload content matches
+[+] PASS: test_unpack_frame_complete: Extracted length matches
+[+] PASS: test_unpack_partial_header: Header < 4 bytes returns PROTO_NEED_MORE_DATA
+[+] PASS: test_unpack_partial_header: No bytes consumed when header incomplete
+[+] PASS: test_unpack_partial_header: Header < 4 bytes returns PROTO_NEED_MORE_DATA
+[+] PASS: test_unpack_partial_header: No bytes consumed when header incomplete
+[+] PASS: test_unpack_partial_header: Header < 4 bytes returns PROTO_NEED_MORE_DATA
+[+] PASS: test_unpack_partial_header: No bytes consumed when header incomplete
+[+] PASS: test_unpack_partial_payload: Incomplete payload returns PROTO_NEED_MORE_DATA
+[+] PASS: test_unpack_partial_payload: No bytes consumed when payload incomplete
+[+] PASS: test_unpack_coalesced_frames: First coalesced frame unpacked successfully
+[+] PASS: test_unpack_coalesced_frames: First frame consumed exact length of frame 1
+[+] PASS: test_unpack_coalesced_frames: First frame payload matches
+[+] PASS: test_unpack_coalesced_frames: Second coalesced frame unpacked successfully
+[+] PASS: test_unpack_coalesced_frames: Second frame consumed exact length of frame 2
+[+] PASS: test_unpack_coalesced_frames: Second frame payload matches
+[+] PASS: test_unpack_coalesced_frames: All bytes in coalesced stream processed
+[+] PASS: test_unpack_missing_newline_rejected: Frame without trailing newline returns PROTO_ERR_INVALID_FRAME
+[+] PASS: test_unpack_gigantic_frame_rejected: Oversized frame length returns PROTO_ERR_PAYLOAD_TOO_LARGE
+[+] PASS: test_parse_msg_various: Parse PING succeeds
+[+] PASS: test_parse_msg_various: Identified CMD_PING
+[+] PASS: test_parse_msg_various: PING has 2 tokens
+[+] PASS: test_parse_msg_various: PING token 1 matches
+[+] PASS: test_parse_msg_various: Parse ERR succeeds
+[+] PASS: test_parse_msg_various: Identified CMD_ERR
+[+] PASS: test_parse_msg_various: ERR has 3 tokens
+[+] PASS: test_parse_msg_various: ERR code matches 101
+[+] PASS: test_parse_msg_various: ERR msg matches
+[+] PASS: test_parse_msg_various: Parse MOVE succeeds
+[+] PASS: test_parse_msg_various: Identified CMD_MOVE
+[+] PASS: test_parse_msg_various: Parsed game_id == 42
+[+] PASS: test_parse_msg_various: Parsed seq == 7
+[+] PASS: test_parse_msg_various: Parsed x == 8
+[+] PASS: test_parse_msg_various: Parsed y == 9
+[+] PASS: test_parse_msg_various: Parsed move_row == 8
+[+] PASS: test_parse_msg_various: Parsed move_col == 9
+[+] PASS: test_parse_msg_various: Parse LOGIN succeeds
+[+] PASS: test_parse_msg_various: Identified CMD_LOGIN
+[+] PASS: test_parse_msg_various: Parsed request_id == 1001
+[+] PASS: test_parse_msg_various: Parsed username == alice
+[+] PASS: test_helpers: create_ping produces correct string
+[+] PASS: test_helpers: create_pong produces correct string
+[+] PASS: test_helpers: create_err uses default message for 401
+[+] PASS: test_helpers: protocol_err_str returns valid string
+[+] PASS: test_parse_msg_missing_tokens: MOVE with 1 token rejected
+[+] PASS: test_parse_msg_missing_tokens: MOVE with 2 tokens rejected
+[+] PASS: test_parse_msg_missing_tokens: MOVE with 3 tokens rejected
+[+] PASS: test_parse_msg_missing_tokens: MOVE with 4 tokens rejected
+[+] PASS: test_parse_msg_missing_tokens: LOGIN with 1 token rejected
+[+] PASS: test_parse_msg_missing_tokens: LOGIN with 2 tokens rejected
+[+] PASS: test_parse_msg_missing_tokens: LOGIN with 3 tokens rejected
+[+] PASS: test_parse_msg_missing_tokens: REGISTER with 1 token rejected
+[+] PASS: test_parse_msg_missing_tokens: REGISTER with 3 tokens rejected
+[+] PASS: test_parse_msg_missing_tokens: CHALLENGE with 1 token rejected
+[+] PASS: test_parse_msg_missing_tokens: CHALLENGE with 2 tokens rejected
+[+] PASS: test_parse_msg_missing_tokens: ERR with 1 token rejected
+[+] PASS: test_parse_msg_missing_tokens: ERR with 2 tokens rejected
+[+] PASS: test_parse_msg_integer_overflow: MOVE with game_id > UINT32_MAX rejected
+[+] PASS: test_parse_msg_integer_overflow: MOVE with seq overflow (ERANGE) rejected
+[+] PASS: test_parse_msg_integer_overflow: LOGIN with request_id = 5000000000 rejected
+[+] PASS: test_parse_msg_integer_overflow: MOVE with UINT32_MAX values succeeds
+[+] PASS: test_parse_msg_integer_overflow: game_id parsed as UINT32_MAX
+[+] PASS: test_parse_msg_integer_overflow: seq parsed as UINT32_MAX
+[+] PASS: test_parse_msg_negative_numbers: Negative game_id rejected
+[+] PASS: test_parse_msg_negative_numbers: Negative seq rejected
+[+] PASS: test_parse_msg_negative_numbers: Negative row rejected
+[+] PASS: test_parse_msg_negative_numbers: Negative col rejected
+[+] PASS: test_parse_msg_negative_numbers: Negative request_id rejected
+[+] PASS: test_parse_msg_negative_numbers: Negative error code rejected
+[+] PASS: test_parse_msg_non_numeric: Non-numeric game_id rejected
+[+] PASS: test_parse_msg_non_numeric: Non-numeric seq rejected
+[+] PASS: test_parse_msg_non_numeric: Non-numeric row rejected
+[+] PASS: test_parse_msg_non_numeric: Non-numeric col rejected
+[+] PASS: test_parse_msg_non_numeric: Trailing alphanumeric row rejected
+[+] PASS: test_parse_msg_non_numeric: Non-numeric request_id rejected
+[+] PASS: test_parse_msg_non_numeric: Non-numeric ERR code rejected
+[+] PASS: test_parse_msg_out_of_range_coords: MOVE with row 15 rejected (board is 15x15, valid is 0..14)
+[+] PASS: test_parse_msg_out_of_range_coords: MOVE with col 15 rejected (board is 15x15, valid is 0..14)
+[+] PASS: test_parse_msg_out_of_range_coords: MOVE with row 100 rejected
+[+] PASS: test_parse_msg_out_of_range_coords: MOVE with (0,0) succeeds
+[+] PASS: test_parse_msg_out_of_range_coords: Parsed (0,0) correctly
+[+] PASS: test_parse_msg_out_of_range_coords: MOVE with (14,14) succeeds
+[+] PASS: test_parse_msg_out_of_range_coords: Parsed (14,14) correctly
+[+] PASS: test_unpack_oversized_payload_header: Header declaring 4097 bytes rejected immediately with PROTO_ERR_PAYLOAD_TOO_LARGE
+[+] PASS: test_unpack_oversized_payload_header: Header declaring 5000 bytes rejected immediately with PROTO_ERR_PAYLOAD_TOO_LARGE
+[+] PASS: test_unpack_oversized_payload_header: Header declaring 65536 bytes rejected immediately with PROTO_ERR_PAYLOAD_TOO_LARGE
+[+] PASS: test_unpack_oversized_payload_header: Header declaring exactly 4096 bytes accepted as valid, returns PROTO_NEED_MORE_DATA
+[+] PASS: test_parse_msg_err_formats: 3-token ERR succeeds
+[+] PASS: test_parse_msg_err_formats: Parsed CMD_ERR
+[+] PASS: test_parse_msg_err_formats: token_count is 3
+[+] PASS: test_parse_msg_err_formats: request_id is 0 for 3-token ERR
+[+] PASS: test_parse_msg_err_formats: Error code is 402
+[+] PASS: test_parse_msg_err_formats: Error msg is 'Invalid move'
+[+] PASS: test_parse_msg_err_formats: 4-token ERR succeeds
+[+] PASS: test_parse_msg_err_formats: Parsed CMD_ERR
+[+] PASS: test_parse_msg_err_formats: token_count is 4
+[+] PASS: test_parse_msg_err_formats: Parsed ref_id (request_id) == 1001
+[+] PASS: test_parse_msg_err_formats: Error code is 201
+[+] PASS: test_parse_msg_err_formats: Error msg is 'Authentication failed'
+[+] PASS: test_online_list_many_users: Pack 25-user ONLINE_LIST succeeds
+[+] PASS: test_online_list_many_users: Unpack 25-user ONLINE_LIST succeeds
+[+] PASS: test_online_list_many_users: Parse 25-user ONLINE_LIST succeeds
+[+] PASS: test_online_list_many_users: 25-user ONLINE_LIST command and request_id match
+[+] PASS: test_online_list_many_users: 25-user ONLINE_LIST has all 28 tokens (no truncation at 16)
+[+] PASS: test_online_list_many_users: 25th user token intact
+[+] PASS: test_online_list_many_users: Pack 64-user ONLINE_LIST succeeds within 4096 bytes
+[+] PASS: test_online_list_many_users: Unpack 64-user ONLINE_LIST succeeds
+[+] PASS: test_online_list_many_users: Parse 64-user ONLINE_LIST succeeds
+[+] PASS: test_online_list_many_users: 64-user ONLINE_LIST has all 67 tokens
+[+] PASS: test_online_list_many_users: 64th user token intact
+[+] PASS: test_online_list_many_users: Over-max-token ONLINE_LIST does not crash or overflow
+[+] PASS: test_online_list_many_users: Token count safely capped at PROTO_MAX_TOKENS
+[+] PASS: test_leaderboard_protocol: GET_LEADERBOARD defaults limit=10, offset=0
+[+] PASS: test_leaderboard_protocol: GET_LEADERBOARD parses explicit limit=25, offset=50
+[+] PASS: test_leaderboard_protocol: GET_LEADERBOARD missing req_id rejected
+[+] PASS: test_leaderboard_protocol: GET_LEADERBOARD negative limit rejected
+[+] PASS: test_leaderboard_protocol: Create LEADERBOARD_HDR succeeds
+[+] PASS: test_leaderboard_protocol: LEADERBOARD_HDR frame roundtrip succeeds
+[+] PASS: test_leaderboard_protocol: LEADERBOARD_HDR parsed fields match
+[+] PASS: test_leaderboard_protocol: Create LEADERBOARD_ROW succeeds
+[+] PASS: test_leaderboard_protocol: LEADERBOARD_ROW parsed fields match
+[+] PASS: test_leaderboard_protocol: Create LEADERBOARD_END succeeds
+[+] PASS: test_leaderboard_protocol: LEADERBOARD_END parsed fields match
+[+] PASS: test_leaderboard_protocol: create_leaderboard_row rank=0 rejected
+[+] PASS: test_leaderboard_protocol: create_leaderboard_row empty username rejected
+[+] PASS: test_leaderboard_protocol: create_leaderboard_row TAB injection rejected
+[+] PASS: test_leaderboard_protocol: create_leaderboard_row small buffer returns PROTO_ERR_BUFFER_OVERFLOW
+[+] PASS: test_leaderboard_protocol: parse LEADERBOARD_ROW rank=0 rejected
+[+] PASS: test_leaderboard_protocol: parse LEADERBOARD_ROW empty username rejected
+[+] PASS: test_leaderboard_protocol: parse LEADERBOARD_ROW points overflow rejected
+[+] PASS: test_leaderboard_protocol: parse LEADERBOARD_HDR missing tokens rejected
+[+] PASS: test_leaderboard_protocol: parse LEADERBOARD_END missing tokens rejected
+[+] PASS: test_game_log_protocol: GET_GAME_LOG parses req_id=77, game_id=5
+[+] PASS: test_game_log_protocol: GET_GAME_LOG game_id=0 rejected
+[+] PASS: test_game_log_protocol: GET_GAME_LOG missing game_id rejected
+[+] PASS: test_game_log_protocol: Create GAME_LOG_HDR with req_id=0 and NULL/empty optionals succeeds
+[+] PASS: test_game_log_protocol: Optional NULL/empty fields normalized to NONE
+[+] PASS: test_game_log_protocol: GAME_LOG_HDR req_id=0 roundtrip succeeds
+[+] PASS: test_game_log_protocol: GAME_LOG_HDR parser accepts raw empty optional tokens
+[+] PASS: test_game_log_protocol: GAME_LOG_MOVE roundtrip succeeds for all seq=1..225
+[+] PASS: test_game_log_protocol: GAME_LOG_END roundtrip succeeds
+[+] PASS: test_game_log_protocol: create_game_log_hdr game_id=0 rejected
+[+] PASS: test_game_log_protocol: create_game_log_hdr newline injection rejected
+[+] PASS: test_game_log_protocol: create_game_log_move seq=0 rejected
+[+] PASS: test_game_log_protocol: create_game_log_move seq=226 rejected
+[+] PASS: test_game_log_protocol: create_game_log_move stone='Z' rejected
+[+] PASS: test_game_log_protocol: create_game_log_move row=15 rejected
+[+] PASS: test_game_log_protocol: create_game_log_move col=15 rejected
+[+] PASS: test_game_log_protocol: parse GAME_LOG_MOVE stone='Z' rejected
+[+] PASS: test_game_log_protocol: parse GAME_LOG_MOVE seq=226 rejected
+[+] PASS: test_game_log_protocol: parse GAME_LOG_MOVE row=15 rejected
+[+] PASS: test_game_log_protocol: parse GAME_LOG_END missing token rejected
+[+] PASS: test_stats_update_protocol: Create STATS_UPDATE succeeds
+[+] PASS: test_stats_update_protocol: STATS_UPDATE roundtrip fields match
+[+] PASS: test_stats_update_protocol: create_stats_update user_id=0 rejected
+[+] PASS: test_stats_update_protocol: parse STATS_UPDATE user_id=0 rejected
+[+] PASS: test_stats_update_protocol: parse STATS_UPDATE negative points rejected
+[+] PASS: test_stats_update_protocol: parse STATS_UPDATE points overflow rejected
+[+] PASS: test_stats_update_protocol: parse STATS_UPDATE missing token rejected
+[+] PASS: test_cmd_table_roundtrip: protocol_cmd_from_str matches Week 4 command
+[+] PASS: test_cmd_table_roundtrip: protocol_cmd_to_str matches Week 4 command
+[+] PASS: test_cmd_table_roundtrip: protocol_cmd_from_str matches Week 4 command
+[+] PASS: test_cmd_table_roundtrip: protocol_cmd_to_str matches Week 4 command
+[+] PASS: test_cmd_table_roundtrip: protocol_cmd_from_str matches Week 4 command
+[+] PASS: test_cmd_table_roundtrip: protocol_cmd_to_str matches Week 4 command
+[+] PASS: test_cmd_table_roundtrip: protocol_cmd_from_str matches Week 4 command
+[+] PASS: test_cmd_table_roundtrip: protocol_cmd_to_str matches Week 4 command
+[+] PASS: test_cmd_table_roundtrip: protocol_cmd_from_str matches Week 4 command
+[+] PASS: test_cmd_table_roundtrip: protocol_cmd_to_str matches Week 4 command
+[+] PASS: test_cmd_table_roundtrip: protocol_cmd_from_str matches Week 4 command
+[+] PASS: test_cmd_table_roundtrip: protocol_cmd_to_str matches Week 4 command
+[+] PASS: test_cmd_table_roundtrip: protocol_cmd_from_str matches Week 4 command
+[+] PASS: test_cmd_table_roundtrip: protocol_cmd_to_str matches Week 4 command
+[+] PASS: test_cmd_table_roundtrip: protocol_cmd_from_str matches Week 4 command
+[+] PASS: test_cmd_table_roundtrip: protocol_cmd_to_str matches Week 4 command
+[+] PASS: test_cmd_table_roundtrip: protocol_cmd_from_str matches Week 4 command
+[+] PASS: test_cmd_table_roundtrip: protocol_cmd_to_str matches Week 4 command
+=========================================
+   RESULTS: 187 / 187 tests passed
+=========================================
+==970== 
+==970== HEAP SUMMARY:
+==970==     in use at exit: 0 bytes in 0 blocks
+==970==   total heap usage: 1 allocs, 1 frees, 512 bytes allocated
+==970== 
+==970== All heap blocks were freed -- no leaks are possible
+==970== 
+==970== For lists of detected and suppressed errors, rerun with: -s
+==970== ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)
+[EXIT CODE] ./bin/test_protocol -> 0
+
+================================================================
+VALGRIND RUN: ./bin/test_game
+================================================================
+==979== Memcheck, a memory error detector
+==979== Copyright (C) 2002-2024, and GNU GPL'd, by Julian Seward et al.
+==979== Using Valgrind-3.26.0 and LibVEX; rerun with -h for copyright info
+==979== Command: ./bin/test_game
+==979== 
+=========================================
+     RUNNING CARO GAME UNIT TESTS (M1)   
+=========================================
+[+] PASS: test_game_init_and_null_safety: game_id initialized correctly
+[+] PASS: test_game_init_and_null_safety: status initialized to IN_PROGRESS
+[+] PASS: test_game_init_and_null_safety: result initialized to NONE
+[+] PASS: test_game_init_and_null_safety: player_x_fd initialized
+[+] PASS: test_game_init_and_null_safety: player_o_fd initialized
+[+] PASS: test_game_init_and_null_safety: player_x_id initialized
+[+] PASS: test_game_init_and_null_safety: player_o_id initialized
+[+] PASS: test_game_init_and_null_safety: First turn is CELL_X
+[+] PASS: test_game_init_and_null_safety: move_count starts at 0
+[+] PASS: test_game_init_and_null_safety: expected_seq starts at 1
+[+] PASS: test_game_init_and_null_safety: last_row starts at -1
+[+] PASS: test_game_init_and_null_safety: last_col starts at -1
+[+] PASS: test_game_init_and_null_safety: All 225 cells initialized to CELL_EMPTY
+[+] PASS: test_game_init_and_null_safety: game_is_valid_move(NULL) returns false
+[+] PASS: test_game_init_and_null_safety: game_get_cell(NULL) returns CELL_EMPTY
+[+] PASS: test_game_init_and_null_safety: game_check_win(NULL) returns false
+[+] PASS: test_game_init_and_null_safety: game_is_board_full(NULL) returns false
+[+] PASS: test_game_init_and_null_safety: game_make_move(NULL) returns false
+[+] PASS: test_board_boundaries: Corner (0, 0) is valid
+[+] PASS: test_board_boundaries: Corner (0, 14) is valid
+[+] PASS: test_board_boundaries: Corner (14, 0) is valid
+[+] PASS: test_board_boundaries: Corner (14, 14) is valid
+[+] PASS: test_board_boundaries: Center (7, 7) is valid
+[+] PASS: test_board_boundaries: Reject row = -1
+[+] PASS: test_board_boundaries: Reject row = -10
+[+] PASS: test_board_boundaries: Reject col = -1
+[+] PASS: test_board_boundaries: Reject col = -10
+[+] PASS: test_board_boundaries: Reject both row and col = -1
+[+] PASS: test_board_boundaries: Reject row = 15
+[+] PASS: test_board_boundaries: Reject row = 100
+[+] PASS: test_board_boundaries: Reject col = 15
+[+] PASS: test_board_boundaries: Reject col = 100
+[+] PASS: test_board_boundaries: Reject both row and col = 15
+[+] PASS: test_board_boundaries: Reject large out of bounds
+[+] PASS: test_board_boundaries: game_get_cell(-1, 0) returns CELL_EMPTY
+[+] PASS: test_board_boundaries: game_get_cell(0, 15) returns CELL_EMPTY
+[+] PASS: test_board_boundaries: game_get_cell(15, 15) returns CELL_EMPTY
+[+] PASS: test_board_boundaries: game_get_cell(-5, -5) returns CELL_EMPTY
+[+] PASS: test_board_boundaries: game_check_win(-1, 0) returns false
+[+] PASS: test_board_boundaries: game_check_win(0, 15) returns false
+[+] PASS: test_board_boundaries: game_check_win(15, 15) returns false
+[+] PASS: test_move_placement_and_occupied_cells: CELL_O cannot move on CELL_X turn
+[+] PASS: test_move_placement_and_occupied_cells: Cell (5, 5) remains empty after invalid turn move
+[+] PASS: test_move_placement_and_occupied_cells: Turn remains CELL_X
+[+] PASS: test_move_placement_and_occupied_cells: expected_seq remains 1
+[+] PASS: test_move_placement_and_occupied_cells: CELL_X valid move succeeds
+[+] PASS: test_move_placement_and_occupied_cells: Cell (5, 5) contains CELL_X
+[+] PASS: test_move_placement_and_occupied_cells: last_row updated to 5
+[+] PASS: test_move_placement_and_occupied_cells: last_col updated to 5
+[+] PASS: test_move_placement_and_occupied_cells: move_count incremented to 1
+[+] PASS: test_move_placement_and_occupied_cells: expected_seq incremented to 2
+[+] PASS: test_move_placement_and_occupied_cells: current_turn switched to CELL_O
+[+] PASS: test_move_placement_and_occupied_cells: Occupied cell (5, 5) is invalid for new move
+[+] PASS: test_move_placement_and_occupied_cells: CELL_O cannot play on occupied cell (5, 5)
+[+] PASS: test_move_placement_and_occupied_cells: Turn remains CELL_O after rejected occupied move
+[+] PASS: test_move_placement_and_occupied_cells: move_count untouched after rejected move
+[+] PASS: test_move_placement_and_occupied_cells: expected_seq untouched after rejected move
+[+] PASS: test_move_placement_and_occupied_cells: CELL_O valid move succeeds
+[+] PASS: test_move_placement_and_occupied_cells: Cell (5, 6) contains CELL_O
+[+] PASS: test_move_placement_and_occupied_cells: current_turn switched back to CELL_X
+[+] PASS: test_move_placement_and_occupied_cells: move_count incremented to 2
+[+] PASS: test_move_placement_and_occupied_cells: expected_seq incremented to 3
+[+] PASS: test_move_placement_and_occupied_cells: Occupied cell (5, 6) is invalid for X
+[+] PASS: test_move_placement_and_occupied_cells: CELL_X cannot play on occupied cell (5, 6)
+[+] PASS: test_4_direction_wins: Horizontal 4-in-a-row is not yet win
+[+] PASS: test_4_direction_wins: Horizontal 5th piece move succeeds
+[+] PASS: test_4_direction_wins: Game status is FINISHED after horizontal win
+[+] PASS: test_4_direction_wins: Result is X_WON for horizontal 5-in-a-row
+[+] PASS: test_4_direction_wins: Split 4 pieces is not win
+[+] PASS: test_4_direction_wins: Filling middle completes 5-in-a-row win
+[+] PASS: test_4_direction_wins: Result is X_WON for middle-filled horizontal win
+[+] PASS: test_4_direction_wins: Vertical 4-in-a-row is not yet win
+[+] PASS: test_4_direction_wins: Vertical 5th piece move succeeds
+[+] PASS: test_4_direction_wins: Game status is FINISHED after vertical win
+[+] PASS: test_4_direction_wins: Result is O_WON for vertical 5-in-a-row
+[+] PASS: test_4_direction_wins: Main diagonal 4 pieces is not win
+[+] PASS: test_4_direction_wins: Game status is FINISHED after main diagonal win
+[+] PASS: test_4_direction_wins: Result is X_WON for main diagonal win
+[+] PASS: test_4_direction_wins: Anti-diagonal 4 pieces is not win
+[+] PASS: test_4_direction_wins: Anti-diagonal 5th piece move succeeds
+[+] PASS: test_4_direction_wins: Game status is FINISHED after anti-diagonal win
+[+] PASS: test_4_direction_wins: Result is O_WON for anti-diagonal win
+[+] PASS: test_overline_win_condition: Horizontal overline (6 pieces) at head is win
+[+] PASS: test_overline_win_condition: Horizontal overline (6 pieces) at middle is win
+[+] PASS: test_overline_win_condition: Horizontal overline (6 pieces) at tail is win
+[+] PASS: test_overline_win_condition: Vertical overline (6 pieces) at head is win
+[+] PASS: test_overline_win_condition: Vertical overline (6 pieces) at middle is win
+[+] PASS: test_overline_win_condition: Vertical overline (6 pieces) at tail is win
+[+] PASS: test_overline_win_condition: Main diagonal overline (6 pieces) at head is win
+[+] PASS: test_overline_win_condition: Main diagonal overline (6 pieces) at middle is win
+[+] PASS: test_overline_win_condition: Main diagonal overline (6 pieces) at tail is win
+[+] PASS: test_overline_win_condition: Anti-diagonal overline (6 pieces) at head is win
+[+] PASS: test_overline_win_condition: Anti-diagonal overline (6 pieces) at middle is win
+[+] PASS: test_overline_win_condition: Anti-diagonal overline (6 pieces) at tail is win
+[+] PASS: test_overline_win_condition: Overline with 7 consecutive pieces is win
+[+] PASS: test_overline_win_condition: Overline blocked at both ends is recognized as WIN
+[+] PASS: test_four_corners_wins: Corner (0,0) horizontal win verified
+[+] PASS: test_four_corners_wins: Corner (0,0) vertical win verified
+[+] PASS: test_four_corners_wins: Corner (0,0) main diagonal win verified
+[+] PASS: test_four_corners_wins: Corner (0,14) horizontal win verified
+[+] PASS: test_four_corners_wins: Corner (0,14) vertical win verified
+[+] PASS: test_four_corners_wins: Corner (0,14) anti-diagonal win verified
+[+] PASS: test_four_corners_wins: Corner (14,0) horizontal win verified
+[+] PASS: test_four_corners_wins: Corner (14,0) vertical win verified
+[+] PASS: test_four_corners_wins: Corner (14,0) anti-diagonal win verified
+[+] PASS: test_four_corners_wins: Corner (14,14) horizontal win verified
+[+] PASS: test_four_corners_wins: Corner (14,14) vertical win verified
+[+] PASS: test_four_corners_wins: Corner (14,14) main diagonal win verified
+[+] PASS: test_full_board_225_draw: Draw pattern has exactly 113 X cells
+[+] PASS: test_full_board_225_draw: Draw pattern has exactly 112 O cells
+[+] PASS: test_full_board_225_draw: Draw pattern covers all 225 cells
+[+] PASS: test_full_board_225_draw: First 224 moves placed without premature finish
+[+] PASS: test_full_board_225_draw: Board is not full before move 225
+[+] PASS: test_full_board_225_draw: 225th move placed successfully
+[+] PASS: test_full_board_225_draw: game_is_board_full() returns true after 225 moves
+[+] PASS: test_full_board_225_draw: Game status is FINISHED after filling board
+[+] PASS: test_full_board_225_draw: Game result is GAME_RESULT_DRAW
+[+] PASS: test_full_board_225_draw: Total move_count is 225
+[+] PASS: test_full_board_225_draw: expected_seq is 226
+[+] PASS: test_post_game_move_rejection: Game is finished (X won)
+[+] PASS: test_post_game_move_rejection: Cell (10, 10) is unoccupied
+[+] PASS: test_post_game_move_rejection: game_is_valid_move rejects moves on finished game
+[+] PASS: test_post_game_move_rejection: game_make_move rejects O move after game finished
+[+] PASS: test_post_game_move_rejection: game_make_move rejects X move after game finished
+[+] PASS: test_post_game_move_rejection: Game status remains FINISHED
+[+] PASS: test_post_game_move_rejection: Game result remains X_WON
+[+] PASS: test_post_game_move_rejection: game_is_valid_move rejects moves on ABORTED game
+[+] PASS: test_post_game_move_rejection: game_make_move rejects move on ABORTED game
+[+] PASS: test_post_game_move_rejection: game_is_valid_move rejects moves on WAITING game
+[+] PASS: test_post_game_move_rejection: game_make_move rejects move on WAITING game
+[+] PASS: test_rule_independence: Opened game module file for independence check
+[+] PASS: test_rule_independence: Game module file contains 0 socket/poll/SQL calls
+[+] PASS: test_rule_independence: Opened game module file for independence check
+[+] PASS: test_rule_independence: Game module file contains 0 socket/poll/SQL calls
+=========================================
+   RESULTS: 134 / 134 tests passed
+=========================================
+==979== 
+==979== HEAP SUMMARY:
+==979==     in use at exit: 0 bytes in 0 blocks
+==979==   total heap usage: 5 allocs, 5 frees, 2,480 bytes allocated
+==979== 
+==979== All heap blocks were freed -- no leaks are possible
+==979== 
+==979== For lists of detected and suppressed errors, rerun with: -s
+==979== ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)
+[EXIT CODE] ./bin/test_game -> 0
+
+================================================================
+VALGRIND RUN: ./bin/test_storage
+================================================================
+==988== Memcheck, a memory error detector
+==988== Copyright (C) 2002-2024, and GNU GPL'd, by Julian Seward et al.
+==988== Using Valgrind-3.26.0 and LibVEX; rerun with -h for copyright info
+==988== Command: ./bin/test_storage
+==988== 
+=========================================
+     RUNNING STORAGE UNIT TESTS (M2)     
+=========================================
+[+] PASS: test_storage_init_and_close: storage_init(NULL) returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_init_and_close: storage_init(':memory:') returns STORAGE_OK
+[+] PASS: test_storage_init_and_close: storage_get_user_stats on closed DB returns STORAGE_ERR_GENERIC
+[+] PASS: test_storage_init_and_close: Double storage_close() is safe
+[+] PASS: test_storage_init_and_close: Re-opening storage_init(':memory:') returns STORAGE_OK
+[+] PASS: test_storage_register_user: Register 'alice' succeeds
+[+] PASS: test_storage_register_user: First user ID is 1
+[+] PASS: test_storage_register_user: Register 'bob' succeeds
+[+] PASS: test_storage_register_user: Second user ID is 2
+[+] PASS: test_storage_register_user: Exact duplicate 'alice' returns STORAGE_ERR_EXISTS
+[+] PASS: test_storage_register_user: Case-variant duplicate 'Alice' returns STORAGE_ERR_EXISTS
+[+] PASS: test_storage_register_user: Case-variant duplicate 'ALICE' returns STORAGE_ERR_EXISTS
+[+] PASS: test_storage_register_user: Register NULL username returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_register_user: Register empty username returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_register_user: Register NULL salt returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_register_user: Register NULL hash returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_register_user: Register with NULL out_user_id succeeds
+[+] PASS: test_storage_get_user_auth: Auth lookup for 'alice' returns STORAGE_OK
+[+] PASS: test_storage_get_user_auth: Auth lookup returns correct uid (1)
+[+] PASS: test_storage_get_user_auth: Auth salt matches
+[+] PASS: test_storage_get_user_auth: Auth hash matches
+[+] PASS: test_storage_get_user_auth: Case-insensitive auth lookup 'ALICE' returns STORAGE_OK
+[+] PASS: test_storage_get_user_auth: Case-insensitive auth returns correct uid (1)
+[+] PASS: test_storage_get_user_auth: Auth lookup for nonexistent user returns STORAGE_ERR_NOTFOUND
+[+] PASS: test_storage_get_user_auth: Undersized salt buffer (<33) returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_get_user_auth: Undersized hash buffer (<65) returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_get_user_auth: NULL username returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_get_user_auth: NULL salt_buf returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_get_user_auth: NULL hash_buf returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_get_user_stats: get_user_stats for user 1 returns STORAGE_OK
+[+] PASS: test_storage_get_user_stats: Initial points == 0
+[+] PASS: test_storage_get_user_stats: Initial wins == 0
+[+] PASS: test_storage_get_user_stats: Initial draws == 0
+[+] PASS: test_storage_get_user_stats: Initial losses == 0
+[+] PASS: test_storage_get_user_stats: Partial get_user_stats (points only) returns STORAGE_OK
+[+] PASS: test_storage_get_user_stats: Partial points value is 0
+[+] PASS: test_storage_get_user_stats: user_id == 0 returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_get_user_stats: Nonexistent user_id returns STORAGE_ERR_NOTFOUND
+[+] PASS: test_storage_create_game: storage_create_game(1, 2) succeeds
+[+] PASS: test_storage_create_game: First game ID is 1
+[+] PASS: test_storage_create_game: Game with same player (1, 1) returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_create_game: Game with player_x_id == 0 returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_create_game: Game with player_o_id == 0 returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_create_game: Game with NULL out_game_id returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_create_game: Game with nonexistent player_x_id returns STORAGE_ERR_NOTFOUND (FK)
+[+] PASS: test_storage_create_game: Game with nonexistent player_o_id returns STORAGE_ERR_NOTFOUND (FK)
+[+] PASS: test_storage_record_move: Record valid move 1 (seq=1, stone='X', row=7, col=7) succeeds
+[+] PASS: test_storage_record_move: Record valid move 2 (seq=2, stone='O', row=7, col=8) succeeds
+[+] PASS: test_storage_record_move: Duplicate seq=2 in game 1 returns STORAGE_ERR_EXISTS
+[+] PASS: test_storage_record_move: Duplicate coordinate (7,7) returns STORAGE_ERR_EXISTS
+[+] PASS: test_storage_record_move: Boundary move at (0, 0) succeeds
+[+] PASS: test_storage_record_move: Boundary move at (14, 14) succeeds
+[+] PASS: test_storage_record_move: Negative row (-1) returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_record_move: Row 15 returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_record_move: Negative col (-1) returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_record_move: Col 15 returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_record_move: seq == 0 returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_record_move: seq == 226 returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_record_move: Invalid stone 'Z' returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_record_move: Empty stone string returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_record_move: NULL stone pointer returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_record_move: Move on nonexistent game_id returns STORAGE_ERR_NOTFOUND
+[+] PASS: test_storage_record_move: Move with nonexistent user_id returns STORAGE_ERR_NOTFOUND
+[+] PASS: test_storage_settle_game_win: Create game 2 succeeds
+[+] PASS: test_storage_settle_game_win: storage_settle_game(WIN_X) returns STORAGE_OK
+[+] PASS: test_storage_settle_game_win: Winner player 1 points == 3
+[+] PASS: test_storage_settle_game_win: Winner player 1 wins == 1
+[+] PASS: test_storage_settle_game_win: Winner player 1 draws == 0
+[+] PASS: test_storage_settle_game_win: Winner player 1 losses == 0
+[+] PASS: test_storage_settle_game_win: Loser player 2 points == 0
+[+] PASS: test_storage_settle_game_win: Loser player 2 wins == 0
+[+] PASS: test_storage_settle_game_win: Loser player 2 draws == 0
+[+] PASS: test_storage_settle_game_win: Loser player 2 losses == 1
+[+] PASS: test_storage_settle_game_draw: Create game 3 succeeds
+[+] PASS: test_storage_settle_game_draw: storage_settle_game(DRAW) returns STORAGE_OK
+[+] PASS: test_storage_settle_game_draw: Player 1 points after draw == 4
+[+] PASS: test_storage_settle_game_draw: Player 1 wins after draw == 1
+[+] PASS: test_storage_settle_game_draw: Player 1 draws after draw == 1
+[+] PASS: test_storage_settle_game_draw: Player 1 losses after draw == 0
+[+] PASS: test_storage_settle_game_draw: Player 2 points after draw == 1
+[+] PASS: test_storage_settle_game_draw: Player 2 wins after draw == 0
+[+] PASS: test_storage_settle_game_draw: Player 2 draws after draw == 1
+[+] PASS: test_storage_settle_game_draw: Player 2 losses after draw == 1
+[+] PASS: test_storage_settle_game_double_settle: Double settlement on game 2 returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_settle_game_double_settle: Double settlement on game 3 returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_settle_game_double_settle: Player 1 stats unchanged after rejected re-settle
+[+] PASS: test_storage_settle_game_double_settle: Player 2 stats unchanged after rejected re-settle
+[+] PASS: test_storage_settle_game_validation: Register 'david' succeeds
+[+] PASS: test_storage_settle_game_validation: Create game 4 succeeds
+[+] PASS: test_storage_settle_game_validation: Settle with non-participant winner returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_settle_game_validation: Settle with non-participant loser returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_settle_game_validation: Settle nonexistent game_id returns STORAGE_ERR_NOTFOUND
+[+] PASS: test_storage_settle_game_validation: NULL outcome returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_settle_game_validation: NULL reason returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_settle_game_validation: Empty outcome returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_settle_game_validation: Win mode with winner_id == 0 returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_settle_game_validation: Win mode with winner == loser returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_recover_crashed_games: Create game 5 succeeds
+[+] PASS: test_storage_recover_crashed_games: storage_recover_crashed_games recovered 3 ongoing games
+[+] PASS: test_storage_recover_crashed_games: Subsequent recovery finds 0 ongoing games
+[+] PASS: test_storage_recover_crashed_games: Settling an INTERRUPTED game returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_sql_injection_defense: Register username with quotes succeeds as literal string
+[+] PASS: test_storage_sql_injection_defense: Register username with DROP TABLE payload succeeds as literal string
+[+] PASS: test_storage_sql_injection_defense: Auth lookup with SQL payload succeeds
+[+] PASS: test_storage_sql_injection_defense: Found correct UID for SQL payload user
+[+] PASS: test_storage_sql_injection_defense: Table users intact: user 1 stats query succeeds
+[+] PASS: test_storage_file_db_persistence: storage_init(file) returns STORAGE_OK
+[+] PASS: test_storage_file_db_persistence: Register user in file DB succeeds
+[+] PASS: test_storage_file_db_persistence: Re-opening file DB returns STORAGE_OK
+[+] PASS: test_storage_file_db_persistence: Query user after reopening file DB succeeds
+[+] PASS: test_storage_file_db_persistence: Verified UID matches persisted UID
+[+] PASS: test_storage_file_db_persistence: Persisted salt matches
+[+] PASS: test_storage_file_db_persistence: Persisted hash matches
+[+] PASS: test_storage_abort_game: Re-init ':memory:' for abort tests succeeds
+[+] PASS: test_storage_abort_game: Register abort_p1 succeeds
+[+] PASS: test_storage_abort_game: Register abort_p2 succeeds
+[+] PASS: test_storage_abort_game: Create ongoing game for abort succeeds
+[+] PASS: test_storage_abort_game: storage_abort_game(0, ...) returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_abort_game: storage_abort_game(gid, NULL) returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_abort_game: storage_abort_game(gid, '') returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_abort_game: storage_abort_game(nonexistent) returns STORAGE_ERR_NOTFOUND
+[+] PASS: test_storage_abort_game: storage_abort_game succeeds on ONGOING game
+[+] PASS: test_storage_abort_game: Player 1 has 0 stats after abort
+[+] PASS: test_storage_abort_game: Player 2 has 0 stats after abort
+[+] PASS: test_storage_abort_game: Get summary of aborted game succeeds
+[+] PASS: test_storage_abort_game: Aborted status == INTERRUPTED
+[+] PASS: test_storage_abort_game: Aborted outcome == ABORTED
+[+] PASS: test_storage_abort_game: Aborted winner_id == 0
+[+] PASS: test_storage_abort_game: Aborted winner_name == ''
+[+] PASS: test_storage_abort_game: Aborted reason matches
+[+] PASS: test_storage_abort_game: Aborted settled_at populated
+[+] PASS: test_storage_abort_game: Aborted move_cnt == 0
+[+] PASS: test_storage_abort_game: Re-aborting INTERRUPTED game returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_abort_game: Settling INTERRUPTED game returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_abort_game: Create game for finish test
+[+] PASS: test_storage_abort_game: Settle game succeeds
+[+] PASS: test_storage_abort_game: Aborting FINISHED game returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_get_leaderboard: Init ':memory:' for leaderboard test succeeds
+[+] PASS: test_storage_get_leaderboard: Empty leaderboard returns STORAGE_OK with count=0, total=0
+[+] PASS: test_storage_get_leaderboard: NULL out_count returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_get_leaderboard: NULL out_entries with max_entries > 0 returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_get_leaderboard: reg charlie
+[+] PASS: test_storage_get_leaderboard: reg Eve
+[+] PASS: test_storage_get_leaderboard: reg dave
+[+] PASS: test_storage_get_leaderboard: reg bob
+[+] PASS: test_storage_get_leaderboard: reg alice
+[+] PASS: test_storage_get_leaderboard: alice win 1
+[+] PASS: test_storage_get_leaderboard: alice win 2
+[+] PASS: test_storage_get_leaderboard: bob win 1
+[+] PASS: test_storage_get_leaderboard: charlie win 1
+[+] PASS: test_storage_get_leaderboard: dave draw 1
+[+] PASS: test_storage_get_leaderboard: dave draw 2
+[+] PASS: test_storage_get_leaderboard: dave draw 3
+[+] PASS: test_storage_get_leaderboard: Full leaderboard returns 5 of 5
+[+] PASS: test_storage_get_leaderboard: Rank 1 is alice (9 pts)
+[+] PASS: test_storage_get_leaderboard: Rank 2 is bob (3 pts, 1 win)
+[+] PASS: test_storage_get_leaderboard: Rank 3 is charlie (3 pts, 1 win, after bob alphabetically)
+[+] PASS: test_storage_get_leaderboard: Rank 4 is dave (3 pts, 0 wins, 3 draws)
+[+] PASS: test_storage_get_leaderboard: Rank 5 is Eve (0 pts, 4 losses)
+[+] PASS: test_storage_get_leaderboard: Page offset=2 limit=2 returns 2 of 5
+[+] PASS: test_storage_get_leaderboard: Page rank 3 is charlie
+[+] PASS: test_storage_get_leaderboard: Page rank 4 is dave
+[+] PASS: test_storage_get_leaderboard: Page offset=4 limit=2 returns 1 of 5
+[+] PASS: test_storage_get_leaderboard: Page rank 5 is Eve
+[+] PASS: test_storage_get_leaderboard: Offset beyond total returns 0 entries, total=5
+[+] PASS: test_storage_get_leaderboard: limit=0 returns 0 entries, total=5
+[+] PASS: test_storage_get_leaderboard: max_entries caps result count even with NULL out_total
+[+] PASS: test_storage_get_leaderboard: max_entries=0 with NULL out_entries returns total=5
+[+] PASS: test_storage_get_game_log: Init ':memory:' for game log test succeeds
+[+] PASS: test_storage_get_game_log: reg log_x
+[+] PASS: test_storage_get_game_log: reg log_o
+[+] PASS: test_storage_get_game_log: game_id=0 returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_get_game_log: max_moves>0 with NULL out_moves returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_get_game_log: max_moves>0 with NULL out_move_count returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_get_game_log: all outputs NULL returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_get_game_log: nonexistent game_id returns STORAGE_ERR_NOTFOUND
+[+] PASS: test_storage_get_game_log: Create 0-move game
+[+] PASS: test_storage_get_game_log: 0-move game log returns STORAGE_OK
+[+] PASS: test_storage_get_game_log: Summary IDs match
+[+] PASS: test_storage_get_game_log: Summary player names match
+[+] PASS: test_storage_get_game_log: Ongoing status == ONGOING
+[+] PASS: test_storage_get_game_log: Ongoing winner empty
+[+] PASS: test_storage_get_game_log: Ongoing outcome/reason/settled_at empty
+[+] PASS: test_storage_get_game_log: 0 moves reported
+[+] PASS: test_storage_get_game_log: Create 225-move game
+[+] PASS: test_storage_get_game_log: Recorded all 225 moves (seq 1..225)
+[+] PASS: test_storage_get_game_log: Settle 225-move draw game
+[+] PASS: test_storage_get_game_log: Get full 225-move game log succeeds
+[+] PASS: test_storage_get_game_log: Draw status == FINISHED
+[+] PASS: test_storage_get_game_log: Draw outcome/reason match
+[+] PASS: test_storage_get_game_log: Draw winner_id=0 and winner_name=''
+[+] PASS: test_storage_get_game_log: total_moves == 225 and move_cnt == 225
+[+] PASS: test_storage_get_game_log: All 225 moves ordered by seq ASC with accurate fields
+[+] PASS: test_storage_get_game_log: Truncated read max_moves=10 returns 10 moves while total_moves=225
+[+] PASS: test_storage_get_game_log: Truncated read returns seq 1..10
+[+] PASS: test_storage_get_game_log: Summary-only read (max_moves=0) succeeds with move_cnt=0 and total_moves=225
+[+] PASS: test_storage_busy_contention: storage_init(busy_db) succeeds
+[+] PASS: test_storage_busy_contention: reg busy_p1
+[+] PASS: test_storage_busy_contention: reg busy_p2
+[+] PASS: test_storage_busy_contention: create busy game
+[+] PASS: test_storage_busy_contention: record move 1
+[+] PASS: test_storage_busy_contention: storage_set_busy_timeout(-1) returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_busy_contention: storage_set_busy_timeout(10) returns STORAGE_OK
+[+] PASS: test_storage_busy_contention: Open second SQLite connection succeeds
+[+] PASS: test_storage_busy_contention: Second connection acquires BEGIN EXCLUSIVE lock
+[+] PASS: test_storage_busy_contention: storage_register_user under write lock returns STORAGE_ERR_BUSY
+[+] PASS: test_storage_busy_contention: storage_create_game under write lock returns STORAGE_ERR_BUSY
+[+] PASS: test_storage_busy_contention: storage_record_move under write lock returns STORAGE_ERR_BUSY
+[+] PASS: test_storage_busy_contention: storage_settle_game under write lock returns STORAGE_ERR_BUSY
+[+] PASS: test_storage_busy_contention: storage_abort_game under write lock returns STORAGE_ERR_BUSY
+[+] PASS: test_storage_busy_contention: storage_recover_crashed_games under write lock returns STORAGE_ERR_BUSY
+[+] PASS: test_storage_busy_contention: Restore storage_set_busy_timeout(5000) succeeds
+[+] PASS: test_storage_busy_contention: Game remains ONGOING after BUSY rollback
+[+] PASS: test_storage_busy_contention: Player 1 stats remain 0 after BUSY rollback
+[+] PASS: test_storage_busy_contention: storage_settle_game succeeds once lock is released
+[+] PASS: test_storage_busy_contention: Player 1 receives +3 points and +1 win after settlement
+[+] PASS: test_storage_recover_preserves_finished_and_moves: storage_init(recover_db) returns STORAGE_OK
+[+] PASS: test_storage_recover_preserves_finished_and_moves: reg rec_x1
+[+] PASS: test_storage_recover_preserves_finished_and_moves: reg rec_o1
+[+] PASS: test_storage_recover_preserves_finished_and_moves: reg rec_x2
+[+] PASS: test_storage_recover_preserves_finished_and_moves: reg rec_o2
+[+] PASS: test_storage_recover_preserves_finished_and_moves: create finished game
+[+] PASS: test_storage_recover_preserves_finished_and_moves: fin move 1
+[+] PASS: test_storage_recover_preserves_finished_and_moves: fin move 2
+[+] PASS: test_storage_recover_preserves_finished_and_moves: settle finished game
+[+] PASS: test_storage_recover_preserves_finished_and_moves: create ongoing game
+[+] PASS: test_storage_recover_preserves_finished_and_moves: ong move 1
+[+] PASS: test_storage_recover_preserves_finished_and_moves: ong move 2
+[+] PASS: test_storage_recover_preserves_finished_and_moves: Re-open recover_db after restart succeeds
+[+] PASS: test_storage_recover_preserves_finished_and_moves: Recover crashed games converts exactly 1 ONGOING game
+[+] PASS: test_storage_recover_preserves_finished_and_moves: Read FINISHED game log after recovery
+[+] PASS: test_storage_recover_preserves_finished_and_moves: FINISHED status preserved
+[+] PASS: test_storage_recover_preserves_finished_and_moves: FINISHED outcome preserved
+[+] PASS: test_storage_recover_preserves_finished_and_moves: FINISHED reason preserved
+[+] PASS: test_storage_recover_preserves_finished_and_moves: FINISHED winner_id preserved
+[+] PASS: test_storage_recover_preserves_finished_and_moves: FINISHED 2 moves preserved
+[+] PASS: test_storage_recover_preserves_finished_and_moves: FINISHED move coordinates intact
+[+] PASS: test_storage_recover_preserves_finished_and_moves: Read recovered game log succeeds
+[+] PASS: test_storage_recover_preserves_finished_and_moves: Recovered status == INTERRUPTED
+[+] PASS: test_storage_recover_preserves_finished_and_moves: Recovered reason == SERVER_CRASH
+[+] PASS: test_storage_recover_preserves_finished_and_moves: Recovered outcome empty
+[+] PASS: test_storage_recover_preserves_finished_and_moves: Recovered winner_id == 0
+[+] PASS: test_storage_recover_preserves_finished_and_moves: Recovered settled_at populated
+[+] PASS: test_storage_recover_preserves_finished_and_moves: Recovered game 2 moves preserved
+[+] PASS: test_storage_recover_preserves_finished_and_moves: Recovered move coordinates intact
+[+] PASS: test_storage_recover_preserves_finished_and_moves: ux1 stats (3,1,0,0) preserved
+[+] PASS: test_storage_recover_preserves_finished_and_moves: uo1 stats (0,0,0,1) preserved
+[+] PASS: test_storage_recover_preserves_finished_and_moves: ux2 stats remain (0,0,0,0)
+[+] PASS: test_storage_recover_preserves_finished_and_moves: uo2 stats remain (0,0,0,0)
+[+] PASS: test_storage_abort_game_with_moves: Init ':memory:' for abort-with-moves test
+[+] PASS: test_storage_abort_game_with_moves: reg abm_x
+[+] PASS: test_storage_abort_game_with_moves: reg abm_o
+[+] PASS: test_storage_abort_game_with_moves: create game
+[+] PASS: test_storage_abort_game_with_moves: move 1
+[+] PASS: test_storage_abort_game_with_moves: move 2
+[+] PASS: test_storage_abort_game_with_moves: move 3
+[+] PASS: test_storage_abort_game_with_moves: storage_abort_game with recorded moves succeeds
+[+] PASS: test_storage_abort_game_with_moves: u1 has 0 stats after abort
+[+] PASS: test_storage_abort_game_with_moves: u2 has 0 stats after abort
+[+] PASS: test_storage_abort_game_with_moves: get_game_log after abort succeeds
+[+] PASS: test_storage_abort_game_with_moves: aborted status == INTERRUPTED
+[+] PASS: test_storage_abort_game_with_moves: aborted outcome == ABORTED
+[+] PASS: test_storage_abort_game_with_moves: aborted reason == PLAYER_DISCONNECT
+[+] PASS: test_storage_abort_game_with_moves: aborted winner_id == 0
+[+] PASS: test_storage_abort_game_with_moves: all 3 moves preserved
+[+] PASS: test_storage_abort_game_with_moves: move 1 intact
+[+] PASS: test_storage_abort_game_with_moves: move 2 intact
+[+] PASS: test_storage_abort_game_with_moves: move 3 intact
+[+] PASS: test_storage_error_paths: storage_init('') returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_error_paths: storage_init on unwritable nonexistent dir returns STORAGE_ERR_GENERIC
+[+] PASS: test_storage_error_paths: g_db remains closed after failed storage_init
+[+] PASS: test_storage_error_paths: Init ro_db before chmod
+[+] PASS: test_storage_error_paths: reg ro_p1
+[+] PASS: test_storage_error_paths: reg ro_p2
+[+] PASS: test_storage_error_paths: create ro game
+[+] PASS: test_storage_error_paths: record ro move
+[+] PASS: test_storage_error_paths: chmod 0444 on ro_db succeeds
+[+] PASS: test_storage_error_paths: storage_init on existing 0444 DB succeeds (DDL no-op)
+[+] PASS: test_storage_error_paths: storage_register_user on read-only DB returns STORAGE_ERR_GENERIC
+[+] PASS: test_storage_error_paths: storage_create_game on read-only DB returns STORAGE_ERR_GENERIC
+[+] PASS: test_storage_error_paths: storage_record_move on read-only DB returns STORAGE_ERR_GENERIC
+[+] PASS: test_storage_error_paths: storage_settle_game on read-only DB returns STORAGE_ERR_GENERIC
+[+] PASS: test_storage_error_paths: storage_abort_game on read-only DB returns STORAGE_ERR_GENERIC
+[+] PASS: test_storage_error_paths: storage_recover_crashed_games on read-only DB returns STORAGE_ERR_GENERIC
+[+] PASS: test_storage_error_paths: storage_get_user_stats still succeeds on read-only DB
+[+] PASS: test_storage_error_paths: storage_get_game_log still succeeds with untouched data on read-only DB
+[+] PASS: test_storage_get_username_by_id: storage_get_username_by_id on closed DB returns STORAGE_ERR_GENERIC
+[+] PASS: test_storage_get_username_by_id: Init ':memory:' for username lookup
+[+] PASS: test_storage_get_username_by_id: user_id == 0 returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_get_username_by_id: NULL username_out returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_get_username_by_id: max_len == 0 returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_get_username_by_id: Register MixedCase_Alice succeeds
+[+] PASS: test_storage_get_username_by_id: Lookup preserves canonical mixed case username
+[+] PASS: test_storage_get_username_by_id: Exact fit buffer (16 bytes) returns STORAGE_OK
+[+] PASS: test_storage_get_username_by_id: Undersized buffer (5 bytes) returns STORAGE_ERR_INVALID and NULs buf[0]
+[+] PASS: test_storage_get_username_by_id: Off-by-one undersized buffer (15 bytes) returns STORAGE_ERR_INVALID
+[+] PASS: test_storage_get_username_by_id: Nonexistent user_id returns STORAGE_ERR_NOTFOUND
+[+] PASS: test_storage_busy_timeout_env: Init env_db
+[+] PASS: test_storage_busy_timeout_env: Seed env_db
+[+] PASS: test_storage_busy_timeout_env: setenv CARO_DB_BUSY_TIMEOUT=50
+[+] PASS: test_storage_busy_timeout_env: Init with CARO_DB_BUSY_TIMEOUT=50
+[+] PASS: test_storage_busy_timeout_env: Open ext_db for 50ms test
+[+] PASS: test_storage_busy_timeout_env: Acquire exclusive lock for 50ms test
+[+] PASS: test_storage_busy_timeout_env: CARO_DB_BUSY_TIMEOUT=50 returns STORAGE_ERR_BUSY in < 500ms
+[+] PASS: test_storage_busy_timeout_env: setenv CARO_DB_BUSY_TIMEOUT=0
+[+] PASS: test_storage_busy_timeout_env: Init with CARO_DB_BUSY_TIMEOUT=0
+[+] PASS: test_storage_busy_timeout_env: Open ext_db for 0ms test
+[+] PASS: test_storage_busy_timeout_env: Acquire exclusive lock for 0ms test
+[+] PASS: test_storage_busy_timeout_env: CARO_DB_BUSY_TIMEOUT=0 returns STORAGE_ERR_BUSY immediately (< 100ms)
+[+] PASS: test_storage_busy_timeout_env: setenv invalid CARO_DB_BUSY_TIMEOUT
+[+] PASS: test_storage_busy_timeout_env: Init with invalid CARO_DB_BUSY_TIMEOUT falls back cleanly
+[+] PASS: test_storage_busy_timeout_env: Open ext_db for fallback test
+[+] PASS: test_storage_busy_timeout_env: Acquire exclusive lock for 200ms fallback test
+[+] PASS: test_storage_busy_timeout_env: Spawn 200ms delayed_unlock_thread
+[+] PASS: test_storage_busy_timeout_env: Invalid CARO_DB_BUSY_TIMEOUT falls back to >=200ms default and succeeds
+[+] PASS: test_storage_busy_timeout_env: setenv invalid CARO_DB_BUSY_TIMEOUT
+[+] PASS: test_storage_busy_timeout_env: Init with invalid CARO_DB_BUSY_TIMEOUT falls back cleanly
+[+] PASS: test_storage_busy_timeout_env: Open ext_db for fallback test
+[+] PASS: test_storage_busy_timeout_env: Acquire exclusive lock for 200ms fallback test
+[+] PASS: test_storage_busy_timeout_env: Spawn 200ms delayed_unlock_thread
+[+] PASS: test_storage_busy_timeout_env: Invalid CARO_DB_BUSY_TIMEOUT falls back to >=200ms default and succeeds
+[+] PASS: test_storage_busy_timeout_env: Init with unset CARO_DB_BUSY_TIMEOUT
+[+] PASS: test_storage_busy_timeout_env: Open ext_db for default test
+[+] PASS: test_storage_busy_timeout_env: Acquire exclusive lock for 200ms default test
+[+] PASS: test_storage_busy_timeout_env: Spawn 200ms delayed_unlock_thread for default test
+[+] PASS: test_storage_busy_timeout_env: Default busy timeout waits out 200ms lock and succeeds
+=========================================
+   RESULTS: 326 / 326 tests passed
+=========================================
+==988== 
+==988== HEAP SUMMARY:
+==988==     in use at exit: 0 bytes in 0 blocks
+==988==   total heap usage: 25,687 allocs, 25,687 frees, 23,032,849 bytes allocated
+==988== 
+==988== All heap blocks were freed -- no leaks are possible
+==988== 
+==988== For lists of detected and suppressed errors, rerun with: -s
+==988== ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)
+[EXIT CODE] ./bin/test_storage -> 0
+
+================================================================
+VALGRIND RUN: ./bin/test_auth
+================================================================
+==1004== Memcheck, a memory error detector
+==1004== Copyright (C) 2002-2024, and GNU GPL'd, by Julian Seward et al.
+==1004== Using Valgrind-3.26.0 and LibVEX; rerun with -h for copyright info
+==1004== Command: ./bin/test_auth
+==1004== 
+====================================================
+        MILESTONE 3 - AUTH & SHA-256 TEST SUITE     
+====================================================
+[+] PASS: test_sha256_kat: sha256_hash_hex empty input succeeds
+[+] PASS: test_sha256_kat: KAT empty string matches official digest
+[+] PASS: test_sha256_kat: sha256_hash_hex 'abc' succeeds
+[+] PASS: test_sha256_kat: KAT 'abc' matches official digest
+[+] PASS: test_sha256_kat: sha256_hash_hex 56-byte vector succeeds
+[+] PASS: test_sha256_kat: KAT 56-byte vector matches official digest
+[+] PASS: test_sha256_kat: sha256_hash_hex 112-byte vector succeeds
+[+] PASS: test_sha256_kat: KAT 112-byte vector matches official digest
+[+] PASS: test_sha256_kat: Chunked streaming output matches one-shot KAT 'abc'
+[+] PASS: test_sha256_kat: sha256_hash_hex rejects buffer size < 65
+[+] PASS: test_auth_salt_generation: auth_generate_salt succeeds
+[+] PASS: test_auth_salt_generation: Generated salt length is exactly 32 hex chars
+[+] PASS: test_auth_salt_generation: Generated salt contains strictly lowercase hex characters
+[+] PASS: test_auth_salt_generation: auth_generate_salt rejects buffer smaller than 33
+[+] PASS: test_auth_salt_generation: auth_generate_salt rejects NULL pointer
+[+] PASS: test_auth_salt_generation: 100 consecutive salts generated successfully
+[+] PASS: test_auth_salt_generation: No collisions among 100 randomly generated 16-byte salts
+[+] PASS: test_auth_hashing: auth_hash_password succeeds for both calls
+[+] PASS: test_auth_hashing: Identical password and salt produce identical hash
+[+] PASS: test_auth_hashing: Password hash is exactly 64 hex characters
+[+] PASS: test_auth_hashing: auth_hash_password with altered salt succeeds
+[+] PASS: test_auth_hashing: Altered salt produces different hash
+[+] PASS: test_auth_hashing: Avalanche effect: flipping 1 hex digit alters >50 bits in 256-bit hash
+[+] PASS: test_auth_hashing: auth_hash_password rejects NULL password
+[+] PASS: test_auth_hashing: auth_hash_password rejects NULL salt
+[+] PASS: test_auth_hashing: auth_hash_password rejects salt with length != 32
+[+] PASS: test_auth_hashing: auth_hash_password rejects max_len < 65
+[+] PASS: test_auth_verification: auth_verify_password accepts matching password
+[+] PASS: test_auth_verification: auth_verify_password rejects mismatched password
+[+] PASS: test_auth_verification: auth_verify_password rejects wrong salt
+[+] PASS: test_auth_verification: auth_verify_password rejects tampered hash at byte 0
+[+] PASS: test_auth_verification: auth_verify_password rejects tampered hash at byte 31
+[+] PASS: test_auth_verification: auth_verify_password rejects tampered hash at byte 63
+[+] PASS: test_auth_verification: auth_verify_password accepts uppercase stored hash hex
+[+] PASS: test_auth_verification: auth_verify_password rejects NULL password
+[+] PASS: test_auth_verification: auth_verify_password rejects NULL salt
+[+] PASS: test_auth_verification: auth_verify_password rejects NULL stored hash
+[+] PASS: test_auth_verification: auth_verify_password rejects malformed salt length
+[+] PASS: test_auth_verification: auth_verify_password rejects malformed hash length
+[+] PASS: test_auth_sqlite_roundtrip: storage_init(':memory:') succeeds
+[+] PASS: test_auth_sqlite_roundtrip: auth_generate_salt for user succeeds
+[+] PASS: test_auth_sqlite_roundtrip: auth_hash_password for user succeeds
+[+] PASS: test_auth_sqlite_roundtrip: storage_register_user succeeds
+[+] PASS: test_auth_sqlite_roundtrip: Registered user_id > 0
+[+] PASS: test_auth_sqlite_roundtrip: storage_get_user_auth succeeds
+[+] PASS: test_auth_sqlite_roundtrip: Retrieved user_id matches registered user_id
+[+] PASS: test_auth_sqlite_roundtrip: Retrieved salt matches registered salt
+[+] PASS: test_auth_sqlite_roundtrip: Retrieved hash matches registered hash
+[+] PASS: test_auth_sqlite_roundtrip: auth_verify_password returns true for retrieved DB credentials
+[+] PASS: test_auth_sqlite_roundtrip: auth_verify_password returns false for incorrect password against DB credentials
+[+] PASS: test_auth_sqlite_roundtrip: storage_get_user_stats succeeds
+[+] PASS: test_auth_sqlite_roundtrip: Initial stats are 0
+====================================================
+Auth Tests Summary: 52 / 52 passed
+====================================================
+==1004== 
+==1004== HEAP SUMMARY:
+==1004==     in use at exit: 0 bytes in 0 blocks
+==1004==   total heap usage: 1,110 allocs, 1,110 frees, 443,744 bytes allocated
+==1004== 
+==1004== All heap blocks were freed -- no leaks are possible
+==1004== 
+==1004== For lists of detected and suppressed errors, rerun with: -s
+==1004== ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)
+[EXIT CODE] ./bin/test_auth -> 0
+
+================================================================
+VALGRIND RUN: ./bin/caro_client --test
+================================================================
+==1013== Memcheck, a memory error detector
+==1013== Copyright (C) 2002-2024, and GNU GPL'd, by Julian Seward et al.
+==1013== Using Valgrind-3.26.0 and LibVEX; rerun with -h for copyright info
+==1013== Command: ./bin/caro_client --test
+==1013== 
+======================================================================
+       CARO CLIENT EXPANDED SELF-TEST SUITE (Feature F21)             
+======================================================================
+[+] Test 1 passed: protocol_create_ping produces correct wire string
+[+] Test 2 passed: protocol_pack_frame generates valid 4-byte header
+[+] Test 3 passed: protocol_unpack_frame extracts matching payload
+[+] Test 4 passed: protocol_parse_msg correctly decodes CMD_PONG
+[+] Test 5 passed: protocol_parse_msg handles 3-token and 4-token ERR
+[+] Test 6 passed: protocol_parse_msg validates MOVE token count and coordinates
+[+] Test 7 passed: client_parse_coordinates correctly parses numeric & Gomoku coords
+[+] Test 8 passed: client_board_apply_move and client_board_reset maintain board state
+[+] Test 9 passed: client state machine transitions cleanly through all phases
+[!] Please log in first: 'login <username> <password>'.
+[!] Please log in first: 'login <username> <password>'.
+[!] Invalid limit '-1'. Usage: rank [limit] [offset] (non-negative integer)
+[!] Invalid game_id '0'. Usage: log <game_id> (positive integer > 0)
+[!] Invalid game_id 'abc'. Usage: log <game_id> (positive integer > 0)
+[*] Requesting leaderboard (limit=10, offset=0)...
+[*] Requesting leaderboard (limit=5, offset=10)...
+[*] Requesting game log for Match #42...
+[+] Test 10 passed: Week 4 rank/log arg parsing, validation & wire framing
+
+======================================================================
+  LEADERBOARD (Total: 2 | Offset: 0 | Showing: 2)
+======================================================================
+  Rank   | Username                 | Points | W     | D     | L    
+----------------------------------------------------------------------
+  #1     | alice                    | 6      | 2     | 0     | 0    
+  #2     | bob                      | 1      | 0     | 1     | 1    
+----------------------------------------------------------------------
+  Showing 2 of 2 players (ranks 1-2).
+======================================================================
+
+
+======================================================================
+  LEADERBOARD (Total: 0 | Offset: 0 | Showing: 0)
+======================================================================
+  (No leaderboard entries in this range)
+----------------------------------------------------------------------
+  Leaderboard is empty (0 players).
+======================================================================
+
+
+[-] SERVER ERROR 501: Database busy
+    -> Database operation error.
+[+] Test 11 passed: CMD_LEADERBOARD_* streaming & ERR recovery
+
+======================================================================
+  END-OF-GAME LOG | Match #77
+======================================================================
+  Players     : alice [X]  vs  bob [O]
+  Status      : FINISHED | Outcome: WIN
+  Winner      : alice | Reason: RESIGN
+  Total Moves : 2
+----------------------------------------------------------------------
+  Seq  | Stone | Player               | Coord      | Timestamp
+----------------------------------------------------------------------
+  #1   | X     | alice                | (7, 7)     | 2026-11-30T05:00:00Z
+  #2   | O     | bob                  | (7, 8)     | 2026-11-30T05:00:05Z
+----------------------------------------------------------------------
+  End of Game Log (Match #77, 2 moves)
+======================================================================
+
+
+======================================================================
+  GAME LOG | Match #88
+======================================================================
+  Players     : alice [X]  vs  bob [O]
+  Status      : INTERRUPTED | Outcome: ABORTED
+  Winner      : NONE | Reason: SERVER_CRASH
+  Total Moves : 0
+----------------------------------------------------------------------
+  (No moves recorded in this match)
+----------------------------------------------------------------------
+  End of Game Log (Match #88, 0 moves)
+======================================================================
+
+[+] Test 12 passed: CMD_GAME_LOG_* push (req_id=0) & query (req_id>0)
+
+[STATS UPDATE] UID: 99 -> Points: 10 | Wins: 3 | Draws: 1 | Losses: 0
+
+[STATS UPDATED] alice (UID: 7) -> Points: 4 | Wins: 1 | Draws: 1 | Losses: 2
+[+] Test 13 passed: CMD_STATS_UPDATE updates local player stats accurately
+======================================================================
+[+] All client self-tests passed (13/13)
+======================================================================
+==1013== 
+==1013== HEAP SUMMARY:
+==1013==     in use at exit: 0 bytes in 0 blocks
+==1013==   total heap usage: 1 allocs, 1 frees, 512 bytes allocated
+==1013== 
+==1013== All heap blocks were freed -- no leaks are possible
+==1013== 
+==1013== For lists of detected and suppressed errors, rerun with: -s
+==1013== ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)
+[EXIT CODE] ./bin/caro_client --test -> 0
+
+================================================================
+VALGRIND RUN: ./bin/caro_server --test
+================================================================
+==1022== Memcheck, a memory error detector
+==1022== Copyright (C) 2002-2024, and GNU GPL'd, by Julian Seward et al.
+==1022== Using Valgrind-3.26.0 and LibVEX; rerun with -h for copyright info
+==1022== Command: ./bin/caro_server --test
+==1022== 
+====================================================
+     CARO ONLINE TCP SERVER - EVENT LOOP & FRAMING  
+====================================================
+[2026-12-07 05:11:28.959] [INIT] host=0.0.0.0 port=8888 listen_fd=9 db=caro.db diag_interval=10s
+[2026-12-07 05:11:29.012] [DIAG] trigger=startup clients=0/64 games=0/32 db_req=0/64 db_resp=0/64 db_total=0 db_rej=0 db_drop=0 tx_ovf=0 rx_err=0 frames=0 fds=11 rss_kb=64956
+[+] Test mode: Server initialized and bound successfully!
+[2026-12-07 05:11:29.014] [DIAG] trigger=shutdown clients=0/64 games=0/32 db_req=0/64 db_resp=0/64 db_total=0 db_rej=0 db_drop=0 tx_ovf=0 rx_err=0 frames=0 fds=11 rss_kb=65116
+[2026-12-07 05:11:29.054] [DIAG] trigger=cleanup_done clients=0/64 games=0/32 db_req=0/64 db_resp=0/64 db_total=0 db_rej=0 db_drop=0 tx_ovf=0 rx_err=0 frames=0 fds=5 rss_kb=65436
+[2026-12-07 05:11:29.055] [SHUTDOWN] Server cleanup completed
+==1022== 
+==1022== HEAP SUMMARY:
+==1022==     in use at exit: 0 bytes in 0 blocks
+==1022==   total heap usage: 546 allocs, 546 frees, 467,004 bytes allocated
+==1022== 
+==1022== All heap blocks were freed -- no leaks are possible
+==1022== 
+==1022== For lists of detected and suppressed errors, rerun with: -s
+==1022== ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)
+[EXIT CODE] ./bin/caro_server --test -> 0
+
+================================================================
+VALGRIND RUN: ./bin/caro_server -p 9510 -d /tmp/vg_caro.db (with t5h3 client session)
+================================================================
+==1057== Memcheck, a memory error detector
+==1057== Copyright (C) 2002-2024, and GNU GPL'd, by Julian Seward et al.
+==1057== Using Valgrind-3.26.0 and LibVEX; rerun with -h for copyright info
+==1057== Command: ./bin/caro_server -p 9510 -d /tmp/vg_caro.db
+==1057== 
+====================================================
+     CARO ONLINE TCP SERVER - EVENT LOOP & FRAMING  
+====================================================
+[2026-12-07 05:11:42.863] [INIT] host=0.0.0.0 port=9510 listen_fd=9 db=/tmp/vg_caro.db diag_interval=10s
+[2026-12-07 05:11:42.914] [DIAG] trigger=startup clients=0/64 games=0/32 db_req=0/64 db_resp=0/64 db_total=0 db_rej=0 db_drop=0 tx_ovf=0 rx_err=0 frames=0 fds=11 rss_kb=66568
+[+] Server event loop started (Max clients: 64)
+[2026-12-07 05:11:43.509] [ACCEPT] client=0 fd=11 gen=2 addr=127.0.0.1:58546 name=Guest_0
+[2026-12-07 05:11:43.594] [PRESENCE] login user=t5h3_bg_01 user_id=1 client=0 req=1002
+[2026-12-07 05:11:43.596] [ACCEPT] client=1 fd=12 gen=2 addr=127.0.0.1:58554 name=Guest_1
+[2026-12-07 05:11:43.606] [PRESENCE] login user=t5h3_bg_02 user_id=2 client=1 req=1002
+[CHALLENGE] Created invite 1: 't5h3_bg_01' (slot 0) -> 't5h3_bg_02' (slot 1)
+[2026-12-07 05:11:43.686] [GAME] start game=1 px=t5h3_bg_01(client=0) po=t5h3_bg_02(client=1)
+[2026-12-07 05:11:43.692] [ACCEPT] client=2 fd=13 gen=2 addr=127.0.0.1:58556 name=Guest_2
+[2026-12-07 05:11:43.692] [ACCEPT] client=3 fd=14 gen=2 addr=127.0.0.1:58568 name=Guest_3
+[2026-12-07 05:11:43.696] [PRESENCE] login user=t5h3_cli1 user_id=3 client=2 req=1002
+[2026-12-07 05:11:43.699] [PRESENCE] login user=t5h3_cli2 user_id=4 client=3 req=1002
+[CHALLENGE] Created invite 2: 't5h3_cli1' (slot 2) -> 't5h3_cli2' (slot 3)
+[2026-12-07 05:11:43.719] [GAME] start game=2 px=t5h3_cli1(client=2) po=t5h3_cli2(client=3)
+[2026[CLIENT SESSION EXIT CODE] 0
+-12-07 05:11:44.012] [DISCONNECT] client=2 fd=13 gen=2 addr=127.0.0.1:58556 game=2 reason=Client disconnected (EOF)
+[2026-12-07 05:11:44.110] [DISCONNECT] client=3 fd=14 gen=2 addr=127.0.0.1:58568 game=2 reason=Client disconnected (EOF)
+[2026-12-07 05:11:44.110] [DISCONNECT] client=0 fd=11 gen=2 addr=127.0.0.1:58546 game=1 reason=Client disconnected (EOF)
+[GAME] Disconnect forfeit in game 1: slot 0 left -> slot 1 wins
+
+[*] Received shutdown signal, stopping server...
+[2026-12-07 05:11:44.112] [DISCONNECT] client=1 fd=12 gen=2 addr=127.0.0.1:58554 game=1 reason=Client disconnected (EOF)
+[2026-12-07 05:11:44.119] [DIAG] trigger=shutdown clients=0/64 games=2/32 db_req=0/64 db_resp=1/64 db_total=16 db_rej=0 db_drop=0 tx_ovf=0 rx_err=0 frames=17 fds=11 rss_kb=68952
+[2026-12-07 05:11:44.150] [DIAG] trigger=cleanup_done clients=0/64 games=2/32 db_req=0/64 db_resp=0/64 db_total=16 db_rej=0 db_drop=0 tx_ovf=0 rx_err=0 frames=17 fds=5 rss_kb=69112
+[2026-12-07 05:11:44.151] [SHUTDOWN] Server cleanup completed
+==1057== 
+==1057== HEAP SUMMARY:
+==1057==     in use at exit: 0 bytes in 0 blocks
+==1057==   total heap usage: 1,226 allocs, 1,226 frees, 1,419,772 bytes allocated
+==1057== 
+==1057== All heap blocks were freed -- no leaks are possible
+==1057== 
+==1057== For lists of detected and suppressed errors, rerun with: -s
+==1057== ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)
+[EXIT CODE] ./bin/caro_server (live session) -> 0
