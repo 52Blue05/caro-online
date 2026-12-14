@@ -3,13 +3,16 @@
 # ==============================================================================
 
 CC ?= gcc
-CFLAGS := -Wall -Wextra -std=c11 -pedantic -O2 -D_POSIX_C_SOURCE=200809L -Iinclude
+CFLAGS := -Wall -Wextra -std=c11 -pedantic -O2
 LDFLAGS :=
 
 BIN_DIR   := bin
 BUILD_DIR := build
 
+CPPFLAGS += -Iinclude -Isrc/client -Ibuild -D_POSIX_C_SOURCE=200809L
+
 ifeq ($(OS),Windows_NT)
+    PYTHON ?= python
     SERVER_BIN := $(BIN_DIR)/caro_server.exe
     CLIENT_BIN := $(BIN_DIR)/caro_client.exe
     TEST_BIN   := $(BIN_DIR)/test_protocol.exe
@@ -27,6 +30,7 @@ define MAKE_DIRS
 	@if not exist "$(subst /,\,$(BUILD_DIR)/server)" mkdir "$(subst /,\,$(BUILD_DIR)/server)"
 	@if not exist "$(subst /,\,$(BUILD_DIR)/client)" mkdir "$(subst /,\,$(BUILD_DIR)/client)"
 	@if not exist "$(subst /,\,$(BUILD_DIR)/common)" mkdir "$(subst /,\,$(BUILD_DIR)/common)"
+	@if not exist "$(subst /,\,$(BUILD_DIR)/storage)" mkdir "$(subst /,\,$(BUILD_DIR)/storage)"
 	@if not exist "$(subst /,\,$(BUILD_DIR)/tests)" mkdir "$(subst /,\,$(BUILD_DIR)/tests)"
 endef
 define DO_CLEAN
@@ -34,6 +38,7 @@ define DO_CLEAN
 	@if exist $(subst /,\,$(BIN_DIR)) rmdir /S /Q $(subst /,\,$(BIN_DIR))
 endef
 else
+    PYTHON ?= python3
     SERVER_BIN := $(BIN_DIR)/caro_server
     CLIENT_BIN := $(BIN_DIR)/caro_client
     TEST_BIN   := $(BIN_DIR)/test_protocol
@@ -45,53 +50,36 @@ else
     RUN_TEST_STORAGE = ./$(TEST_STORAGE_BIN)
     RUN_TEST_AUTH = ./$(TEST_AUTH_BIN)
 define MAKE_DIRS
-	@mkdir -p $(BIN_DIR) $(BUILD_DIR)/server $(BUILD_DIR)/client $(BUILD_DIR)/common $(BUILD_DIR)/tests
+	@mkdir -p $(BIN_DIR) $(BUILD_DIR)/server $(BUILD_DIR)/client $(BUILD_DIR)/common $(BUILD_DIR)/storage $(BUILD_DIR)/tests
 endef
 define DO_CLEAN
 	@rm -rf $(BUILD_DIR) $(BIN_DIR)
 endef
 endif
 
-# Common object files
-COMMON_OBJS := $(BUILD_DIR)/common/protocol.o \
-               $(BUILD_DIR)/common/sha256.o
+# Một thư mục ứng với một nhóm đối tượng.
+objects = $(patsubst src/%.c,build/%.o,$(wildcard src/$(1)/*.c))
+COMMON_OBJS := $(call objects,common)
+PROTO_OBJS := $(filter-out build/common/sha256.o,$(COMMON_OBJS))
+STORAGE_OBJS := $(call objects,storage)
+SERVER_OBJS := $(call objects,server) $(COMMON_OBJS) $(STORAGE_OBJS)
+CLIENT_OBJS := $(call objects,client) $(PROTO_OBJS) build/tests/client_selftest.o build/tests/client_messages.o
 
-# Server object files
-SERVER_OBJS := $(BUILD_DIR)/server/main.o \
-               $(BUILD_DIR)/server/server.o \
-               $(BUILD_DIR)/server/server_db.o \
-               $(BUILD_DIR)/server/server_game.o \
-               $(BUILD_DIR)/server/server_commands.o \
-               $(BUILD_DIR)/server/game.o \
-               $(BUILD_DIR)/server/storage.o \
-               $(BUILD_DIR)/server/auth.o \
-               $(COMMON_OBJS)
-
-# Client object files
-CLIENT_OBJS := $(BUILD_DIR)/client/main.o \
-               $(BUILD_DIR)/client/ui.o \
-               $(COMMON_OBJS)
-
-# Test object files
-TEST_OBJS   := $(BUILD_DIR)/tests/test_protocol.o \
-               $(COMMON_OBJS)
-TEST_GAME_OBJS := $(BUILD_DIR)/tests/test_game.o \
-                  $(BUILD_DIR)/server/game.o
-TEST_STORAGE_OBJS := $(BUILD_DIR)/tests/test_storage.o \
-                     $(BUILD_DIR)/server/storage.o
-TEST_AUTH_OBJS := $(BUILD_DIR)/tests/test_auth.o \
-                  $(BUILD_DIR)/server/auth.o \
-                  $(BUILD_DIR)/common/sha256.o \
-                  $(BUILD_DIR)/server/storage.o
+# Mỗi bộ có một test_<nhóm>.c và các ca kiểm tra <nhóm>_*.c.
+checks = build/tests/test_$(1).o $(patsubst tests/%.c,build/tests/%.o,$(wildcard tests/$(1)_*.c))
+TEST_OBJS := $(call checks,protocol) $(PROTO_OBJS)
+TEST_GAME_OBJS := $(call checks,game) build/server/game.o
+TEST_STORAGE_OBJS := $(call checks,storage) $(STORAGE_OBJS)
+TEST_AUTH_OBJS := build/tests/test_auth.o build/server/auth.o build/common/sha256.o $(STORAGE_OBJS)
 
 .PHONY: all server client test test_game test_storage test_auth sanitize clean dirs
 .SECONDARY:
 
-all: dirs server client test test_auth
+all: dirs server client test
 
 sanitize:
 	$(MAKE) clean
-	$(MAKE) all CFLAGS="-Wall -Wextra -std=c11 -pedantic -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -D_POSIX_C_SOURCE=200809L -Iinclude" LDFLAGS="-fsanitize=address,undefined"
+	$(MAKE) all CFLAGS="-Wall -Wextra -std=c11 -pedantic -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer" LDFLAGS="-fsanitize=address,undefined"
 
 dirs:
 	$(MAKE_DIRS)
@@ -148,13 +136,19 @@ $(TEST_AUTH_BIN): $(TEST_AUTH_OBJS)
 
 $(BUILD_DIR)/%.o: src/%.c | dirs
 	@echo [CC] $<
-	$(CC) $(CFLAGS) -c $< -o $@
+	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
 
 $(BUILD_DIR)/tests/%.o: tests/%.c | dirs
 	@echo [CC] $<
-	$(CC) $(CFLAGS) -c $< -o $@
+	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
 
 clean:
 	@echo [CLEAN] Removing build and binary directories...
 	$(DO_CLEAN)
 	@echo [OK] Clean completed.
+
+build/storage/connection.o: build/schema_sql.h
+build/schema_sql.h: schema.sql tools/embed_schema.py | dirs
+	$(PYTHON) tools/embed_schema.py
+
+-include $(wildcard build/*/*.d)

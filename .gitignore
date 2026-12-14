@@ -48,3 +48,6 @@ desktop.ini
 # Core dumps
 core
 core.*
+
+__pycache__/
+*.pyc

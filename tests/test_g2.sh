@@ -39,13 +39,16 @@ if [ ! -x "$SERVER_BIN" ] || [ ! -x "$CLIENT_BIN" ]; then
 fi
 echo "[+] Build completed successfully: server and client binaries verified."
 
-# Kill any existing process on target test port
-fuser -k "${PORT}/tcp" 2>/dev/null || true
+# Never stop a server owned by another session
+if command -v fuser >/dev/null 2>&1 && fuser -s "${PORT}/tcp" 2>/dev/null; then
+    echo "Port $PORT is busy. Stop the other server or choose another port." >&2
+    exit 1
+fi
 sleep 0.2
 
 # 2. Start server in background
 echo "[*] Step 2: Starting background caro_server on port $PORT..."
-"$SERVER_BIN" -p "$PORT" > /dev/null 2>&1 &
+"$SERVER_BIN" -p "$PORT" -d :memory: > /dev/null 2>&1 &
 SERVER_PID=$!
 sleep 0.5
 

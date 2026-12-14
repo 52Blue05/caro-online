@@ -94,23 +94,11 @@ stop_pid_gracefully() {
     fi
 }
 
-clear_port_if_busy() {
+check_port() {
     local port="$1"
-    if ! command -v fuser >/dev/null 2>&1; then
-        return 0
-    fi
-    if fuser -s "${port}/tcp" 2>/dev/null; then
-        echo "[*] Port $port/tcp is in use; sending SIGTERM via fuser..."
-        fuser -k -s -TERM "${port}/tcp" 2>/dev/null || true
-        local wait_count=0
-        while fuser -s "${port}/tcp" 2>/dev/null && [ "$wait_count" -lt 20 ]; do
-            sleep 0.1
-            wait_count=$((wait_count + 1))
-        done
-        if fuser -s "${port}/tcp" 2>/dev/null; then
-            fuser -k -s -KILL "${port}/tcp" 2>/dev/null || true
-            sleep 0.2
-        fi
+    if command -v fuser >/dev/null 2>&1 && fuser -s "${port}/tcp" 2>/dev/null; then
+        echo "Port $port is busy. Stop the other server or choose another port." >&2
+        exit 1
     fi
 }
 
@@ -143,7 +131,7 @@ if [ ! -x "$SERVER_BIN" ] || [ ! -x "$CLIENT_BIN" ]; then
     exit 1
 fi
 
-clear_port_if_busy "$PORT"
+check_port "$PORT"
 rm -f "$DB_FILE" "$DB_FILE-wal" "$DB_FILE-shm" "$SERVER_LOG"
 mkdir -p "$BASE_DIR/logs"
 

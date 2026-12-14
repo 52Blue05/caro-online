@@ -154,18 +154,12 @@ sequenceDiagram
 
 ---
 
-## Slide 8: Hiệu Năng Tải, An Toàn Bộ Nhớ & Valgrind (Tuần 5–6)
+## Slide 8: Đo tải 20 client / 10 trận
 
-### 1. Kiểm thử tải 20 tài khoản / 10 trận đồng thời (`T5H1-01`, `docs/evidence/g5_load_summary.txt`)
-- **Thông lượng (15s):** **22 vòng**, **220 trận đấu**, **1.980 nước đi** với SQLite thật.
-- **Độ trễ nước đi (Move Latency):** `p50 = 50.88 ms` | `p95 = 97.56 ms` | `max = 186.01 ms`.
-- **Tranh chấp & Tương tác (`T5H2`, `T5H3`):** **5/5** kịch bản frame lỗi / slow peer / TCP RST / mời hết hạn / `MOVE` sai lượt-`seq` đều bị cô lập, **4 trận nền vẫn hoàn thành bình thường**; đối soát `ss -tan` (`LISTEN=1, ESTAB=8`).
-- **Tài nguyên Server:** FD ổn định (`startup fds=10` → đỉnh tải `fds=30` → `cleanup_done fds=4`), RSS `~12 MB`.
-
-### 2. Kiểm chứng bộ nhớ bằng ASan/UBSan/LSan & Valgrind 3.26.0
-- **ASan + UBSan + LSan (`make sanitize`, `docs/evidence/asan_summary.txt`):** **0 lỗi, 0 rò rỉ** qua toàn bộ unit test + `test_g5.sh --duration 5` (70 trận, 630 nước).
-- **Valgrind 3.26.0 (`docs/evidence/valgrind_report.txt`):** **7 / 7 lần chạy PASS** với **0 bytes leaked**, **0 blocks in use at exit**, **0 errors**:
-  - `test_protocol` (1/1 allocs), `test_game` (5/5 allocs), `test_storage` (25,687/25,687 allocs), `test_auth` (1,110/1,110 allocs), `caro_client --test` (1/1), `caro_server --test` (546/546), và **Live `caro_server` + `T5H3-01` + `SIGTERM`** (1,226 allocs / 1,226 frees, `1,419,772 B`).
+- Mỗi vòng chờ cả 20 client nhận `GAME_START` rồi mới đi quân.
+- Chạy 15 giây trên cùng máy Linux: **48 vòng, 480 ván, 4.320 nước đi**.
+- Trung vị **2,30 ms**, phân vị 95 **8,72 ms**. Số descriptor trước/sau bài chạy: **9 → 9**.
+- [Cách chạy lại bài đo](verification.md) · [Vị trí xử lý nước đi](../src/server/match_move.c).
 
 ---
 
@@ -173,8 +167,8 @@ sequenceDiagram
 
 | Thành viên | MSSV | Các hạng mục phụ trách chính (Tuần 1 – Tuần 6) |
 |---|---|---|
-| **Trịnh Ngọc Hoàng Nam** | `20235793` | - Thiết lập repo, `Makefile` chuẩn C11 (`sanitize` target), kiểm chứng **Clean-Clone (`T6N2`)**.<br>- Lõi mạng `poll()` non-blocking, bộ đệm RX/TX, quản lý phiên & `generation` counter (`server.c`).<br>- Xác thực **SHA-256 + Salt**, schema SQLite, **Async DB Worker** (`self-pipe`, `BEGIN IMMEDIATE`), phục hồi sau crash.<br>- Telemetry `[DIAG]`, gia cố chống quá tải/re-entrancy, kiểm chứng **ASan/UBSan/Valgrind**, **Báo cáo kỹ thuật (`T6N1`)**. |
-| **Đào Nhật Hưng** | `20235737` | - Đặc tả giao thức & module dùng chung `protocol.c` (framing 4B, strict parser, `ERR 100..501`).<br>- Lõi luật cờ Caro Gomoku 15×15 độc lập (`game.c`, overline, hòa 225 ô).<br>- Quản lý thách đấu (`CHALLENGE`/`ACCEPT`/timeout 30s), `game_slot_t`, luồng **Commit-Before-Confirm** & `GAME_LOG_*`/`rank`.<br>- **Client CLI** dồn kênh `poll()` + bàn cờ ASCII 15×15, toàn bộ bộ test tự động **G1–G5**, **Demo Guide (`T6H1`) & Slide (`T6H2`)**. |
+| **Trịnh Ngọc Hoàng Nam** | `20235793` | - Thiết lập repo, `Makefile` chuẩn C11 (`sanitize` target), kiểm chứng **Clean-Clone (`T6N2`)**.<br>- Lõi mạng `poll()` non-blocking, bộ đệm RX/TX, quản lý phiên & `generation` counter (`event_loop.c`, `io.c`, `connections.c`).<br>- Xác thực **SHA-256 + Salt**, schema SQLite, **Async DB Worker** (`self-pipe`, `BEGIN IMMEDIATE`), phục hồi sau crash.<br>- Telemetry `[DIAG]`, gia cố chống quá tải/re-entrancy, kiểm chứng **ASan/UBSan/Valgrind**, **Báo cáo kỹ thuật (`T6N1`)**. |
+| **Đào Nhật Hưng** | `20235737` | - Đặc tả giao thức & module dùng chung `src/common/` (framing 4B, strict parser, `ERR 100..501`).<br>- Lõi luật cờ Caro Gomoku 15×15 độc lập (`game.c`, overline, hòa 225 ô).<br>- Quản lý thách đấu (`CHALLENGE`/`ACCEPT`/timeout 30s), `game_slot_t`, luồng **Commit-Before-Confirm** & `GAME_LOG_*`/`rank`.<br>- **Client CLI** dồn kênh `poll()` + bàn cờ ASCII 15×15, toàn bộ bộ test tự động **G1–G5**, **Demo Guide (`T6H1`) & Slide (`T6H2`)**. |
 
 ---
 

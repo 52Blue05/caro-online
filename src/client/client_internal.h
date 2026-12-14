@@ -30,7 +30,6 @@ typedef struct {
 
     uint32_t pending_invite_id;
     char pending_user[32];
-    bool is_challenger;
 
     uint32_t current_game_id;
     caro_cell_t my_stone;
@@ -47,7 +46,6 @@ typedef struct {
     bool draw_offered_to_me;
 
     proto_cmd_t last_pending_cmd;
-    uint32_t last_req_id;
     char pending_username[32];
 
     bool lb_active;
@@ -64,6 +62,7 @@ typedef struct {
     uint32_t glog_received_moves;
 } client_ctx_t;
 
+/* Bàn cờ và giao diện */
 int client_strcasecmp(const char *a, const char *b);
 void client_ctx_init(client_ctx_t *ctx, int sock_fd);
 void client_board_reset(client_ctx_t *ctx);
@@ -74,4 +73,18 @@ void client_print_prompt(const client_ctx_t *ctx);
 void client_print_help(const client_ctx_t *ctx);
 void client_display_server_message(client_ctx_t *ctx, const char *payload, size_t len);
 
+/* Điểm vào và xử lý lệnh */
+int client_run_self_test(void);
+int client_run_interactive_loop(const char *host, int port);
+void client_request_stop(int sig);
+int client_dispatch_user_input(client_ctx_t *ctx, char *line, bool *running);
+int client_parse_rank_args(const char *args, uint32_t *limit, uint32_t *offset, char *err, size_t size);
+int client_parse_log_args(const char *args, uint32_t *id, char *err, size_t size);
+int client_query(client_ctx_t *ctx, const char *args, bool ranking);
+int client_move(client_ctx_t *ctx, const char *coords);
+int client_match_command(client_ctx_t *ctx, const char *cmd);
+
+/* Phản hồi từ server */
+void client_match_event(client_ctx_t *ctx, const protocol_msg_t *msg);
+void client_query_event(client_ctx_t *ctx, const protocol_msg_t *msg);
 #endif

@@ -1,0 +1,191 @@
+/* Đọc và ghi từng phần; mỗi client giữ riêng bộ đệm RX và TX. */
+#include "server_internal.h"
+#include <string.h>
+
+int server_queue_send(server_t *srv, int idx, const uint8_t *data, size_t len) {
+    if (!srv || idx < 0 || idx >= SERVER_MAX_CLIENTS || !data || len == 0) {
+        return -1;
+    }
+    client_conn_t *c = &srv->clients[idx];
+    if (c->fd < 0) return -1;
+
+    /* If all queued bytes were already sent, reset offset and length */
+    if (c->tx_offset >= c->tx_len) {
+        c->tx_len = 0;
+        c->tx_offset = 0;
+    }
+
+    /* If space is tight and dead space exists before tx_offset, compact */
+    if (c->tx_len + len > sizeof(c->tx_buf) && c->tx_offset > 0) {
+        memmove(c->tx_buf, c->tx_buf + c->tx_offset, c->tx_len - c->tx_offset);
+        c->tx_len -= c->tx_offset;
+        c->tx_offset = 0;
+    }
+
+    if (c->tx_len + len > sizeof(c->tx_buf)) {
+        srv->diag_tx_overflow_drops++;
+        server_log_event(stderr, "TX_OVERFLOW", "client=%d queued=%zu add=%zu cap=%zu",
+                         idx, c->tx_len, len, sizeof(c->tx_buf));
+        server_disconnect_client(srv, idx, "TX buffer overflow");
+        return -1;
+    }
+
+    memcpy(c->tx_buf + c->tx_len, data, len);
+    c->tx_len += len;
+    return 0;
+}
+
+int server_process_pending_frames(server_t *srv, int idx) {
+    if (!srv || idx < 0 || idx >= SERVER_MAX_CLIENTS) return -1;
+    client_conn_t *c = &srv->clients[idx];
+    if (c->fd < 0) return -1;
+
+    /* Unpack frames from accumulated rx_buf up to SERVER_FRAME_BUDGET */
+    size_t frames_processed = 0;
+    while (c->rx_len > 0 && frames_processed < SERVER_FRAME_BUDGET) {
+        char payload[PROTO_MAX_PAYLOAD_SIZE + 1];
+        size_t payload_len = 0;
+        size_t consumed = 0;
+
+        int status = protocol_unpack_frame(c->rx_buf, c->rx_len,
+                                           payload, sizeof(payload),
+                                           &payload_len, &consumed);
+        if (status == PROTO_NEED_MORE_DATA) {
+            break;
+        }
+        if (status != PROTO_OK) {
+            srv->diag_rx_errors++;
+            server_log_event(stderr, "FRAMING_ERR", "client=%d status=%d rx_len=%zu",
+                             idx, status, c->rx_len);
+            server_disconnect_client(srv, idx, "Protocol framing violation");
+            return -1;
+        }
+
+        /* Slide remaining bytes in rx_buf */
+        if (consumed > 0 && consumed <= c->rx_len) {
+            memmove(c->rx_buf, c->rx_buf + consumed, c->rx_len - consumed);
+            c->rx_len -= consumed;
+        }
+
+        frames_processed++;
+        srv->diag_frames_processed++;
+        c->last_active_ts = time(NULL);
+
+        /* Dispatch application message */
+        server_handle_client_payload(srv, idx, payload, payload_len);
+
+        /* Check if handler disconnected the client */
+        if (c->fd < 0) {
+            return -1;
+        }
+    }
+
+    return (int)frames_processed;
+}
+
+int server_handle_client_read(server_t *srv, int idx) {
+    if (!srv || idx < 0 || idx >= SERVER_MAX_CLIENTS) return -1;
+    client_conn_t *c = &srv->clients[idx];
+    if (c->fd < 0) return -1;
+
+    size_t total_read = 0;
+
+    /* Non-blocking read until EAGAIN / EWOULDBLOCK or SERVER_READ_BUDGET_BYTES */
+    while (total_read < SERVER_READ_BUDGET_BYTES) {
+        if (c->rx_len >= sizeof(c->rx_buf)) {
+            server_disconnect_client(srv, idx, "RX buffer full without valid frame");
+            return -1;
+        }
+
+        size_t available_space = sizeof(c->rx_buf) - c->rx_len;
+        size_t budget_left = SERVER_READ_BUDGET_BYTES - total_read;
+        size_t to_read = (available_space < budget_left) ? available_space : budget_left;
+
+        #if defined(_WIN32)
+        int n = recv((SOCKET)c->fd, (char *)(c->rx_buf + c->rx_len),
+                     (int)to_read, 0);
+        #else
+        ssize_t n = recv(c->fd, c->rx_buf + c->rx_len,
+                         to_read, 0);
+        #endif
+
+        if (n > 0) {
+            c->rx_len += (size_t)n;
+            total_read += (size_t)n;
+            c->last_active_ts = time(NULL);
+        } else if (n == 0) {
+            server_disconnect_client(srv, idx, "Client disconnected (EOF)");
+            return -1;
+        } else {
+            #if defined(_WIN32)
+            int err = WSAGetLastError();
+            if (err == WSAEWOULDBLOCK) break;
+            if (err == WSAEINTR) continue;
+            #else
+            if (errno == EAGAIN || errno == EWOULDBLOCK) break;
+            if (errno == EINTR) continue;
+            #endif
+            server_disconnect_client(srv, idx, "Socket read error");
+            return -1;
+        }
+    }
+
+    if (server_process_pending_frames(srv, idx) < 0) {
+        return -1;
+    }
+
+    return 0;
+}
+
+int server_handle_client_write(server_t *srv, int idx) {
+    if (!srv || idx < 0 || idx >= SERVER_MAX_CLIENTS) return -1;
+    client_conn_t *c = &srv->clients[idx];
+    if (c->fd < 0) return -1;
+
+    if (c->tx_offset >= c->tx_len) {
+        c->tx_len = 0;
+        c->tx_offset = 0;
+        return 0;
+    }
+
+    while (c->tx_len > c->tx_offset) {
+        size_t remaining = c->tx_len - c->tx_offset;
+        #if defined(_WIN32)
+        int flags = 0;
+        int sent = send((SOCKET)c->fd, (const char *)(c->tx_buf + c->tx_offset), (int)remaining, flags);
+        #else
+        #if defined(MSG_NOSIGNAL)
+        int flags = MSG_NOSIGNAL;
+        #else
+        int flags = 0;
+        #endif
+        ssize_t sent = send(c->fd, c->tx_buf + c->tx_offset, remaining, flags);
+        #endif
+
+        if (sent > 0) {
+            c->tx_offset += (size_t)sent;
+            c->last_active_ts = time(NULL);
+            if (c->tx_offset >= c->tx_len) {
+                c->tx_len = 0;
+                c->tx_offset = 0;
+                break;
+            }
+            break;
+        } else if (sent < 0) {
+            #if defined(_WIN32)
+            int err = WSAGetLastError();
+            if (err == WSAEWOULDBLOCK) break;
+            if (err == WSAEINTR) continue;
+            #else
+            if (errno == EAGAIN || errno == EWOULDBLOCK) break;
+            if (errno == EINTR) continue;
+            #endif
+            server_disconnect_client(srv, idx, "Socket write error");
+            return -1;
+        } else {
+            break;
+        }
+    }
+
+    return 0;
+}

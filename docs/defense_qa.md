@@ -14,7 +14,7 @@
 
 **Trả lời chuẩn:**
 - TCP là **luồng byte liên tục (byte stream)**, không bảo toàn ranh giới thông điệp (*message boundary*). Một lệnh `send()` có thể bị phân mảnh (*fragmented*) thành nhiều lần `recv()`, hoặc nhiều gói nhỏ có thể bị gộp (*coalesced*) vào cùng một lần `recv()`. Trên socket non-blocking, `send()` cũng có thể chỉ ghi được một phần dữ liệu vào kernel buffer rồi trả về số byte thực gửi (`< len`) hoặc `EAGAIN`/`EWOULDBLOCK`.
-- **Cách xử lý phía nhận (`RX` — `server_handle_client_read()` trong `src/server/server.c`):**
+- **Cách xử lý phía nhận (`RX` — `server_handle_client_read()` trong `src/server/io.c`):**
   1. Mỗi kết nối `client_conn_t` có bộ đệm `rx_buf[65536]` (`PROTO_MAX_FRAME_BUFFER`) và biến `rx_len`.
   2. Khi `POLLIN` kích hoạt, server đọc non-blocking nối tiếp vào `c->rx_buf + c->rx_len` cho tới khi gặp `EAGAIN`/`EWOULDBLOCK` hoặc chạm ngưỡng `SERVER_READ_BUDGET_BYTES` (32768 bytes/lượt).
   3. Sau đó `server_process_pending_frames()` gọi `protocol_unpack_frame()` trong vòng lặp (tối đa `SERVER_FRAME_BUDGET = 16` khung/lượt):
@@ -36,7 +36,7 @@
   1. **Struct padding / alignment** khác nhau giữa các compiler/kiến trúc (32-bit vs 64-bit).
   2. **Endianness** của các trường số nguyên.
   3. **Kích thước con trỏ/kiểu dữ liệu** không cố định và tốn băng thông cho các trường cố định rỗng.
-- **Định dạng khung của dự án (`docs/protocol.md`, `src/common/protocol.c`):**
+- **Định dạng khung của dự án (`docs/protocol.md`, `src/common/frame.c`):**
   - `4 bytes uint32_t (Big-Endian)` = độ dài phần payload (`1 .. 4096`, không tính 4 byte header).
   - `N bytes payload` = văn bản ASCII/UTF-8 phân tách trường bằng `\t`, kết thúc bắt buộc bằng `\n`.
   - Nếu `payload_len == 0`, `payload_len > PROTO_MAX_PAYLOAD_SIZE` (`4096`), hoặc thiếu `\n` ở cuối: coi là khung lỗi (`PROTO_ERR_INVALID_FRAME` / `PROTO_ERR_PAYLOAD_TOO_LARGE`) và đóng kết nối ngay.
@@ -50,8 +50,8 @@
 - **Ưu điểm của single-threaded `poll()`:**
   - Không cần mutex bảo vệ trạng thái `clients[]`, `games[]`, `invites[]` trên luồng chính → **không có race condition hay deadlock** giữa các trận đấu.
   - Tiết kiệm bộ nhớ (không tốn stack ~8MB/thread cho 64 kết nối) và tránh chi phí context-switch.
-  - Phù hợp với cả Client CLI (`src/client/main.c` dùng `poll()` trên `STDIN_FILENO` và `sock_fd` để nhận lời mời/nước cờ bất đồng bộ ngay cả khi đang chờ người dùng gõ lệnh).
-- **Cấu trúc `poll_fds` trong `server_run()` (`src/server/server.c`):**
+  - Phù hợp với cả Client CLI (`src/client/interactive.c` dùng `poll()` trên `STDIN_FILENO` và `sock_fd` để nhận lời mời/nước cờ bất đồng bộ ngay cả khi đang chờ người dùng gõ lệnh).
+- **Cấu trúc `poll_fds` trong `server_run()` (`src/server/event_loop.c`):**
   - `poll_fds[0]`: `listen_fd` (`POLLIN`) — nhận kết nối TCP mới (`server_accept_new_client()`).
   - `poll_fds[1]`: `db_pipe[0]` (`POLLIN`) — nhận tín hiệu hoàn tất từ SQLite Worker Thread (`server_handle_db_responses()`).
   - `poll_fds[2 .. poll_count - 1]`: các socket client đang hoạt động (`POLLIN`, và chỉ thêm `POLLOUT` khi `tx_len > tx_offset`).
@@ -67,7 +67,7 @@
 
 **Trả lời chuẩn:**
 - **Vấn đề:** Ghi ổ đĩa (`fsync` trong SQLite transaction) hoặc băm mật khẩu (`auth_hash_password` / `auth_verify_password`) có độ trễ hàng mili-giây (hoặc cao hơn khi đĩa bận). Nếu chạy trực tiếp trên luồng `poll()`, toàn bộ 10 trận cờ đang chơi sẽ bị khựng lại.
-- **Kiến trúc Producer–Consumer (`db_worker_thread_func` trong `src/server/server.c`):**
+- **Kiến trúc Producer–Consumer (`server_db_worker_thread` trong `src/server/db_queue.c`):**
   - **Request queue:** Hàng đợi vòng giới hạn `db_req_queue[DB_QUEUE_CAPACITY]` (`64` phần tử), bảo vệ bởi `db_queue_mutex` và `db_queue_cond`. Khi đầy, `server_queue_db_request()` **không chặn** mà từ chối ngay và trả `ERR 500` (`ERR_INTERNAL_SERVER`).
   - **Worker thread:** Chỉ có duy nhất 1 SQLite worker thread lấy yêu cầu ra xử lý ngoài lock (băm mật khẩu, `storage_*` SQLite), rồi đẩy kết quả vào `db_resp_queue[64]`.
   - **Self-pipe (`srv->db_pipe[2]`):** Sau khi đẩy `db_response_t` vào hàng đợi phản hồi, worker ghi 1 byte (`'1'`) vào `db_pipe[1]`. Vì `db_pipe[0]` nằm ở `poll_fds[1]` với `POLLIN`, hàm `caro_poll()` thức dậy **ngay lập tức** mà không cần polling tốn CPU.
@@ -79,7 +79,7 @@
 **Câu hỏi mẫu:** *Làm thế nào đảm bảo không bị cộng điểm 2 lần (ví dụ khi 2 người cùng đầu hàng hoặc ngắt kết nối cùng lúc) và đảm bảo dữ liệu không mất khi server crash?*
 
 **Trả lời chuẩn:**
-- **Transaction `BEGIN IMMEDIATE` trong `storage_settle_game()` (`src/server/storage.c`):**
+- **Transaction `BEGIN IMMEDIATE` trong `storage_settle_game()` (`src/storage/settlement.c`):**
   1. Mở giao dịch với `BEGIN IMMEDIATE;` (xin write-lock ngay từ đầu, kết hợp `PRAGMA journal_mode = WAL;` và `sqlite3_busy_timeout = 2000ms`).
   2. Truy vấn `SELECT status, player_x_id, player_o_id FROM games WHERE id = ?;`. Nếu `status != 'ONGOING'`, lập tức `ROLLBACK;` và trả `STORAGE_ERR_INVALID` — đây là lớp khóa cứng ở tầng DB chống quyết toán 2 lần.
   3. Cập nhật `games`: `status = 'FINISHED'`, `outcome`, `reason`, `winner_id`, `settled_at = CURRENT_TIMESTAMP`.
@@ -98,7 +98,7 @@
 
 **Trả lời chuẩn:**
 - Mỗi ván đấu `game_t` khởi tạo `expected_seq = 1` (quân `X` đi nước 1, quân `O` đi nước 2, ..., tối đa `225`).
-- Trong `game_manager_handle_move()` (`src/server/server.c`), server kiểm tra tuần tự 6 bước:
+- Trong `game_manager_handle_move()` (`src/server/match_move.c`), server kiểm tra tuần tự 6 bước:
   1. Trạng thái phiên (`STATE_IN_GAME`, `current_game_id == game_id`, ván không `pending_create`/`settled`/`pending_settle`/`pending_move`).
   2. Quyền sở hữu ván (người gửi phải khớp `player_x_idx/gen` hoặc `player_o_idx/gen`).
   3. Đúng lượt (`slot->game.current_turn == mover_stone`, sai trả `ERR 401`).
@@ -136,24 +136,24 @@
 ### Drill 1: Thay đổi ngưỡng khóa đăng nhập sai hoặc thời gian hết hạn lời mời (Cấu hình & Logic Server)
 - **Đề bài giả định từ hội đồng:** *"Hãy sửa server để giảm số lần đăng nhập sai tối đa từ 5 xuống 3 lần (hoặc đổi thời gian hết hạn lời mời mặc định từ 30s xuống 15s) và kiểm chứng lại bằng test."*
 - **Vị trí cần sửa:**
-  - Mở `include/server.h`:
+  - Mở `include/server.h` (đăng nhập) và `include/session.h` (lời mời):
     - `AUTH_MAX_FAILED_ATTEMPTS` (dòng 58): đổi `5` → `3` (hoặc `DEFAULT_INVITE_TIMEOUT_SEC` dòng 83: đổi `30` → `15`).
-  - Kiểm tra `src/server/server.c` xem thông báo lỗi `ERR_AUTH_FAILED` có hardcode số lần hay không (tìm `AUTH_MAX_FAILED_ATTEMPTS` để đảm bảo nhất quán).
+  - Kiểm tra `src/server/commands.c` xem thông báo lỗi `ERR_AUTH_FAILED` có hardcode số lần hay không (tìm `AUTH_MAX_FAILED_ATTEMPTS` để đảm bảo nhất quán).
 - **Bước kiểm chứng trên WSL Ubuntu:**
   ```bash
   make clean && make all
   make test
   # Kiểm tra nhanh kịch bản lockout bằng E2E hoặc Python/CLI
-  bash tests/test_g3.sh --invite-timeout 1.0
+  bash tests/test_g3.sh
   ```
 - **Tiêu chí đạt:** Biên dịch 0 warning (`-Wall -Wextra -std=c11 -pedantic`), unit tests và regression test liên quan PASS 100%.
 
 ### Drill 2: Bổ sung thêm thông tin vào thông điệp `PONG` hoặc log sự kiện `MOVE` (Giao thức & Kiểm thử)
-- **Đề bài giả định từ hội đồng:** *"Hãy thêm một trường hoặc tiền tố vào phản hồi `PONG` (ví dụ trả `PONG\t<payload_str>\n` thành có kiểm tra độ dài hoặc thêm log `[PING]` khi nhận `PING`), hoặc thêm kiểm tra mới vào `tests/test_protocol.c` và chạy lại toàn bộ unit test."*
+- **Đề bài giả định từ hội đồng:** *"Hãy thêm một trường hoặc tiền tố vào phản hồi `PONG` (ví dụ trả `PONG\t<payload_str>\n` thành có kiểm tra độ dài hoặc thêm log `[PING]` khi nhận `PING`), hoặc thêm kiểm tra mới vào `tests/protocol_parsing.c` và chạy lại toàn bộ unit test."*
 - **Ví dụ thao tác cụ thể (thêm log sự kiện `PING` có cấu trúc bằng `server_log_event`):**
-  1. Mở `src/server/server.c`, tìm nhánh xử lý `CMD_PING` trong `server_handle_client_payload()`.
+  1. Mở `src/server/commands.c`, tìm nhánh xử lý `CMD_PING` trong `server_handle_client_payload()`.
   2. Gọi `server_log_event(stdout, "PING", "client=%d user=%s", idx, c->username[0] ? c->username : "guest");` trước khi gửi `PONG`.
-  3. (Nếu thêm test case) Mở `tests/test_protocol.c`, thêm 1 assertion kiểm tra `protocol_pack_frame` / `protocol_parse_msg` với payload `PING\thello\n`.
+  3. (Nếu thêm test case) Mở `tests/protocol_parsing.c`, thêm 1 assertion kiểm tra `protocol_pack_frame` / `protocol_parse_msg` với payload `PING\thello\n`.
 - **Bước kiểm chứng trên WSL Ubuntu:**
   ```bash
   make clean && make all && make test

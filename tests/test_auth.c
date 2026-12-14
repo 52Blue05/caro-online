@@ -7,18 +7,10 @@
 #include "auth.h"
 #include "storage.h"
 
-static int g_tests_run = 0;
-static int g_tests_passed = 0;
+#include "checks.h"
 
-#define TEST_ASSERT(cond, msg) do { \
-    g_tests_run++; \
-    if (!(cond)) { \
-        printf("[-] FAIL: %s (line %d): %s\n", __func__, __LINE__, msg); \
-    } else { \
-        g_tests_passed++; \
-        printf("[+] PASS: %s: %s\n", __func__, msg); \
-    } \
-} while(0)
+int g_tests_run = 0;
+int g_tests_passed = 0;
 
 /* Helper: count bit differences between two 64-char hex strings */
 static int count_hex_diff_bits(const char *h1, const char *h2) {
@@ -37,9 +29,7 @@ static int count_hex_diff_bits(const char *h1, const char *h2) {
     return diff_bits;
 }
 
-/* ========================================================================= */
-/* Test Group 1: NIST Known Answer Tests (KAT) & Streaming                    */
-/* ========================================================================= */
+/* Test Group 1: NIST Known Answer Tests (KAT) & Streaming */
 static void test_sha256_kat(void) {
     char hex[SHA256_HEX_SIZE];
 
@@ -86,9 +76,7 @@ static void test_sha256_kat(void) {
     TEST_ASSERT(rc == -1, "sha256_hash_hex rejects buffer size < 65");
 }
 
-/* ========================================================================= */
-/* Test Group 2: Salt Generation, Entropy & Uniqueness                       */
-/* ========================================================================= */
+/* Test Group 2: Salt Generation, Entropy & Uniqueness */
 static void test_auth_salt_generation(void) {
     char salt[AUTH_SALT_STR_SIZE];
 
@@ -136,9 +124,7 @@ static void test_auth_salt_generation(void) {
     TEST_ASSERT(!has_collision, "No collisions among 100 randomly generated 16-byte salts");
 }
 
-/* ========================================================================= */
-/* Test Group 3: Password Hashing Determinism & Avalanche Effect             */
-/* ========================================================================= */
+/* Test Group 3: Password Hashing Determinism & Avalanche Effect */
 static void test_auth_hashing(void) {
     const char *pwd = "SecretPass123!";
     const char *salt1 = "a1b2c3d4e5f60718293a4b5c6d7e8f90";
@@ -172,9 +158,7 @@ static void test_auth_hashing(void) {
                 "auth_hash_password rejects max_len < 65");
 }
 
-/* ========================================================================= */
-/* Test Group 4: Constant-Time Password Verification                         */
-/* ========================================================================= */
+/* Test Group 4: Constant-Time Password Verification */
 static void test_auth_verification(void) {
     const char *pwd = "CorrectHorseBatteryStaple";
     const char *wrong_pwd = "WrongHorseBatteryStaple";
@@ -239,9 +223,7 @@ static void test_auth_verification(void) {
                 "auth_verify_password rejects malformed hash length");
 }
 
-/* ========================================================================= */
-/* Test Group 5: SQLite Database Storage Roundtrip                           */
-/* ========================================================================= */
+/* Test Group 5: SQLite Database Storage Roundtrip */
 static void test_auth_sqlite_roundtrip(void) {
     int rc = storage_init(":memory:");
     TEST_ASSERT(rc == STORAGE_OK, "storage_init(':memory:') succeeds");
@@ -290,9 +272,7 @@ static void test_auth_sqlite_roundtrip(void) {
     storage_close();
 }
 
-/* ========================================================================= */
-/* Main Test Runner                                                          */
-/* ========================================================================= */
+/* Main Test Runner */
 int main(void) {
     printf("====================================================\n");
     printf("        MILESTONE 3 - AUTH & SHA-256 TEST SUITE     \n");

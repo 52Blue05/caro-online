@@ -35,10 +35,12 @@ def recv_frame(sock: socket.socket, timeout: float = 2.0):
 def main():
     port = 9450
     # Clean up any lingering port users
-    os.system(f"fuser -k {port}/tcp 2>/dev/null || true")
+    with socket.socket() as probe:
+        probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        probe.bind(("127.0.0.1", port))
     time.sleep(0.2)
 
-    srv = subprocess.Popen(["./bin/caro_server", "-p", str(port)],
+    srv = subprocess.Popen(["./bin/caro_server", "-p", str(port), "-d", ":memory:"],
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     time.sleep(0.4)
     pid = srv.pid

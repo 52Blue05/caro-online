@@ -107,24 +107,11 @@ stop_pid_gracefully() {
     fi
 }
 
-clear_port_if_busy() {
+check_port() {
     local port="$1"
-    if ! command -v fuser >/dev/null 2>&1; then
-        return 0
-    fi
-    if fuser -s "${port}/tcp" 2>/dev/null; then
-        echo "[*] Port $port/tcp is in use; sending SIGTERM via fuser..."
-        fuser -k -s -TERM "${port}/tcp" 2>/dev/null || true
-        local wait_count=0
-        while fuser -s "${port}/tcp" 2>/dev/null && [ "$wait_count" -lt 20 ]; do
-            sleep 0.1
-            wait_count=$((wait_count + 1))
-        done
-        if fuser -s "${port}/tcp" 2>/dev/null; then
-            echo "[!] Port $port/tcp still busy after 2s; sending SIGKILL via fuser..."
-            fuser -k -s "${port}/tcp" 2>/dev/null || true
-            sleep 0.2
-        fi
+    if command -v fuser >/dev/null 2>&1 && fuser -s "${port}/tcp" 2>/dev/null; then
+        echo "Port $port is busy. Stop the other server or choose another port." >&2
+        exit 1
     fi
 }
 
@@ -170,10 +157,10 @@ if ! command -v python3 >/dev/null 2>&1; then
     exit 1
 fi
 
-# 2. Clear stale ports, DBs, crash PID file, and server log; ensure logs/ exists
-echo "[*] Step 1: Clearing ports ($PORT, $CRASH_PORT) and cleaning stale E2E DB/log state..."
-clear_port_if_busy "$PORT"
-clear_port_if_busy "$CRASH_PORT"
+# 2. Check ports and clear temporary DBs, crash PID file, and server log; ensure logs/ exists
+echo "[*] Step 1: Checking ports ($PORT, $CRASH_PORT) and cleaning stale E2E DB/log state..."
+check_port "$PORT"
+check_port "$CRASH_PORT"
 rm -f "$DB_FILE" "$DB_FILE-wal" "$DB_FILE-shm"
 rm -f "$CRASH_DB" "$CRASH_DB-wal" "$CRASH_DB-shm" "$CRASH_PID_FILE"
 rm -f "$SERVER_LOG"

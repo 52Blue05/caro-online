@@ -18,7 +18,7 @@ Hệ thống Cờ Caro trực tuyến cho phép tối đa **64 kết nối TCP �
 
 ```mermaid
 flowchart LR
-    subgraph Clients["Client CLI (src/client/main.c)"]
+    subgraph Clients["Client CLI (src/client/interactive.c)"]
         CLI1["Client 1 (poll: stdin + sock_fd)"]
         CLI2["Client N (poll: stdin + sock_fd)"]
     end
@@ -32,7 +32,7 @@ flowchart LR
 
     subgraph AsyncDB["Async SQLite Worker (pthread)"]
         RQ["db_req_queue[64]\n(mutex + cond)"]
-        WK["db_worker_thread_func\n(SHA-256 + SQLite WAL)"]
+        WK["server_db_worker_thread\n(SHA-256 + SQLite WAL)"]
         SP["db_pipe[2] (self-pipe)\npoll_fds[1]"]
     end
 
@@ -53,17 +53,17 @@ flowchart LR
 ### 1.2. Tổ chức mã nguồn
 | Thành phần | Tệp nguồn | Vai trò chính |
 |---|---|---|
-| **Giao thức & Băm** | `include/protocol.h`, `src/common/protocol.c`, `include/sha256.h`, `src/common/sha256.c` | Đóng khung 4-byte Big-Endian, tách token `\t`, parser lệnh/lỗi, SHA-256 thuần C11 (FIPS 180-4). |
+| **Giao thức & Băm** | `include/protocol.h`, `src/common/protocol.c`, `src/common/frame.c`, `src/common/decode.c`, `include/sha256.h`, `src/common/sha256.c` | Đóng khung 4-byte Big-Endian, tách token `\t`, parser lệnh/lỗi, SHA-256 thuần C11 (FIPS 180-4). |
 | **Luật cờ Caro** | `include/game.h`, `src/server/game.c` | Bàn cờ 15×15 độc lập mạng/SQL: đặt quân, kiểm tra thắng 4 hướng (`>= 5` quân, hỗ trợ overline), hòa 225 ô. |
-| **Lưu trữ & Bảo mật** | `include/storage.h`, `src/server/storage.c`, `include/auth.h`, `src/server/auth.c` | SQLite WAL, schema `users`/`games`/`moves`, `BEGIN IMMEDIATE` quyết toán, crash recovery, salt 16B + so sánh constant-time. |
-| **Server Core** | `include/server.h`, `src/server/server.c`, `src/server/main.c` | Vòng lặp `poll()`, I/O non-blocking, budget chống starvation, quản lý lời mời/ván đấu, DB worker & telemetry `[DIAG]`. |
-| **Client CLI** | `src/client/main.c` | `poll()` ghép kênh `stdin` và `sock_fd`, tự theo dõi `seq`, nhập tọa độ `row col` hoặc `H8`, bàn cờ ASCII 15×15, `--test` (13/13). |
+| **Lưu trữ & Bảo mật** | `include/storage.h`, `schema.sql`, `src/storage/`, `include/auth.h`, `src/server/auth.c` | SQLite WAL, schema `users`/`games`/`moves`, `BEGIN IMMEDIATE` quyết toán, crash recovery, salt 16B + so sánh constant-time. |
+| **Server Core** | `include/server.h`, `src/server/event_loop.c`, `src/server/io.c`, `src/server/match_move.c`, `src/server/db_queue.c` | Vòng lặp `poll()`, I/O non-blocking, budget chống starvation, quản lý lời mời/ván đấu, DB worker & telemetry `[DIAG]`. |
+| **Client CLI** | `src/client/interactive.c` | `poll()` ghép kênh `stdin` và `sock_fd`, tự theo dõi `seq`, nhập tọa độ `row col` hoặc `H8`, bàn cờ ASCII 15×15, `--test` (13/13). |
 
 ---
 
 ## 2. GIAO THỨC TẦNG ỨNG DỤNG (4-BYTE BIG-ENDIAN & `\t`/`\n`)
 
-Giao thức được đặc tả chi tiết tại [`docs/protocol.md`](protocol.md) và đã được đối chiếu khớp 100% với `include/protocol.h` và `src/common/protocol.c`.
+Giao thức được đặc tả chi tiết tại [`docs/protocol.md`](protocol.md) và đã được đối chiếu khớp 100% với `include/protocol.h` và `src/common/protocol.c`, `src/common/frame.c`, `src/common/decode.c`.
 
 ### 2.1. Định dạng khung nhị phân (Binary Framing)
 ```text
@@ -91,7 +91,7 @@ Giao thức được đặc tả chi tiết tại [`docs/protocol.md`](protocol.
 ## 3. VÒNG LẶP SỰ KIỆN ĐƠN LUỒNG `poll()`, BỘ ĐỆM RX/TX & NGÂN SÁCH TÀI NGUYÊN
 
 ### 3.1. Bố trí `poll_fds` trong `server_run()`
-Server sử dụng một luồng chính duy nhất gọi `caro_poll(srv->poll_fds, srv->poll_count, poll_timeout)` (`src/server/server.c`):
+Server sử dụng một luồng chính duy nhất gọi `caro_poll(srv->poll_fds, srv->poll_count, poll_timeout)` (`src/server/event_loop.c`):
 - `poll_fds[0]`: `listen_fd` (`POLLIN`) — `server_accept_new_client()` chấp nhận toàn bộ kết nối đang chờ tới khi gặp `EAGAIN`/`EWOULDBLOCK`.
 - `poll_fds[1]`: `db_pipe[0]` (`POLLIN`) — `server_handle_db_responses()` nhận kết quả hoàn tất từ SQLite Worker.
 - `poll_fds[2 .. poll_count-1]`: Các socket client đang mở (`POLLIN`, và chỉ bật `POLLOUT` khi `c->tx_len > c->tx_offset` để triệt tiêu busy-loop CPU 100%).
@@ -116,7 +116,7 @@ Server sử dụng một luồng chính duy nhất gọi `caro_poll(srv->poll_fd
 stateDiagram-v2
     [*] --> STATE_DISCONNECTED
     STATE_DISCONNECTED --> STATE_UNAUTHENTICATED: accept()
-    STATE_UNAUTHENTICATED --> STATE_IN_LOBBY: LOGIN / REGISTER OK
+    STATE_UNAUTHENTICATED --> STATE_IN_LOBBY: LOGIN OK
     STATE_IN_LOBBY --> STATE_IN_INVITE: CHALLENGE / CHALLENGE_REQ
     STATE_IN_INVITE --> STATE_IN_LOBBY: DECLINE / ERR 302 (30s)
     STATE_IN_INVITE --> STATE_IN_GAME: ACCEPT -> DB_REQ_CREATE_GAME OK
@@ -137,7 +137,7 @@ stateDiagram-v2
 
 ## 5. LƯU TRỮ SQLITE, GIAO DỊCH QUYẾT TOÁN & ASYNC DB WORKER
 
-### 5.1. Lược đồ SQLite (`src/server/storage.c`)
+### 5.1. Lược đồ SQLite (`src/storage/`)
 Server bật `PRAGMA foreign_keys = ON;`, `PRAGMA journal_mode = WAL;` (cho file DB trên đĩa), và `sqlite3_busy_timeout(2000)` (cấu hình được qua `CARO_DB_BUSY_TIMEOUT`).
 - **`users`**: `id` (PK), `username` (`UNIQUE COLLATE NOCASE`), `salt`, `password_hash`, `points` (`>= 0`), `wins`, `draws`, `losses`, `created_at`.
 - **`games`**: `id` (PK), `player_x_id` (FK), `player_o_id` (FK, `CHECK (player_x_id <> player_o_id)`), `status` (`'ONGOING' | 'FINISHED' | 'INTERRUPTED'`), `outcome`, `reason`, `winner_id` (FK), `created_at`, `settled_at`.
@@ -160,7 +160,7 @@ Server bật `PRAGMA foreign_keys = ON;`, `PRAGMA journal_mode = WAL;` (cho file
 
 ---
 
-## 6. KẾT QUẢ KIỂM THỬ & THÔNG SỐ ĐO THỰC TẾ (G1 – G6)
+## 6. KẾT QUẢ KIỂM THỬ & THÔNG SỐ ĐO THỰC TẾ (G1 – G5)
 
 ### 6.1. Bảng tổng hợp kiểm thử hồi quy chức năng (G1 – G5)
 | Hạng mục kiểm thử | Lệnh thực thi | Kết quả | Ghi chú |
@@ -173,24 +173,8 @@ Server bật `PRAGMA foreign_keys = ON;`, `PRAGMA journal_mode = WAL;` (cho file
 | **Mốc G4 (DB & E2E)** | `bash tests/test_e2e_g4.sh --invite-timeout 1.0` | **81 / 81 PASS** | 10c/5m & 20c/10m, `SIGKILL` recovery, `SQLITE_BUSY`/`READONLY`, log >4KB |
 | **Mốc G5 (Load & Contention)** | `bash tests/test_g5.sh` | **7 / 7 PASS** | 20 tài khoản / 10 trận đồng thời, slow-peer, TCP RST, 2-CLI + `ss -tan` |
 
-### 6.2. Thông số hiệu năng, Tài nguyên & Độ an toàn bộ nhớ
-- **Hiệu năng tải 20 tài khoản / 10 trận đồng thời (`T5H1-01`, chạy 15s, `tests/g5_results.log`):**
-  - Tổng số vòng/trận/nước cờ: **22 vòng, 220 trận, 1.980 nước cờ** (đối soát SQLite & điểm 100%).
-  - Độ trễ xử lý nước đi (`MOVE` → `MOVE_ACK`/`MOVE_BROADCAST` đã qua SQLite `COMMIT`): **p50 = 50.88 ms**, **p95 = 97.56 ms**, **avg = 57.24 ms**, **max = 186.01 ms**.
-- **Tài nguyên hệ thống (`[DIAG]` trong `tests/test_g5_server.log`):**
-  - **File Descriptors:** `startup fds=10` → đỉnh tải 20 clients / 10 trận `fds=30` → `shutdown fds=10` → `cleanup_done fds=4` (**0 FD leak**).
-  - **RSS Memory:** `12092 KB` (~11.8 MB) dưới tải 20 client / 10 trận; `db_rej=0`, `db_drop=0`, `tx_ovf=0`.
-  - **Socket (`ss -tan`, `tests/g5_ss.log`):** `LISTEN=1, ESTAB=8` trong bài kiểm thử 2-CLI + nền.
-- **Kiểm chứng Sanitizer (`make sanitize` — ASan + UBSan + LSan, `docs/evidence/asan_summary.txt`):**
-  - Chạy trên `make test`, `./bin/caro_client --test` (13/13), `./bin/caro_server --test`, và `bash tests/test_g5.sh --duration 5` (7/7 PASS, 70 trận, 630 nước): **0 ASan errors, 0 UBSan errors, 0 LSan leaks**.
-- **Kiểm chứng Valgrind 3.26.0 (`docs/evidence/valgrind_report.txt`):**
-  - Chạy với `--leak-check=full --show-leak-kinds=definite,indirect --errors-for-leak-kinds=definite,indirect --error-exitcode=1` trên cả **7 mục tiêu** — tất cả đều đạt **`0 bytes in 0 blocks` in use at exit** và **`ERROR SUMMARY: 0 errors from 0 contexts`**:
-    - `./bin/test_protocol`: `1 allocs, 1 frees, 512 bytes allocated` (exit 0)
-    - `./bin/test_game`: `5 allocs, 5 frees, 2,480 bytes allocated` (exit 0)
-    - `./bin/test_storage`: `25,687 allocs, 25,687 frees, 23,032,849 bytes allocated` (exit 0)
-    - `./bin/test_auth`: `1,110 allocs, 1,110 frees, 443,744 bytes allocated` (exit 0)
-    - `./bin/caro_client --test`: `1 allocs, 1 frees, 512 bytes allocated` (exit 0)
-    - `./bin/caro_server --test`: `546 allocs, 546 frees, 467,004 bytes allocated` (exit 0)
-    - Live `./bin/caro_server -p 9510` + phiên client `T5H3-01` + `SIGTERM`: `1,226 allocs, 1,226 frees, 1,419,772 bytes allocated` (exit 0)
-- **Kiểm chứng Clean-Clone (T6N2):**
-  - Build sạch từ bản sao độc lập: `make clean && make all` (**0 warnings**), `make test` (**699/699 PASS**), `./bin/caro_client --test` (**13/13 PASS**).
+### 6.2. Kết quả trên bản đã tách module
+
+Bài thử 15 giây trên Linux, địa chỉ loopback: 48 vòng, mỗi vòng 10 trận đồng thời, tổng cộng 480 ván và 4.320 nước đi. Độ trễ trung vị 2,30 ms, phân vị thứ 95 là 8,72 ms. Số file descriptor của server trước và sau bài tải đều là 9.
+
+Xem [cách chạy và phạm vi kiểm chứng](verification.md) và [sơ đồ mã nguồn](architecture.md).

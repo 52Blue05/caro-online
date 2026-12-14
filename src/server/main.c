@@ -1,3 +1,4 @@
+/* Đọc tham số, khởi tạo server rồi chạy server_run() trong event_loop.c. */
 #define _POSIX_C_SOURCE 200809L
 
 #include <stdio.h>
@@ -10,7 +11,6 @@ static server_t g_server;
 
 static void handle_signal(int sig) {
     (void)sig;
-    printf("\n[*] Received shutdown signal, stopping server...\n");
     server_stop(&g_server);
 }
 
@@ -27,12 +27,6 @@ int main(int argc, char *argv[]) {
     const char *db_path = NULL;
     bool test_mode = false;
     int diag_interval_sec = -1;
-
-    /* Check environment variable for DB path */
-    const char *env_db = getenv("CARO_DB_PATH");
-    if (env_db && *env_db) {
-        db_path = env_db;
-    }
 
     for (int i = 1; i < argc; ++i) {
         if (strcmp(argv[i], "-p") == 0 && i + 1 < argc) {
@@ -56,9 +50,6 @@ int main(int argc, char *argv[]) {
     printf("     CARO ONLINE TCP SERVER - EVENT LOOP & FRAMING  \n");
     printf("====================================================\n");
 
-#if defined(SIGPIPE)
-    signal(SIGPIPE, SIG_IGN);
-#endif
 #if defined(SIGUSR1)
     signal(SIGUSR1, handle_diag_signal);
 #endif

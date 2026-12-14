@@ -67,11 +67,11 @@ typedef enum {
 /* Command Types */
 typedef enum {
     CMD_UNKNOWN = 0,
-    /* Week 1 Core */
+    /* Kiểm tra kết nối và báo lỗi */
     CMD_PING,
     CMD_PONG,
     CMD_ERR,
-    /* Reserved for future weeks */
+    /* Tài khoản, sảnh và lời mời */
     CMD_REGISTER,
     CMD_LOGIN,
     CMD_OK,
@@ -80,6 +80,7 @@ typedef enum {
     CMD_CHALLENGE,
     CMD_CHALLENGE_REQ,
     CMD_CHALLENGE_RESP,
+    /* Trong ván */
     CMD_GAME_START,
     CMD_MOVE,
     CMD_MOVE_ACK,
@@ -88,9 +89,9 @@ typedef enum {
     CMD_OFFER_DRAW,
     CMD_DRAW_RESP,
     CMD_GAME_OVER,
+    /* Truy vấn và phản hồi nhiều khung */
     CMD_GET_LEADERBOARD,
     CMD_GET_GAME_LOG,
-    /* Week 4 Ranking, Game Log & Stats Responses */
     CMD_LEADERBOARD_HDR,
     CMD_LEADERBOARD_ROW,
     CMD_LEADERBOARD_END,
@@ -181,11 +182,14 @@ typedef struct {
     size_t      raw_payload_len;
 } protocol_msg_t;
 
+/* Chỉ nhận chữ số thập phân, kiểm tra tràn uint32_t. */
+bool protocol_parse_uint32(const char *str, uint32_t *out_val);
+
 /**
  * @brief Pack text payload into a binary frame with 4-byte big-endian header.
- * 
+ *
  * Ensures payload ends with '\n'. Writes (4 + payload_len) bytes into out_buf.
- * 
+ *
  * @param payload Null-terminated string or buffer containing payload text
  * @param payload_len Length of payload text (if 0 and payload != NULL, strlen is used)
  * @param out_buf Output buffer for framed data
@@ -198,17 +202,17 @@ int protocol_pack_frame(const char *payload, size_t payload_len,
 
 /**
  * @brief Attempt to unpack a complete frame from an accumulated input buffer.
- * 
+ *
  * Handles partial frames and multiple coalesced frames.
  * If input contains less than 4 bytes, returns PROTO_NEED_MORE_DATA.
  * If input contains 4 bytes header but fewer than (4 + payload_len) bytes,
  * returns PROTO_NEED_MORE_DATA.
- * 
+ *
  * When a full frame is available:
  * - Copies payload into out_payload and appends '\0'.
  * - Sets *out_payload_len to payload length.
  * - Sets *consumed_bytes to (4 + payload_len). Caller must advance buffer by this amount.
- * 
+ *
  * @param in_buf Pointer to accumulated raw bytes from socket
  * @param in_len Total number of bytes currently in in_buf
  * @param out_payload Buffer to receive extracted payload text
@@ -223,9 +227,9 @@ int protocol_unpack_frame(const uint8_t *in_buf, size_t in_len,
 
 /**
  * @brief Tokenize a payload string delimited by TAB ('\t').
- * 
+ *
  * Strips optional trailing '\r' and '\n'.
- * 
+ *
  * @param payload Null-terminated payload string
  * @param payload_len Length of payload
  * @param tokens 2D array to store extracted tokens
@@ -238,10 +242,10 @@ int protocol_tokenize(const char *payload, size_t payload_len,
 
 /**
  * @brief Parse extracted payload into a structured protocol_msg_t.
- * 
+ *
  * Tokenizes by TAB, identifies command enum, and parses extended fields
  * (request_id, game_id, seq) when present.
- * 
+ *
  * @param payload Extracted payload string
  * @param payload_len Length of payload
  * @param msg Pointer to output message struct

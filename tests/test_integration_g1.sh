@@ -36,7 +36,7 @@ fi
 
 # 2. Start server in background
 echo "[*] Starting caro_server in background on port $PORT..."
-$SERVER_BIN -p $PORT > /dev/null 2>&1 &
+"$SERVER_BIN" -p "$PORT" -d :memory: > /dev/null 2>&1 &
 SERVER_PID=$!
 sleep 0.5
 

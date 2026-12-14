@@ -96,7 +96,7 @@ def run_tests():
     # Start Server in Background
     log_print("[*] Starting caro_server in background on port %d..." % SERVER_PORT)
     server_proc = subprocess.Popen(
-        [server_bin, "-p", str(SERVER_PORT)],
+        [server_bin, "-p", str(SERVER_PORT), "-d", ":memory:"],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         cwd=base_dir,

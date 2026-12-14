@@ -13,7 +13,7 @@ Trên máy Linux hoặc WSL Ubuntu mới, cài đặt bộ công cụ biên dị
 
 ```bash
 sudo apt update
-sudo apt install -y build-essential gcc make libsqlite3-dev python3 valgrind iproute2
+sudo apt install -y build-essential gcc make libsqlite3-dev python3 sqlite3 valgrind iproute2
 ```
 
 ### 1.2. Biên dịch & Kiểm thử nhanh trước khi Demo
@@ -140,7 +140,7 @@ Tạo một ván mới (`challenge bob` → `accept <id>`):
    *Kỳ vọng:* Server từ chối với `ERR 402` (ô đã có quân) hoặc `ERR 102` (tọa độ ngoài `0..14`).
 
 3. **Lỗi sai thứ tự nước đi `seq` (`ERR 403` — Out-of-order / Replay protection):**
-   - Client CLI chuẩn tự động tăng `expected_seq` nên luôn gửi đúng `seq`. Để chứng minh Server từ chối gói tin sai `seq`, mở một terminal phụ và gửi 1 frame `MOVE` giả mạo có `seq = 999` (ví dụ hoặc chạy test tranh chấp `T5H2-05` trong `tests/test_g5_suite.py`):
+   - Client CLI chuẩn tự động tăng `expected_seq` nên luôn gửi đúng `seq`. Để chứng minh Server từ chối gói tin sai `seq`, mở một terminal phụ và gửi 1 frame `MOVE` giả mạo có `seq = 999` (ví dụ hoặc chạy test tranh chấp `T5H2-05` trong `tests/g5/resilience.py`):
      ```bash
      python3 -c '
      import socket, struct
@@ -149,7 +149,7 @@ Tạo một ván mới (`challenge bob` → `accept <id>`):
      s.sendall(pack("LOGIN\t1\talice_probe\tpass123\n"))
      '
      ```
-     *(Trong demo trực tiếp, có thể chạy nhanh bài test tự động chuyên biệt cho `ERR 403` bằng cách chỉ ra `T5H2-05` trong `tests/test_g5_results.log` hoặc dùng `tests/test_e2e_g4_suite.py` — giúp tiết kiệm thời gian và tránh làm rớt phiên CLI đang demo).*
+     *(Trong demo trực tiếp, có thể chạy nhanh bài test tự động chuyên biệt cho `ERR 403` bằng cách chỉ ra `T5H2-05` trong `tests/g5_results.log` hoặc dùng `tests/test_e2e_g4_suite.py` — giúp tiết kiệm thời gian và tránh làm rớt phiên CLI đang demo).*
 
 ### Bước 6: Demo ngắt kết nối giữa trận (Disconnect Forfeit)
 Trong ván đấu đang diễn ra giữa Alice và Bob (sau khi đã đánh ít nhất 1–2 nước):

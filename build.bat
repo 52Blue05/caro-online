@@ -1,9 +1,10 @@
 @echo off
+cd /d "%~dp0"
 REM ==============================================================================
 REM Script build tu dong cho Windows: uu tien WSL Ubuntu, fallback MSYS2 MinGW
 REM ==============================================================================
 
-wsl -d Ubuntu sh -c "cd /mnt/d/HUST/TH_LTM/prj && make clean && make all" 2>nul
+wsl -d Ubuntu sh -c "make clean && make all" 2>nul
 if %ERRORLEVEL% EQU 0 (
     echo.
     echo [+] Build thanh cong tren moi truong chuan WSL Ubuntu!

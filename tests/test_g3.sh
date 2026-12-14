@@ -82,8 +82,11 @@ fi
 echo "[+] Build completed successfully: server and client binaries verified."
 
 # 2. Port Conflict Check & Background Server Launch
-echo "[*] Step 2: Clearing port $PORT and launching background caro_server..."
-fuser -k "${PORT}/tcp" 2>/dev/null || true
+echo "[*] Step 2: Checking port $PORT and launching background caro_server..."
+if command -v fuser >/dev/null 2>&1 && fuser -s "${PORT}/tcp" 2>/dev/null; then
+    echo "Port $PORT is busy. Stop the other server or choose another port." >&2
+    exit 1
+fi
 sleep 0.2
 
 export CARO_DB_PATH="$DB_FILE"
