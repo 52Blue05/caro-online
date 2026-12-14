@@ -82,14 +82,14 @@ Dự án được phân chia thành 12 module rõ ràng với trách nhiệm đ�
 | Mã Module | Tên Module | Người chủ trì | File / Sản phẩm bàn giao | Trách nhiệm chính |
 |---|---|---|---|---|
 | **M01** | Repository & Build | Hoàng Nam | `Makefile`, `.gitignore`, cấu trúc repo | Quản lý biên dịch, cờ build `-Wall -Wextra`, target build server, client, test, clean |
-| **M02** | Protocol & Parser | Nhật Hưng | `include/protocol.h`, `src/common/protocol.c`, `docs/protocol.md` | Định dạng frame nhị phân, đóng gói frame, bóc tách partial/multiple frames, parse token TAB |
-| **M03** | Socket & Event Loop | Hoàng Nam | `src/server/net.c`, `src/server/event_loop.c` | Tạo non-blocking socket, lắng nghe `poll()`, tiếp nhận kết nối, quản lý RX/TX buffer, ngắt kết nối an toàn |
+| **M02** | Protocol & Command Dispatch | Nhật Hưng | `include/protocol.h`, `src/common/protocol.c`, `src/server/server_commands.c` | Framing/parser dùng chung và định tuyến lệnh ứng dụng |
+| **M03** | Socket & Event Loop | Hoàng Nam | `src/server/server.c` | Vòng đời server, socket non-blocking, quản lý RX/TX buffer và event loop `poll()` |
 | **M04** | Session & Presence | Hoàng Nam | `src/server/session.c`, `include/server.h` | Vòng đời kết nối client, trạng thái phiên (Chưa đăng nhập, Sảnh chờ, Đang mời, Đang chơi), dọn dẹp tài nguyên |
 | **M05** | Rules Engine | Nhật Hưng | `src/common/rules.c` (hoặc `src/server/rules.c`), `include/game.h` | Kiểm tra nước đi hợp lệ bàn 15×15, điều kiện thắng 4 hướng (>=5 quân), hòa; hoàn toàn độc lập với mạng/DB |
-| **M06** | Challenge & Game Manager | Nhật Hưng | `src/server/challenge.c`, `src/server/game_manager.c` | Quản lý lời mời (timeout 30s), ghép trận, cấp phát ván cờ, điều phối thứ tự nước đi `expected_seq` |
-| **M07** | Client CLI | Nhật Hưng | `src/client/main.c`, `src/client/ui.c` | CLI dồn kênh `stdin` và `socket`, vẽ bàn cờ ANSI, nhận lệnh người dùng, hiển thị thông báo server |
+| **M06** | Challenge & Game Manager | Nhật Hưng | `src/server/server_game.c` | Quản lý lời mời, ghép trận, ván đấu và log trận |
+| **M07** | Client CLI | Nhật Hưng | `src/client/main.c`, `src/client/ui.c` | `main.c` điều phối kết nối/lệnh; `ui.c` quản lý hiển thị bàn cờ và đồng bộ phản hồi server |
 | **M08** | Authentication | Hoàng Nam | `src/server/auth.c` | Đăng ký, đăng nhập, băm mật khẩu có salt, chống đăng nhập trùng lặp trên 1 tài khoản |
-| **M09** | SQLite Storage | Hoàng Nam | `src/server/storage.c`, `schema.sql`, DB worker | Tạo bảng `users`, `games`, `moves`; giao dịch an toàn; phục hồi trạng thái sau crash |
+| **M09** | SQLite Storage | Hoàng Nam | `src/server/storage.c`, `src/server/server_db.c`, `schema.sql` | Truy vấn SQLite, DB worker, hàng đợi request/response và phục hồi trạng thái sau crash |
 | **M10** | Leaderboard & Logs | Nhật Hưng | `src/server/stats.c`, `src/client/log_viewer.c` | Tính điểm (Thắng +3, Hòa +1, Thua 0), phân trang xếp hạng, chia khung nhật ký ván đấu |
 | **M11** | Testing & Tooling | Nhật Hưng | `tests/`, bot tải 20 client, fault injection scripts | Kịch bản kiểm thử tải, kiểm tra rớt mạng giữa chừng, kiểm thử biên framing, thu thập log nghiệm thu |
 | **M12** | Documentation & Defense | Cả hai (Nam kỹ thuật, Hưng sử dụng/slide) | `docs/`, `README.md`, Slide báo cáo | Báo cáo kiến trúc, tài liệu đặc tả, hướng dẫn cài đặt và sử dụng, kịch bản demo |

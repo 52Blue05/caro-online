@@ -37,12 +37,18 @@ caro-online/
 │   │   └── sha256.c            # Hiện thực SHA-256 thuần C11 không phụ thuộc thư viện ngoài
 │   ├── server/                 # Module Server
 │   │   ├── main.c              # Server CLI entry point và xử lý tín hiệu SIGINT/SIGTERM
-│   │   ├── server.c            # Event loop poll() non-blocking, RX/TX quotas, quản lý thách đấu & trận đấu
+│   │   ├── server.c            # Vòng đời server, kết nối, I/O và event loop poll()
+│   │   ├── server_commands.c   # Parse/dispatch lệnh giao thức
+│   │   ├── server_db.c         # DB worker, hàng đợi yêu cầu và phản hồi SQLite
+│   │   ├── server_game.c       # Quản lý trận đấu, lời mời và log trận
+│   │   ├── server_internal.h   # Giao diện nội bộ giữa các module server
 │   │   ├── game.c              # Thuật toán luật cờ Caro Gomoku 15x15 độc lập 100% với mạng/SQL
 │   │   ├── storage.c           # Truy vấn SQLite bằng Prepared Statements, khôi phục crash an toàn
 │   │   └── auth.c              # Sinh salt ngẫu nhiên 16 bytes, băm mật khẩu và so sánh constant-time
 │   └── client/                 # Module Client CLI
-│       └── main.c              # Client CLI đa kênh poll() với 13 lệnh tương tác và bàn cờ ASCII 15x15
+│       ├── main.c              # Kết nối server, dispatch lệnh và quản lý poll() CLI
+│       ├── ui.c                # Trạng thái ván cờ, hiển thị bàn cờ và phản hồi server
+│       └── client_internal.h   # Kiểu trạng thái và giao diện nội bộ client
 ├── tests/                      # Kiểm thử đơn vị, đối kháng và tích hợp
 │   ├── test_protocol.c         # Bộ 109 unit tests kiểm tra giao thức & parser
 │   ├── test_game.c             # Bộ 134 unit tests kiểm tra luật cờ Caro 15x15 độc lập

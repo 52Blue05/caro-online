@@ -1,0 +1,77 @@
+#ifndef CLIENT_INTERNAL_H
+#define CLIENT_INTERNAL_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "game.h"
+#include "protocol.h"
+
+typedef enum {
+    CLI_STATE_UNAUTHENTICATED = 0,
+    CLI_STATE_IN_LOBBY = 1,
+    CLI_STATE_IN_INVITE = 2,
+    CLI_STATE_IN_GAME = 3
+} client_cli_state_t;
+
+typedef struct {
+    int sock_fd;
+    client_cli_state_t state;
+    uint32_t req_id_counter;
+
+    bool logged_in;
+    uint32_t user_id;
+    char username[32];
+    int points;
+    int wins;
+    int draws;
+    int losses;
+
+    uint32_t pending_invite_id;
+    char pending_user[32];
+    bool is_challenger;
+
+    uint32_t current_game_id;
+    caro_cell_t my_stone;
+    caro_cell_t opp_stone;
+    char opponent_name[32];
+    caro_cell_t current_turn;
+    uint32_t expected_seq;
+    caro_cell_t board[CARO_BOARD_SIZE][CARO_BOARD_SIZE];
+    int last_row;
+    int last_col;
+    uint32_t last_seq;
+    caro_cell_t last_stone;
+    bool draw_offered_by_me;
+    bool draw_offered_to_me;
+
+    proto_cmd_t last_pending_cmd;
+    uint32_t last_req_id;
+    char pending_username[32];
+
+    bool lb_active;
+    uint32_t lb_req_id;
+    uint32_t lb_total;
+    uint32_t lb_offset;
+    uint32_t lb_expected_count;
+    uint32_t lb_received_rows;
+
+    bool glog_active;
+    uint32_t glog_req_id;
+    uint32_t glog_game_id;
+    uint32_t glog_expected_moves;
+    uint32_t glog_received_moves;
+} client_ctx_t;
+
+int client_strcasecmp(const char *a, const char *b);
+void client_ctx_init(client_ctx_t *ctx, int sock_fd);
+void client_board_reset(client_ctx_t *ctx);
+int client_board_apply_move(client_ctx_t *ctx, uint32_t seq, caro_cell_t stone, int row, int col);
+void client_board_render(const client_ctx_t *ctx);
+bool client_parse_coordinates(const char *input, int *out_row, int *out_col);
+void client_print_prompt(const client_ctx_t *ctx);
+void client_print_help(const client_ctx_t *ctx);
+void client_display_server_message(client_ctx_t *ctx, const char *payload, size_t len);
+
+#endif

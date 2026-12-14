@@ -59,6 +59,9 @@ COMMON_OBJS := $(BUILD_DIR)/common/protocol.o \
 # Server object files
 SERVER_OBJS := $(BUILD_DIR)/server/main.o \
                $(BUILD_DIR)/server/server.o \
+               $(BUILD_DIR)/server/server_db.o \
+               $(BUILD_DIR)/server/server_game.o \
+               $(BUILD_DIR)/server/server_commands.o \
                $(BUILD_DIR)/server/game.o \
                $(BUILD_DIR)/server/storage.o \
                $(BUILD_DIR)/server/auth.o \
@@ -66,6 +69,7 @@ SERVER_OBJS := $(BUILD_DIR)/server/main.o \
 
 # Client object files
 CLIENT_OBJS := $(BUILD_DIR)/client/main.o \
+               $(BUILD_DIR)/client/ui.o \
                $(COMMON_OBJS)
 
 # Test object files
