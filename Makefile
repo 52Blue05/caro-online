@@ -57,19 +57,28 @@ define DO_CLEAN
 endef
 endif
 
-# Một thư mục ứng với một nhóm đối tượng.
-objects = $(patsubst src/%.c,build/%.o,$(wildcard src/$(1)/*.c))
-COMMON_OBJS := $(call objects,common)
-PROTO_OBJS := $(filter-out build/common/sha256.o,$(COMMON_OBJS))
-STORAGE_OBJS := $(call objects,storage)
-SERVER_OBJS := $(call objects,server) $(COMMON_OBJS) $(STORAGE_OBJS)
-CLIENT_OBJS := $(call objects,client) $(PROTO_OBJS) build/tests/client_selftest.o build/tests/client_messages.o
+# Liệt kê rõ module để các file .c còn sót lại từ phiên bản cũ không được biên dịch.
+PROTO_OBJS := $(addprefix build/common/,protocol.o frame.o encode.o decode.o)
+STORAGE_OBJS := $(addprefix build/storage/,connection.o users.o games.o queries.o settlement.o)
 
-# Mỗi bộ có một test_<nhóm>.c và các ca kiểm tra <nhóm>_*.c.
-checks = build/tests/test_$(1).o $(patsubst tests/%.c,build/tests/%.o,$(wildcard tests/$(1)_*.c))
-TEST_OBJS := $(call checks,protocol) $(PROTO_OBJS)
-TEST_GAME_OBJS := $(call checks,game) build/server/game.o
-TEST_STORAGE_OBJS := $(call checks,storage) $(STORAGE_OBJS)
+SERVER_OBJS := $(addprefix build/server/, \
+    main.o server.o event_loop.o connections.o io.o diagnostics.o \
+    commands.o responses.o presence.o auth.o account_results.o \
+    challenge.o game.o match_start.o match_move.o match_end.o match_log.o \
+    db_queue.o db_notify.o db_jobs.o)
+SERVER_OBJS += $(PROTO_OBJS) build/common/sha256.o $(STORAGE_OBJS)
+
+CLIENT_OBJS := $(addprefix build/client/, \
+    main.o interactive.o net.o commands.o match_commands.o queries.o \
+    events.o match_events.o query_events.o board.o menu.o)
+CLIENT_OBJS += $(PROTO_OBJS) build/tests/client_selftest.o build/tests/client_messages.o
+
+TEST_OBJS := $(addprefix build/tests/,test_protocol.o protocol_framing.o protocol_parsing.o protocol_queries.o) \
+             $(PROTO_OBJS)
+TEST_GAME_OBJS := $(addprefix build/tests/,test_game.o game_rules.o game_wins.o game_end.o) \
+                  build/server/game.o
+TEST_STORAGE_OBJS := $(addprefix build/tests/,test_storage.o storage_basic.o storage_queries.o \
+                      storage_settlement.o storage_recovery.o) $(STORAGE_OBJS)
 TEST_AUTH_OBJS := build/tests/test_auth.o build/server/auth.o build/common/sha256.o $(STORAGE_OBJS)
 
 .PHONY: all server client test test_game test_storage test_auth sanitize clean dirs
@@ -134,11 +143,11 @@ $(TEST_AUTH_BIN): $(TEST_AUTH_OBJS)
 	@echo [LD] $@
 	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS) -lsqlite3 -lpthread
 
-$(BUILD_DIR)/%.o: src/%.c | dirs
+$(BUILD_DIR)/%.o: src/%.c Makefile | dirs
 	@echo [CC] $<
 	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
 
-$(BUILD_DIR)/tests/%.o: tests/%.c | dirs
+$(BUILD_DIR)/tests/%.o: tests/%.c Makefile | dirs
 	@echo [CC] $<
 	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
 
@@ -151,4 +160,6 @@ build/storage/connection.o: build/schema_sql.h
 build/schema_sql.h: schema.sql tools/embed_schema.py | dirs
 	$(PYTHON) tools/embed_schema.py
 
--include $(wildcard build/*/*.d)
+# Chỉ đọc phụ thuộc của các module đang dùng, kể cả khi build/ có file .d cũ.
+ALL_OBJS := $(sort $(SERVER_OBJS) $(CLIENT_OBJS) $(TEST_OBJS) $(TEST_GAME_OBJS) $(TEST_STORAGE_OBJS) $(TEST_AUTH_OBJS))
+-include $(ALL_OBJS:.o=.d)

@@ -17,6 +17,8 @@ Hai người chơi trên bàn 15×15. Server quản lý lượt, xác nhận nư
 
 ## Chạy thử trên Ubuntu hoặc WSL
 
+**Nếu nâng cấp từ bản cũ:** ưu tiên giải nén vào thư mục mới. Nếu đã chép đè đầy đủ bản tách module, hãy thay `Makefile` ở thư mục gốc rồi chạy `make clean` và `make all`. Makefile chỉ biên dịch các module được liệt kê. Không cần thêm lại trường `draw_offered_by` hoặc `is_guest`. Khi thêm module mới, bổ sung tên file `.o` vào nhóm tương ứng trong Makefile.
+
 Từ thư mục chứa `Makefile`, cài các gói cần thiết rồi biên dịch:
 
 ```bash
