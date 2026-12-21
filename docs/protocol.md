@@ -165,9 +165,13 @@ ERR\t<code>\t<message>\n            (3 trường khi ref_id == 0: lỗi cú phá
 - `GET_ONLINE\t<req_id>\n` -> `ONLINE_LIST\t<req_id>\t<count>\t<user1:status>\t...\n` (hỗ trợ tối đa `SERVER_MAX_CLIENTS = 64` người dùng trực tuyến trong một khung `<= 4096` bytes với `PROTO_MAX_TOKENS = 80`, không bị cắt cụt ở 13 người dùng; các bản tin phát quảng bá tự động khi chuyển trạng thái dùng `req_id = 0` với trạng thái `IDLE|LOBBY|BUSY|IN_GAME`).
 - `CHALLENGE\t<req_id>\t<target_username>\n`
 - `CHALLENGE_REQ\t<invite_id>\t<challenger_id>\t<challenger_name>\n`
+- `CHALLENGE_END\t<invite_id>\t<EXPIRED|CANCELLED>\n` do server gửi cho người nhận khi hết hạn hoặc người mời thoát. Client chỉ xóa lời mời đang chờ nếu mã trùng khớp. Phản hồi cho người gửi vẫn dùng mã yêu cầu của `CHALLENGE`.
 - `CHALLENGE_RESP\t<invite_id>\t<ACCEPT|DECLINE|1|0>\n` (chấp nhận `"1"`/`"ACCEPT"` và `"0"`/`"DECLINE"`, không phân biệt hoa thường)
 
 #### 3. Diễn biến trận đấu (Tuần 3 & 4)
+
+Khi phát hiện một người rời ván, server chặn lệnh đi quân, đầu hàng và đề nghị hoặc trả lời hòa của ván đó. Sau 3 giây, người còn kết nối nhận kết quả `DISCONNECT`. Nếu cả hai cùng rời trong khoảng chờ, SQLite ghi `INTERRUPTED`, `ABORTED`, `BOTH_DISCONNECTED` và không thay đổi điểm hay số trận thắng, hòa, thua. Nước đi đã gửi cho SQLite trước khi ngắt vẫn được xử lý. Nếu nước đó kết thúc ván, server giữ kết quả theo luật cờ.
+
 - `GAME_START\t<game_id>\t<your_piece:X|O>\t<opponent_name>\n`
 - `MOVE\t<game_id>\t<seq>\t<row>\t<col>\n` (tọa độ 0-indexed `0..14`; ngoài biên/không phải số khi phân tích trả về `ERR 102`, ô đã có quân trả về `ERR 402`)
 - `MOVE_ACK\t<game_id>\t<seq>\t<row>\t<col>\n` (Gửi cho người vừa đi)

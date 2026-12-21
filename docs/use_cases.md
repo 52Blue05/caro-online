@@ -88,7 +88,7 @@ Ván đấu kết thúc với kết quả HÒA khi:
 ### 2.5. Đầu hàng và Mất kết nối (Surrender & Disconnection)
 - **Đầu hàng (Surrender / Resign):** Người chơi có thể gửi thông điệp xin đầu hàng bất cứ lúc nào trong ván đấu. Đối thủ ngay lập tức được xử THẮNG, người đầu hàng bị xử THUA.
 - **Mất kết nối / Bỏ cuộc (Disconnection Timeout):**
-  - Nếu một client bị đứt kết nối socket hoặc không gửi phản hồi trong thời gian quy định (ví dụ 60 giây khi đang trong ván), Server sẽ xử bên đó bị THUA do bỏ cuộc (Forfeit/Abandon), bên còn lại được xử THẮNG.
+  - Khi một client bị đứt kết nối, server khóa riêng ván đó trong 3 giây. Nếu chỉ một người ngắt, bên còn lại thắng. Nếu cả hai ngắt trong thời gian chờ, server hủy ván và giữ nguyên điểm cùng thống kê của cả hai.
 
 ---
 

@@ -3,6 +3,7 @@
 #include <string.h>
 #include <stdlib.h>
 
+/* Thiết lập địa chỉ, cơ sở dữ liệu và trạng thái ban đầu của máy chủ. */
 static void configure(server_t *srv, const char *host, int port, const char *db_path) {
     memset(srv, 0, sizeof(*srv));
     srv->listen_fd = -1;
@@ -51,6 +52,7 @@ static void configure(server_t *srv, const char *host, int port, const char *db_
     srv->last_diag_ms = server_current_time_ms();
 }
 
+/* Mở SQLite, xử lý ván dở và khởi động luồng cơ sở dữ liệu. */
 static int start_database(server_t *srv) {
     /* Synchronously initialize SQLite storage & recover crashed games */
     if (storage_init(srv->db_path) != STORAGE_OK) {
@@ -82,6 +84,7 @@ static int start_database(server_t *srv) {
     return 0;
 }
 
+/* Tạo socket TCP không chặn để lắng nghe kết nối mới. */
 static int start_listener(server_t *srv) {
     /* Create TCP listener socket */
     int listen_fd = (int)socket(AF_INET, SOCK_STREAM, 0);
@@ -127,6 +130,7 @@ static int start_listener(server_t *srv) {
     return 0;
 }
 
+/* Khởi tạo máy chủ, luồng SQLite và socket lắng nghe. */
 int server_init(server_t *srv, const char *host, int port, const char *db_path) {
     if (!srv) return -1;
     configure(srv, host, port, db_path);
@@ -159,12 +163,14 @@ int server_init(server_t *srv, const char *host, int port, const char *db_path) 
     return 0;
 }
 
+/* Hạ cờ chạy để máy chủ thoát vòng lặp sự kiện. */
 void server_stop(server_t *srv) {
     if (srv) {
         srv->running = false;
     }
 }
 
+/* Đóng các kết nối, đợi luồng SQLite và giải phóng tài nguyên. */
 void server_cleanup(server_t *srv) {
     if (!srv) return;
 

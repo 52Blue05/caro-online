@@ -9,18 +9,21 @@
 
 static server_t g_server;
 
+/* Yêu cầu dừng máy chủ khi nhận SIGINT hoặc SIGTERM. */
 static void handle_signal(int sig) {
     (void)sig;
     server_stop(&g_server);
 }
 
 #if defined(SIGUSR1)
+/* Yêu cầu in thống kê máy chủ khi nhận SIGUSR1. */
 static void handle_diag_signal(int sig) {
     (void)sig;
     server_request_diag(&g_server);
 }
 #endif
 
+/* Đọc tham số, chạy vòng lặp mạng và dọn tài nguyên máy chủ. */
 int main(int argc, char *argv[]) {
     int port = DEFAULT_SERVER_PORT;
     const char *host = DEFAULT_SERVER_HOST;

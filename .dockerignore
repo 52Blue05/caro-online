@@ -1,0 +1,11 @@
+*
+!Makefile
+!schema.sql
+!src/
+!include/
+!tests/
+!tools/
+**/__pycache__/
+**/*.db*
+**/*.log
+**/*.pyc

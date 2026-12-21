@@ -1,6 +1,7 @@
 /* Đăng ký và tra cứu người chơi. */
 #include "storage_internal.h"
 
+/* Lưu tài khoản mới cùng salt và mật khẩu đã băm, trả về mã người dùng. */
 int storage_register_user(const char *username, const char *salt_hex,
                           const char *hash_hex, uint32_t *out_user_id) {
     if (!username || username[0] == '\0' ||
@@ -49,6 +50,7 @@ int storage_register_user(const char *username, const char *salt_hex,
     return map_sqlite_err(rc);
 }
 
+/* Tra mã người dùng, salt và giá trị băm theo tên tài khoản. */
 int storage_get_user_auth(const char *username, uint32_t *out_user_id,
                           char *out_salt_hex, size_t salt_len,
                           char *out_hash_hex, size_t hash_len) {
@@ -103,6 +105,7 @@ int storage_get_user_auth(const char *username, uint32_t *out_user_id,
     return map_sqlite_err(rc);
 }
 
+/* Đọc điểm và số trận thắng, hòa, thua theo mã người dùng. */
 int storage_get_user_stats(uint32_t user_id, int *points, int *wins,
                            int *draws, int *losses) {
     if (user_id == 0) {
@@ -146,6 +149,7 @@ int storage_get_user_stats(uint32_t user_id, int *points, int *wins,
     return map_sqlite_err(rc);
 }
 
+/* Tra tên tài khoản đã lưu theo mã người dùng. */
 int storage_get_username_by_id(uint32_t user_id, char *username_out, size_t max_len) {
     if (user_id == 0 || !username_out || max_len == 0) {
         return STORAGE_ERR_INVALID;

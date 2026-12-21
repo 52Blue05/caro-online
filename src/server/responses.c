@@ -2,6 +2,7 @@
 #include "server_internal.h"
 #include <string.h>
 
+/* Đóng khung chuỗi phản hồi và xếp vào bộ đệm gửi. */
 int server_send_payload_str(server_t *srv, int idx, const char *payload) {
     if (!srv || !payload || idx < 0 || idx >= SERVER_MAX_CLIENTS) return -1;
     uint8_t frame[PROTO_MAX_PAYLOAD_SIZE + PROTO_HEADER_SIZE];
@@ -11,10 +12,12 @@ int server_send_payload_str(server_t *srv, int idx, const char *payload) {
     return server_queue_send(srv, idx, frame, len);
 }
 
+/* Báo lỗi cho máy khách khi không có mã tham chiếu. */
 int server_send_err(server_t *srv, int idx, int err_code, const char *reason) {
     return server_send_err_ref(srv, idx, 0, err_code, reason);
 }
 
+/* Gửi lỗi kèm mã tham chiếu nếu có. */
 int server_send_err_ref(server_t *srv, int idx, uint32_t ref_id, int err_code, const char *reason) {
     if (!srv || idx < 0 || idx >= SERVER_MAX_CLIENTS) return -1;
 
@@ -30,6 +33,7 @@ int server_send_err_ref(server_t *srv, int idx, uint32_t ref_id, int err_code, c
     return server_send_payload_str(srv, idx, err_payload);
 }
 
+/* Xác nhận yêu cầu thành công và gửi thêm dữ liệu nếu có. */
 int server_send_ok(server_t *srv, int idx, uint32_t req_id, const char *extra_data) {
     if (!srv || idx < 0 || idx >= SERVER_MAX_CLIENTS) return -1;
 
@@ -44,6 +48,7 @@ int server_send_ok(server_t *srv, int idx, uint32_t req_id, const char *extra_da
     return server_send_payload_str(srv, idx, ok_payload);
 }
 
+/* Gửi lịch sử ván theo thứ tự tiêu đề, từng nước và thông báo kết thúc. */
 void server_send_game_log_stream(server_t *srv, int idx, uint32_t req_id,
                                         const storage_game_summary_t *summary,
                                         const storage_move_entry_t *moves,
@@ -71,6 +76,7 @@ void server_send_game_log_stream(server_t *srv, int idx, uint32_t req_id,
     }
 }
 
+/* Gửi một trang xếp hạng dưới dạng nhiều khung liên tiếp. */
 static void server_send_leaderboard_stream(server_t *srv, int idx, uint32_t req_id,
                                            uint32_t total, uint32_t offset,
                                            const storage_leaderboard_entry_t *entries,
@@ -97,6 +103,7 @@ static void server_send_leaderboard_stream(server_t *srv, int idx, uint32_t req_
     }
 }
 
+/* Trả kết quả truy vấn bảng điểm, lịch sử hoặc lỗi tương ứng. */
 void server_send_query_result(server_t *srv, const db_response_t *resp) {
     int idx = resp->client_idx;
     if (resp->type == DB_REQ_GET_LEADERBOARD) {

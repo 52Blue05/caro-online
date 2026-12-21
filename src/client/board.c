@@ -5,6 +5,7 @@
 #include <ctype.h>
 #include <stdlib.h>
 
+/* Khởi tạo trạng thái máy khách cho kết nối TCP vừa mở. */
 void client_ctx_init(client_ctx_t *ctx, int sock_fd) {
     if (!ctx) return;
     memset(ctx, 0, sizeof(*ctx));
@@ -22,6 +23,7 @@ void client_ctx_init(client_ctx_t *ctx, int sock_fd) {
     }
 }
 
+/* Xóa bàn cục bộ và dấu nước cuối để chuẩn bị ván mới. */
 void client_board_reset(client_ctx_t *ctx) {
     if (!ctx) return;
     for (int r = 0; r < CARO_BOARD_SIZE; ++r) {
@@ -35,6 +37,7 @@ void client_board_reset(client_ctx_t *ctx) {
     ctx->last_seq = 0;
 }
 
+/* Ghi nước đã xác nhận vào bàn cục bộ và đánh dấu ô vừa đi. */
 int client_board_apply_move(client_ctx_t *ctx, uint32_t seq, caro_cell_t stone, int row, int col) {
     if (!ctx) return -1;
     if (row < 0 || row >= CARO_BOARD_SIZE || col < 0 || col >= CARO_BOARD_SIZE) {
@@ -48,10 +51,7 @@ int client_board_apply_move(client_ctx_t *ctx, uint32_t seq, caro_cell_t stone, 
     return 0;
 }
 
-/**
- * @brief Render the 15x15 Gomoku board with 2-digit column headers, row headers,
- * cell intersections, last-move indicator, and status/turn banners.
- */
+/* In bàn cờ, nước cuối và lượt hiện tại trên CLI. */
 void client_board_render(const client_ctx_t *ctx) {
     if (!ctx) return;
     if (ctx->state != CLI_STATE_IN_GAME && ctx->current_game_id == 0) {
@@ -125,10 +125,7 @@ void client_board_render(const client_ctx_t *ctx) {
     fflush(stdout);
 }
 
-/**
- * @brief Parse user coordinate input. Supports numeric pairs "7 7" / "7,7"
- * and Gomoku coordinates like "H8", "h8", "A1", "O15".
- */
+/* Đổi tọa độ như H8, 7 7 hoặc 7,7 thành chỉ số hàng và cột từ 0. */
 bool client_parse_coordinates(const char *input, int *out_row, int *out_col) {
     if (!input || !out_row || !out_col) return false;
 

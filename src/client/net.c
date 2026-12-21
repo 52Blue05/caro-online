@@ -5,7 +5,7 @@
 #include "net.h"
 #include <errno.h>
 
-/* Initialize socket subsystem (Winsock on Windows) */
+/* Khởi tạo thư viện mạng trên Windows. */
 int client_net_init(void) {
 #if defined(_WIN32)
     WSADATA wsa;
@@ -17,13 +17,14 @@ int client_net_init(void) {
     return 0;
 }
 
+/* Giải phóng tài nguyên Winsock trên Windows. */
 void client_net_cleanup(void) {
 #if defined(_WIN32)
     WSACleanup();
 #endif
 }
 
-/* Establish TCP connection to server */
+/* Kết nối TCP tới địa chỉ IPv4 và cổng của máy chủ. */
 int client_connect_tcp(const char *host, int port) {
     int sock_fd = (int)socket(AF_INET, SOCK_STREAM, 0);
     if (sock_fd < 0) {
@@ -51,7 +52,7 @@ int client_connect_tcp(const char *host, int port) {
     return sock_fd;
 }
 
-/* Send a complete framed payload to the socket */
+/* Đóng khung thông điệp và gửi đến khi đủ số byte hoặc gặp lỗi. */
 int client_send_msg(int sock_fd, const char *payload) {
     if (sock_fd < 0 || !payload) return -1;
 
@@ -95,6 +96,7 @@ int client_send_msg(int sock_fd, const char *payload) {
     return 0;
 }
 
+/* Gửi PING một lần và kiểm tra nội dung PONG trả về. */
 int client_run_batch_ping(const char *host, int port, const char *ping_msg, int timeout_ms) {
     printf("[*] Connecting to %s:%d (Batch Mode)...\n", host, port);
     int sock_fd = client_connect_tcp(host, port);

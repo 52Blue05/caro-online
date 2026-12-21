@@ -1,6 +1,7 @@
 /* Tạo ván, ghi nước đi và đánh dấu ván bị gián đoạn. */
 #include "storage_internal.h"
 
+/* Tạo bản ghi ván đang chơi và trả mã ván do SQLite cấp. */
 int storage_create_game(uint32_t player_x_id, uint32_t player_o_id,
                        uint32_t *out_game_id) {
     if (player_x_id == 0 || player_o_id == 0 ||
@@ -47,6 +48,7 @@ int storage_create_game(uint32_t player_x_id, uint32_t player_o_id,
     return map_sqlite_err(rc);
 }
 
+/* Lưu một nước đi cùng thứ tự, người đánh, quân và tọa độ. */
 int storage_record_move(uint32_t game_id, uint32_t seq, uint32_t user_id,
                        const char *stone, int row, int col) {
     if (game_id == 0 || user_id == 0) {
@@ -107,6 +109,7 @@ int storage_record_move(uint32_t game_id, uint32_t seq, uint32_t user_id,
     return map_sqlite_err(rc);
 }
 
+/* Đánh dấu ván bị hủy và giữ nguyên điểm của hai người chơi. */
 int storage_abort_game(uint32_t game_id, const char *reason) {
     if (game_id == 0 || !reason || reason[0] == '\0') {
         return STORAGE_ERR_INVALID;

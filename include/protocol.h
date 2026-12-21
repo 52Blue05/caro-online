@@ -98,7 +98,8 @@ typedef enum {
     CMD_GAME_LOG_HDR,
     CMD_GAME_LOG_MOVE,
     CMD_GAME_LOG_END,
-    CMD_STATS_UPDATE
+    CMD_STATS_UPDATE,
+    CMD_CHALLENGE_END
 } proto_cmd_t;
 
 /* Typed Command Payload Structs */

@@ -6,19 +6,23 @@
 #include <stdlib.h>
 #include <signal.h>
 
+/* In các tùy chọn khởi chạy máy khách. */
 static void print_usage(const char *prog_name) {
     printf("Caro CLI Client (C11 / Linux)\n");
     printf("Usage:\n");
+    printf("  %s [-h host] [-p port] --tui           : Mouse and keyboard (ncursesw)\n", prog_name);
     printf("  %s [-h host] [-p port]                 : Run interactive CLI client with poll()\n", prog_name);
     printf("  %s [-h host] [-p port] --ping <msg>    : Batch mode: send PING <msg> and wait for PONG\n", prog_name);
     printf("  %s --test                              : Run client internal self-tests and exit\n", prog_name);
     printf("  %s --help                              : Display this usage help\n", prog_name);
 }
 
+/* Chọn chế độ tự kiểm tra, thử kết nối hoặc chơi tương tác. */
 int main(int argc, char *argv[]) {
     const char *host = "127.0.0.1";
     int port = 8888;
     bool self_test = false;
+    bool use_tui = false;
     const char *batch_ping_msg = NULL;
 
     signal(SIGINT, client_request_stop);
@@ -31,6 +35,8 @@ int main(int argc, char *argv[]) {
             port = atoi(argv[++i]);
         } else if (strcmp(argv[i], "--ping") == 0 && i + 1 < argc) {
             batch_ping_msg = argv[++i];
+        } else if (strcmp(argv[i], "--tui") == 0) {
+            use_tui = true;
         } else if (strcmp(argv[i], "--test") == 0) {
             self_test = true;
         } else if (strcmp(argv[i], "--help") == 0) {
@@ -49,7 +55,7 @@ int main(int argc, char *argv[]) {
     } else if (batch_ping_msg != NULL) {
         ret = client_run_batch_ping(host, port, batch_ping_msg, 5000);
     } else {
-        ret = client_run_interactive_loop(host, port);
+        ret = client_run_interactive_loop(host, port, use_tui);
     }
 
     client_net_cleanup();

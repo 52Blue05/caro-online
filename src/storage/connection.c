@@ -12,15 +12,18 @@
 sqlite3 *g_db = NULL;
 pthread_mutex_t g_storage_mutex = PTHREAD_MUTEX_INITIALIZER;
 
+/* Kiểm tra SQLite đang bận hoặc bị khóa qua mã lỗi gốc. */
 static bool is_sqlite_busy_or_locked(int rc) {
     int base = rc & 0xFF;
     return (base == SQLITE_BUSY || base == SQLITE_LOCKED);
 }
 
+/* Chuyển mã lỗi SQLite thành mã lỗi của tầng lưu trữ. */
 int map_sqlite_err(int rc) {
     return is_sqlite_busy_or_locked(rc) ? STORAGE_ERR_BUSY : STORAGE_ERR_GENERIC;
 }
 
+/* Đọc thời gian chờ khi SQLite bận từ cấu hình môi trường. */
 static int storage_get_initial_busy_timeout_ms(void) {
     const char *env = getenv("CARO_DB_BUSY_TIMEOUT");
     if (!env || env[0] == '\0' || env[0] < '0' || env[0] > '9') {
@@ -37,6 +40,7 @@ static int storage_get_initial_busy_timeout_ms(void) {
     return (int)val;
 }
 
+/* Đóng kết nối SQLite khi bên gọi đang giữ khóa lưu trữ. */
 static void storage_close_locked(void) {
     if (g_db) {
         sqlite3_close(g_db);
@@ -44,6 +48,7 @@ static void storage_close_locked(void) {
     }
 }
 
+/* Mở SQLite, cấu hình kết nối và tạo các bảng cần thiết. */
 int storage_init(const char *db_path) {
     if (!db_path || db_path[0] == '\0') {
         return STORAGE_ERR_INVALID;
@@ -95,12 +100,14 @@ int storage_init(const char *db_path) {
     return STORAGE_OK;
 }
 
+/* Đóng kết nối SQLite dưới sự bảo vệ của mutex. */
 void storage_close(void) {
     pthread_mutex_lock(&g_storage_mutex);
     storage_close_locked();
     pthread_mutex_unlock(&g_storage_mutex);
 }
 
+/* Đặt thời gian chờ khi SQLite bận theo mili giây. */
 int storage_set_busy_timeout(int ms) {
     if (ms < 0) {
         return STORAGE_ERR_INVALID;
@@ -117,6 +124,7 @@ int storage_set_busy_timeout(int ms) {
     return (rc == SQLITE_OK) ? STORAGE_OK : map_sqlite_err(rc);
 }
 
+/* Đánh dấu các ván còn dang dở là gián đoạn khi máy chủ khởi động lại. */
 int storage_recover_crashed_games(void) {
     pthread_mutex_lock(&g_storage_mutex);
     if (!g_db) {

@@ -1,6 +1,7 @@
 /* Ghi kết quả và cộng điểm trong cùng một giao dịch SQLite. */
 #include "storage_internal.h"
 
+/* Kiểm tra ván còn diễn ra và đọc mã của hai người chơi. */
 static int read_players(uint32_t game_id, uint32_t *x, uint32_t *o) {
     sqlite3_stmt *stmt = NULL;
     const char *sql = "SELECT status, player_x_id, player_o_id FROM games WHERE id = ?;";
@@ -22,6 +23,7 @@ static int read_players(uint32_t game_id, uint32_t *x, uint32_t *o) {
     return result;
 }
 
+/* Ghi kết quả, lý do và thời điểm kết thúc vào bảng ván đấu. */
 static int finish_game(uint32_t id, const char *outcome, const char *reason, uint32_t winner) {
     const char *sql = "UPDATE games SET status='FINISHED', outcome=?, reason=?, "
                       "winner_id=?, settled_at=CURRENT_TIMESTAMP WHERE id=?;";
@@ -38,6 +40,7 @@ static int finish_game(uint32_t id, const char *outcome, const char *reason, uin
     return rc == SQLITE_DONE ? STORAGE_OK : map_sqlite_err(rc);
 }
 
+/* Thực hiện câu lệnh cập nhật thành tích cho đúng một tài khoản. */
 static int update_player(uint32_t id, const char *sql) {
     sqlite3_stmt *stmt = NULL;
     int rc = sqlite3_prepare_v2(g_db, sql, -1, &stmt, NULL);
@@ -49,6 +52,7 @@ static int update_player(uint32_t id, const char *sql) {
     return sqlite3_changes(g_db) == 1 ? STORAGE_OK : STORAGE_ERR_GENERIC;
 }
 
+/* Cộng điểm và cập nhật số trận thắng, hòa, thua của hai người chơi. */
 static int score_players(uint32_t first, uint32_t second, bool draw) {
     const char *tie = "UPDATE users SET points=points+1, draws=draws+1 WHERE id=?;";
     const char *win = "UPDATE users SET points=points+3, wins=wins+1 WHERE id=?;";
@@ -58,6 +62,7 @@ static int score_players(uint32_t first, uint32_t second, bool draw) {
     return update_player(second, draw ? tie : loss);
 }
 
+/* Chốt ván và cập nhật điểm hai bên trong cùng một giao dịch. */
 int storage_settle_game(uint32_t game_id, const char *outcome, const char *reason,
                         uint32_t winner_id, uint32_t loser_id, bool is_draw) {
     if (!game_id || !outcome || !*outcome || !reason || !*reason) return STORAGE_ERR_INVALID;

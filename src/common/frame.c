@@ -2,6 +2,7 @@
 #include "protocol.h"
 #include <string.h>
 
+/* Thêm độ dài 4 byte và bảo đảm nội dung khung kết thúc bằng LF. */
 int protocol_pack_frame(const char *payload, size_t payload_len,
                         uint8_t *out_buf, size_t max_out, size_t *out_len) {
     if (!payload || !out_buf || !out_len) {
@@ -43,6 +44,7 @@ int protocol_pack_frame(const char *payload, size_t payload_len,
     return PROTO_OK;
 }
 
+/* Tách một khung hoàn chỉnh và trả số byte đã dùng trong bộ đệm. */
 int protocol_unpack_frame(const uint8_t *in_buf, size_t in_len,
                           char *out_payload, size_t max_payload,
                           size_t *out_payload_len, size_t *consumed_bytes) {

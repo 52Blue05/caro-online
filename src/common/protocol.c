@@ -23,6 +23,7 @@ static const cmd_map_t CMD_TABLE[] = {
     { CMD_CHALLENGE,        "CHALLENGE" },
     { CMD_CHALLENGE_REQ,    "CHALLENGE_REQ" },
     { CMD_CHALLENGE_RESP,   "CHALLENGE_RESP" },
+    { CMD_CHALLENGE_END,    "CHALLENGE_END" },
     { CMD_GAME_START,       "GAME_START" },
     { CMD_MOVE,             "MOVE" },
     { CMD_MOVE_ACK,         "MOVE_ACK" },
@@ -43,6 +44,7 @@ static const cmd_map_t CMD_TABLE[] = {
     { CMD_UNKNOWN,          NULL }
 };
 
+/* Tra mã lệnh theo tên nhận trên mạng. */
 proto_cmd_t protocol_cmd_from_str(const char *cmd_str) {
     if (!cmd_str) return CMD_UNKNOWN;
     for (size_t i = 0; CMD_TABLE[i].str != NULL; ++i) {
@@ -53,6 +55,7 @@ proto_cmd_t protocol_cmd_from_str(const char *cmd_str) {
     return CMD_UNKNOWN;
 }
 
+/* Đổi mã lệnh nội bộ thành tên dùng trong giao thức. */
 const char *protocol_cmd_to_str(proto_cmd_t cmd) {
     for (size_t i = 0; CMD_TABLE[i].str != NULL; ++i) {
         if (CMD_TABLE[i].cmd == cmd) {
@@ -62,6 +65,7 @@ const char *protocol_cmd_to_str(proto_cmd_t cmd) {
     return "UNKNOWN";
 }
 
+/* Tra thông báo mặc định theo mã lỗi Caro. */
 const char *protocol_err_str(int err_code) {
     switch (err_code) {
         case ERR_OK:                  return "OK";
@@ -88,6 +92,7 @@ const char *protocol_err_str(int err_code) {
     }
 }
 
+/* Tách nội dung thông điệp thành các trường ngăn bởi ký tự TAB. */
 int protocol_tokenize(const char *payload, size_t payload_len,
                       char tokens[PROTO_MAX_TOKENS][PROTO_MAX_TOKEN_LEN],
                       int *token_count) {
@@ -148,12 +153,7 @@ int protocol_tokenize(const char *payload, size_t payload_len,
     return PROTO_OK;
 }
 
-/**
- * @brief Strictly parses a non-negative integer string into uint32_t.
- *
- * Rejects NULL, empty strings, non-digits (including negative sign and whitespace),
- * integer overflow (ERANGE or > UINT32_MAX), and unparsed trailing characters.
- */
+/* Kiểm tra chuỗi chữ số và chuyển thành số nguyên 32 bit không dấu. */
 bool protocol_parse_uint32(const char *str, uint32_t *out_val) {
     if (!str || *str == '\0') {
         return false;

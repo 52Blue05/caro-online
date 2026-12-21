@@ -7,6 +7,7 @@
 #include <sys/resource.h>
 #endif
 
+/* Đọc đồng hồ đơn điệu theo mili giây để kiểm tra thời hạn. */
 int64_t server_current_time_ms(void) {
 #if defined(_WIN32)
     return (int64_t)GetTickCount64();
@@ -17,6 +18,7 @@ int64_t server_current_time_ms(void) {
 #endif
 }
 
+/* Định dạng giờ địa phương đến mili giây cho nhật ký. */
 static void server_format_timestamp(char *buf, size_t len) {
     if (!buf || len == 0) return;
 #if defined(_WIN32)
@@ -39,6 +41,7 @@ static void server_format_timestamp(char *buf, size_t len) {
 #endif
 }
 
+/* Ghi một sự kiện kèm thời gian và nhãn phân loại. */
 void server_log_event(FILE *stream, const char *tag, const char *fmt, ...) {
     char ts[64];
     server_format_timestamp(ts, sizeof(ts));
@@ -50,6 +53,7 @@ void server_log_event(FILE *stream, const char *tag, const char *fmt, ...) {
     fputc('\n', stream);
 }
 
+/* Đếm các tệp và socket đang mở của tiến trình trên Linux. */
 static int server_count_open_fds(void) {
 #if defined(_WIN32)
     return -1;
@@ -70,6 +74,7 @@ static int server_count_open_fds(void) {
 #endif
 }
 
+/* Đọc lượng bộ nhớ thường trú của tiến trình theo KiB. */
 static long server_get_rss_kb(void) {
 #if defined(_WIN32)
     return -1;
@@ -95,12 +100,14 @@ static long server_get_rss_kb(void) {
 #endif
 }
 
+/* Đặt cờ yêu cầu in thống kê ở lượt xử lý tiếp theo. */
 void server_request_diag(server_t *srv) {
     if (srv) {
         srv->diag_requested = 1;
     }
 }
 
+/* Ghi thống kê kết nối, ván đấu, hàng đợi và tài nguyên máy chủ. */
 void server_log_diagnostics(server_t *srv, const char *trigger) {
     if (!srv) return;
     int db_req_q = 0;

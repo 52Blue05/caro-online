@@ -79,8 +79,10 @@ typedef struct {
     int             pending_move_idx;
     uint32_t        pending_move_gen;
     caro_cell_t     pending_move_stone;
-    /* Deferred disconnect/resign if occurred during pending_move */
+    /* Freeze just this match while waiting for a second disconnect. */
     int             pending_disconnect_idx;
+    int64_t         disconnect_deadline_ms;
+    bool            both_disconnected;
     int             pending_resign_idx;
     /* Pending settlement metadata awaiting DB COMMIT */
     char            pending_outcome[16];

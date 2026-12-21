@@ -1,6 +1,7 @@
 /* Truy vấn bảng xếp hạng và lịch sử từng ván. */
 #include "storage_internal.h"
 
+/* Chép cột văn bản SQLite vào vùng đích, đổi NULL thành chuỗi rỗng. */
 static void storage_copy_text(char *dst, size_t dst_len, sqlite3_stmt *stmt, int col) {
     if (!dst || dst_len == 0) {
         return;
@@ -9,6 +10,7 @@ static void storage_copy_text(char *dst, size_t dst_len, sqlite3_stmt *stmt, int
     snprintf(dst, dst_len, "%s", s ? (const char *)s : "");
 }
 
+/* Đọc một trang xếp hạng theo điểm, số trận thắng rồi tên người chơi. */
 int storage_get_leaderboard(uint32_t limit, uint32_t offset,
                             storage_leaderboard_entry_t *out_entries,
                             uint32_t max_entries,
@@ -122,6 +124,7 @@ int storage_get_leaderboard(uint32_t limit, uint32_t offset,
     return STORAGE_OK;
 }
 
+/* Lấy thông tin ván và các nước đi theo thứ tự đã đánh. */
 int storage_get_game_log(uint32_t game_id,
                          storage_game_summary_t *out_summary,
                          storage_move_entry_t *out_moves,

@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
+/* In dấu nhắc phù hợp với trạng thái và lượt của người chơi. */
 void client_print_prompt(const client_ctx_t *ctx) {
     if (!ctx) {
         printf("caro> ");
@@ -34,6 +35,7 @@ void client_print_prompt(const client_ctx_t *ctx) {
     fflush(stdout);
 }
 
+/* Liệt kê các lệnh có thể dùng trong trạng thái hiện tại. */
 void client_print_help(const client_ctx_t *ctx) {
     printf("=================== CARO ONLINE CLIENT COMMANDS ===================\n");
 

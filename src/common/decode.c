@@ -2,6 +2,7 @@
 #include "protocol.h"
 #include <string.h>
 
+/* Chép trường văn bản theo sức chứa của vùng đích và thêm ký tự kết thúc. */
 static void copy_str_field(char *dst, size_t dst_sz, const char *src) {
     if (!dst || dst_sz == 0) {
         return;
@@ -18,6 +19,7 @@ static void copy_str_field(char *dst, size_t dst_sz, const char *src) {
     dst[len] = '\0';
 }
 
+/* Đọc mã ván, thứ tự nước đi và tọa độ từ thông điệp đi quân. */
 static int parse_move(protocol_msg_t *msg) {
     if (msg->token_count < 5) {
         return PROTO_ERR_INVALID_PARAM;
@@ -40,6 +42,7 @@ static int parse_move(protocol_msg_t *msg) {
     return PROTO_OK;
 }
 
+/* Đọc lỗi có hoặc không có mã tham chiếu. */
 static int parse_err(protocol_msg_t *msg) {
     if (msg->token_count < 3) {
         return PROTO_ERR_INVALID_PARAM;
@@ -64,6 +67,7 @@ static int parse_err(protocol_msg_t *msg) {
     return PROTO_OK;
 }
 
+/* Đọc mã yêu cầu và tham số phân trang bảng xếp hạng. */
 static int parse_ranking_request(protocol_msg_t *msg) {
     if (msg->token_count < 2) {
         return PROTO_ERR_INVALID_PARAM;
@@ -86,6 +90,7 @@ static int parse_ranking_request(protocol_msg_t *msg) {
     return PROTO_OK;
 }
 
+/* Đọc thứ hạng, tên và thành tích của một người chơi. */
 static int parse_ranking_row(protocol_msg_t *msg) {
     if (msg->token_count < 8) {
         return PROTO_ERR_INVALID_PARAM;
@@ -106,6 +111,7 @@ static int parse_ranking_row(protocol_msg_t *msg) {
     return PROTO_OK;
 }
 
+/* Đọc thông tin chung của ván từ phần đầu lịch sử. */
 static int parse_log_header(protocol_msg_t *msg) {
     if (msg->token_count < 10) {
         return PROTO_ERR_INVALID_PARAM;
@@ -134,6 +140,7 @@ static int parse_log_header(protocol_msg_t *msg) {
     return PROTO_OK;
 }
 
+/* Kiểm tra và đọc một nước trong lịch sử ván đấu. */
 static int parse_log_move(protocol_msg_t *msg) {
     if (msg->token_count < 9) {
         return PROTO_ERR_INVALID_PARAM;
@@ -162,6 +169,7 @@ static int parse_log_move(protocol_msg_t *msg) {
     return PROTO_OK;
 }
 
+/* Tách trường, nhận diện lệnh và phân tích nội dung theo loại thông điệp. */
 int protocol_parse_msg(const char *payload, size_t payload_len, protocol_msg_t *msg) {
     if (!payload || !msg) {
         return PROTO_ERR_INVALID_PARAM;
@@ -315,6 +323,12 @@ int protocol_parse_msg(const char *payload, size_t payload_len, protocol_msg_t *
             break;
         }
 
+        case CMD_CHALLENGE_END:
+            if (msg->token_count != 3 ||
+                !protocol_parse_uint32(msg->tokens[1], &msg->request_id) || !msg->request_id ||
+                (strcmp(msg->tokens[2], "EXPIRED") && strcmp(msg->tokens[2], "CANCELLED")))
+                return PROTO_ERR_INVALID_PARAM;
+            break;
         case CMD_CHALLENGE_REQ:
         case CMD_CHALLENGE_RESP: {
             if (msg->token_count >= 2) {

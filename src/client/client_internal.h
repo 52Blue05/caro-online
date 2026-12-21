@@ -16,6 +16,9 @@ typedef enum {
 } client_cli_state_t;
 
 typedef struct {
+    struct tui *ui;
+    char notice[192];
+    bool move_pending;
     int sock_fd;
     client_cli_state_t state;
     uint32_t req_id_counter;
@@ -75,7 +78,15 @@ void client_display_server_message(client_ctx_t *ctx, const char *payload, size_
 
 /* Điểm vào và xử lý lệnh */
 int client_run_self_test(void);
-int client_run_interactive_loop(const char *host, int port);
+int client_run_interactive_loop(const char *host, int port, bool use_tui);
+void client_notice(client_ctx_t *ctx, const char *fmt, ...);
+#ifdef CARO_TUI
+bool tui_start(client_ctx_t *ctx);
+void tui_end(client_ctx_t *ctx);
+void tui_draw(client_ctx_t *ctx);
+void tui_input(client_ctx_t *ctx, bool *running);
+void tui_event(client_ctx_t *ctx, const protocol_msg_t *msg);
+#endif
 void client_request_stop(int sig);
 int client_dispatch_user_input(client_ctx_t *ctx, char *line, bool *running);
 int client_parse_rank_args(const char *args, uint32_t *limit, uint32_t *offset, char *err, size_t size);

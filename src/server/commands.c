@@ -4,6 +4,7 @@
 #include <strings.h>
 #include <stdlib.h>
 
+/* Kiểm tra thông tin đăng ký hoặc đăng nhập trước khi chuyển sang SQLite. */
 static int account_request(server_t *srv, int idx, const protocol_msg_t *msg) {
     const char *username = msg->tokens[2];
     const char *password = msg->tokens[3];
@@ -28,11 +29,12 @@ static int account_request(server_t *srv, int idx, const protocol_msg_t *msg) {
             th->lockout_until = 0;
         }
     }
-    snprintf(req.username, sizeof(req.username), "%s", username);
-    snprintf(req.password, sizeof(req.password), "%s", password);
+    memcpy(req.username, username, strlen(username) + 1);
+    memcpy(req.password, password, strlen(password) + 1);
     return server_queue_db_request(srv, &req);
 }
 
+/* Xử lý đầu hàng, đề nghị hòa và trả lời đề nghị hòa. */
 static int match_control(server_t *srv, int idx, const protocol_msg_t *msg) {
     client_conn_t *c = &srv->clients[idx];
     if (c->state != STATE_IN_GAME || c->current_game_id == 0) {
@@ -44,6 +46,8 @@ static int match_control(server_t *srv, int idx, const protocol_msg_t *msg) {
     }
 
     game_slot_t *slot = server_find_game(srv, gid);
+    if (slot && slot->pending_disconnect_idx >= 0)
+        return server_send_err_ref(srv, idx, gid, ERR_NOT_IN_GAME, "Opponent disconnected, awaiting result");
 
     if (msg->cmd == CMD_RESIGN) {
         if (!slot || slot->pending_create || slot->settled) {
@@ -82,6 +86,7 @@ static int match_control(server_t *srv, int idx, const protocol_msg_t *msg) {
     return 0;
 }
 
+/* Phân tích thông điệp nhận được và gọi hàm xử lý lệnh tương ứng. */
 int server_handle_client_payload(server_t *srv, int idx, const char *payload, size_t len) {
     if (!srv || idx < 0 || idx >= SERVER_MAX_CLIENTS || !payload) return -1;
     client_conn_t *c = &srv->clients[idx];

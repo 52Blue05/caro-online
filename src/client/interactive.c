@@ -5,9 +5,25 @@
 #include "net.h"
 #include <signal.h>
 #include <errno.h>
+#include <stdarg.h>
+
+/* Hiện thông báo trên giao diện ncursesw hoặc dòng lệnh. */
+void client_notice(client_ctx_t *ctx, const char *fmt, ...) {
+    va_list args;
+    va_start(args, fmt);
+    if (ctx->ui) {
+        while (*fmt == '\n') ++fmt;
+        vsnprintf(ctx->notice, sizeof(ctx->notice), fmt, args);
+        ctx->notice[strcspn(ctx->notice, "\r\n")] = '\0';
+    } else {
+        vprintf(fmt, args);
+    }
+    va_end(args);
+}
 
 static volatile sig_atomic_t g_stop_requested = 0;
 
+/* Đặt cờ thoát khi máy khách nhận tín hiệu dừng. */
 void client_request_stop(int sig) {
     (void)sig;
     g_stop_requested = 1;
@@ -18,7 +34,7 @@ typedef struct {
     size_t len;
 } input_buffer_t;
 
-/* Một lần recv có thể đem về nhiều khung hoặc chỉ một phần header. */
+/* Đọc dữ liệu máy chủ, xử lý khung đủ và giữ phần khung dở. */
 static bool read_server(client_ctx_t *ctx, input_buffer_t *buf) {
     int n = (int)recv(ctx->sock_fd, (char *)buf->data + buf->len,
                       (int)(sizeof(buf->data) - buf->len), 0);
@@ -31,7 +47,6 @@ static bool read_server(client_ctx_t *ctx, input_buffer_t *buf) {
 #endif
     }
     if (n <= 0) {
-        printf("\n[CONNECTION LOST] Server disconnected or connection lost.\n");
         return false;
     }
     buf->len += (size_t)n;
@@ -52,12 +67,19 @@ static bool read_server(client_ctx_t *ctx, input_buffer_t *buf) {
     if (offset) {
         buf->len -= offset;
         memmove(buf->data, buf->data + offset, buf->len);
-        if (!ctx->lb_active && !ctx->glog_active) client_print_prompt(ctx);
+        if (!ctx->ui && !ctx->lb_active && !ctx->glog_active) client_print_prompt(ctx);
     }
     return true;
 }
 
-int client_run_interactive_loop(const char *host, int port) {
+/* Theo dõi đồng thời socket và thao tác của người chơi trên terminal. */
+int client_run_interactive_loop(const char *host, int port, bool use_tui) {
+#ifndef CARO_TUI
+    if (use_tui) {
+        fputs("Rebuild on Linux with libncurses-dev and make clean && make TUI=1 client.\n", stderr);
+        return 1;
+    }
+#endif
     printf("======================================================================\n");
     printf("                CARO ONLINE CLI CLIENT (C11 / Linux)                  \n");
     printf("======================================================================\n");
@@ -71,9 +93,17 @@ int client_run_interactive_loop(const char *host, int port) {
     client_ctx_t ctx;
     client_ctx_init(&ctx, sock_fd);
 
-    printf("[+] Connected successfully to server!\n");
-    printf("[*] Type 'help' for available commands, 'quit' to exit.\n\n");
-    client_print_prompt(&ctx);
+#ifdef CARO_TUI
+    if (use_tui && !tui_start(&ctx)) {
+        socket_close(sock_fd);
+        return 1;
+    }
+#endif
+    if (!use_tui) {
+        printf("[+] Connected successfully to server!\n");
+        printf("[*] Type 'help' for available commands, 'quit' to exit.\n\n");
+        client_print_prompt(&ctx);
+    }
 
     input_buffer_t rx = {0};
     bool running = true;
@@ -117,7 +147,7 @@ int client_run_interactive_loop(const char *host, int port) {
         pfds[1].events = POLLIN;
         pfds[1].revents = 0;
 
-        int poll_res = client_poll(pfds, 2, 100);
+        int poll_res = client_poll(pfds, 2, use_tui ? 40 : 100);
         if (poll_res < 0) {
             if (errno == EINTR) continue;
             perror("[-] poll error");
@@ -132,6 +162,15 @@ int client_run_interactive_loop(const char *host, int port) {
             }
         }
 
+#ifdef CARO_TUI
+        if (use_tui) {
+            if (pfds[0].revents & (POLLERR | POLLHUP | POLLNVAL)) break;
+            /* wgetch also drains buffered keys and delivers KEY_RESIZE. */
+            if (pfds[1].revents) tui_draw(&ctx);
+            tui_input(&ctx, &running);
+            continue;
+        }
+#endif
         /* 2. Check user input from stdin */
         if (running && (pfds[0].revents & (POLLIN | POLLHUP))) {
             ssize_t n = read(STDIN_FILENO, stdin_buf + stdin_len, sizeof(stdin_buf) - stdin_len - 1);
@@ -179,6 +218,10 @@ int client_run_interactive_loop(const char *host, int port) {
 #endif
     }
 
+#ifdef CARO_TUI
+    if (ctx.ui) tui_end(&ctx);
+#endif
+    if (connection_lost) printf("\n[CONNECTION LOST] Server disconnected or connection lost.\n");
     printf("[*] Closing client socket...\n");
     socket_close(sock_fd);
     if (!connection_lost) {

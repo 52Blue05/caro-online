@@ -47,6 +47,7 @@ int game_manager_conclude(server_t *srv, uint32_t game_id, const char *outcome, 
                           int winner_idx, int loser_idx, bool is_draw);
 void game_settled(server_t *srv, const db_response_t *resp);
 void game_manager_handle_disconnect(server_t *srv, int disconnected_idx);
+void game_check_disconnects(server_t *srv);
 
 /* Nhật ký ván đấu */
 int game_log_init(uint32_t game_id, const char *pX_name, uint32_t pX_id, const char *pO_name, uint32_t pO_id);

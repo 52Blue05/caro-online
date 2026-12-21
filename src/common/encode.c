@@ -3,6 +3,7 @@
 #include <string.h>
 #include <stdio.h>
 
+/* Phát hiện TAB hoặc ký tự xuống dòng trong trường văn bản. */
 static bool has_invalid_delim(const char *s) {
     if (!s) {
         return false;
@@ -15,6 +16,7 @@ static bool has_invalid_delim(const char *s) {
     return false;
 }
 
+/* Kiểm tra độ dài thông điệp theo sức chứa và giới hạn giao thức. */
 static int check_formatted_payload(int written, size_t max_out) {
     if (written < 0 || (size_t)written >= max_out) {
         return PROTO_ERR_BUFFER_OVERFLOW;
@@ -25,6 +27,7 @@ static int check_formatted_payload(int written, size_t max_out) {
     return PROTO_OK;
 }
 
+/* Tạo lệnh PING kèm chuỗi cần máy chủ phản hồi. */
 int protocol_create_ping(const char *echo_str, char *out_payload, size_t max_out) {
     if (!out_payload || max_out < 6) {
         return PROTO_ERR_INVALID_PARAM;
@@ -37,6 +40,7 @@ int protocol_create_ping(const char *echo_str, char *out_payload, size_t max_out
     return PROTO_OK;
 }
 
+/* Tạo phản hồi PONG chứa chuỗi nhận từ PING. */
 int protocol_create_pong(const char *echo_str, char *out_payload, size_t max_out) {
     if (!out_payload || max_out < 6) {
         return PROTO_ERR_INVALID_PARAM;
@@ -49,6 +53,7 @@ int protocol_create_pong(const char *echo_str, char *out_payload, size_t max_out
     return PROTO_OK;
 }
 
+/* Tạo thông báo lỗi không kèm mã tham chiếu. */
 int protocol_create_err(int err_code, const char *err_msg, char *out_payload, size_t max_out) {
     if (!out_payload || max_out < 8) {
         return PROTO_ERR_INVALID_PARAM;
@@ -61,6 +66,7 @@ int protocol_create_err(int err_code, const char *err_msg, char *out_payload, si
     return PROTO_OK;
 }
 
+/* Tạo phần mở đầu của một trang xếp hạng. */
 int protocol_create_leaderboard_hdr(uint32_t req_id, uint32_t total,
                                     uint32_t offset, uint32_t count,
                                     char *out_payload, size_t max_out) {
@@ -73,6 +79,7 @@ int protocol_create_leaderboard_hdr(uint32_t req_id, uint32_t total,
     return check_formatted_payload(written, max_out);
 }
 
+/* Tạo một dòng xếp hạng với tên, điểm và thành tích. */
 int protocol_create_leaderboard_row(uint32_t req_id, uint32_t rank,
                                     const char *username, uint32_t points,
                                     uint32_t wins, uint32_t draws,
@@ -90,6 +97,7 @@ int protocol_create_leaderboard_row(uint32_t req_id, uint32_t rank,
     return check_formatted_payload(written, max_out);
 }
 
+/* Tạo thông báo kết thúc trang xếp hạng kèm số dòng. */
 int protocol_create_leaderboard_end(uint32_t req_id, uint32_t count,
                                     char *out_payload, size_t max_out) {
     if (!out_payload || max_out == 0) {
@@ -100,6 +108,7 @@ int protocol_create_leaderboard_end(uint32_t req_id, uint32_t count,
     return check_formatted_payload(written, max_out);
 }
 
+/* Tạo phần mở đầu lịch sử với hai người chơi, kết quả và số nước. */
 int protocol_create_game_log_hdr(uint32_t req_id, uint32_t game_id,
                                  const char *player_x, const char *player_o,
                                  const char *status, const char *outcome,
@@ -125,6 +134,7 @@ int protocol_create_game_log_hdr(uint32_t req_id, uint32_t game_id,
     return check_formatted_payload(written, max_out);
 }
 
+/* Tạo bản ghi một nước đi để gửi trong lịch sử ván đấu. */
 int protocol_create_game_log_move(uint32_t req_id, uint32_t game_id,
                                   uint32_t seq, const char *stone,
                                   const char *username, int row, int col,
@@ -146,6 +156,7 @@ int protocol_create_game_log_move(uint32_t req_id, uint32_t game_id,
     return check_formatted_payload(written, max_out);
 }
 
+/* Tạo thông báo kết thúc lịch sử kèm mã ván và tổng số nước. */
 int protocol_create_game_log_end(uint32_t req_id, uint32_t game_id,
                                  uint32_t total_moves, char *out_payload,
                                  size_t max_out) {
@@ -158,6 +169,7 @@ int protocol_create_game_log_end(uint32_t req_id, uint32_t game_id,
     return check_formatted_payload(written, max_out);
 }
 
+/* Tạo thông báo cập nhật điểm và thành tích của một tài khoản. */
 int protocol_create_stats_update(uint32_t user_id, uint32_t points,
                                  uint32_t wins, uint32_t draws,
                                  uint32_t losses, char *out_payload,

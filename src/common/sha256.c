@@ -28,6 +28,7 @@ static const uint32_t K[64] = {
     0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
 };
 
+/* Xử lý một khối 64 byte và cập nhật trạng thái SHA-256. */
 static void sha256_transform(sha256_ctx_t *ctx, const uint8_t data[64]) {
     uint32_t a, b, c, d, e, f, g, h, t1, t2, m[64];
 
@@ -73,6 +74,7 @@ static void sha256_transform(sha256_ctx_t *ctx, const uint8_t data[64]) {
     ctx->state[7] += h;
 }
 
+/* Đặt trạng thái và bộ đếm ban đầu cho lần băm mới. */
 void sha256_init(sha256_ctx_t *ctx) {
     if (!ctx) return;
     ctx->datalen = 0;
@@ -87,6 +89,7 @@ void sha256_init(sha256_ctx_t *ctx) {
     ctx->state[7] = 0x5be0cd19;
 }
 
+/* Nạp thêm dữ liệu và xử lý từng khối đã đủ 64 byte. */
 void sha256_update(sha256_ctx_t *ctx, const void *data, size_t len) {
     if (!ctx || !data || len == 0) return;
     const uint8_t *p = (const uint8_t *)data;
@@ -102,6 +105,7 @@ void sha256_update(sha256_ctx_t *ctx, const void *data, size_t len) {
     }
 }
 
+/* Hoàn tất khối cuối và xuất giá trị băm SHA-256. */
 void sha256_final(sha256_ctx_t *ctx, uint8_t hash[SHA256_DIGEST_SIZE]) {
     if (!ctx || !hash) return;
     size_t i = ctx->datalen;
@@ -142,6 +146,7 @@ void sha256_final(sha256_ctx_t *ctx, uint8_t hash[SHA256_DIGEST_SIZE]) {
     memset(ctx, 0, sizeof(*ctx));
 }
 
+/* Tính SHA-256 cho toàn bộ vùng dữ liệu trong một lần gọi. */
 void sha256_hash(const void *data, size_t len, uint8_t hash[SHA256_DIGEST_SIZE]) {
     sha256_ctx_t ctx;
     sha256_init(&ctx);
@@ -149,6 +154,7 @@ void sha256_hash(const void *data, size_t len, uint8_t hash[SHA256_DIGEST_SIZE])
     sha256_final(&ctx, hash);
 }
 
+/* Chuyển các byte của giá trị băm thành chuỗi thập lục phân. */
 int sha256_to_hex(const uint8_t hash[SHA256_DIGEST_SIZE], char *out_hex, size_t max_out) {
     if (!hash || !out_hex || max_out < SHA256_HEX_SIZE) {
         return -1;
@@ -162,6 +168,7 @@ int sha256_to_hex(const uint8_t hash[SHA256_DIGEST_SIZE], char *out_hex, size_t 
     return 0;
 }
 
+/* Tính SHA-256 và trả kết quả dưới dạng chuỗi thập lục phân. */
 int sha256_hash_hex(const void *data, size_t len, char *out_hex, size_t max_out) {
     uint8_t digest[SHA256_DIGEST_SIZE];
     sha256_hash(data, len, digest);
