@@ -1,5 +1,6 @@
 /* Phân loại phản hồi của server và cập nhật tài khoản, lời mời, danh sách online. */
 #include "client_internal.h"
+#include "tui.h"
 #include <stdio.h>
 #include <string.h>
 #include <ctype.h>
@@ -91,11 +92,18 @@ void client_display_server_message(client_ctx_t *ctx, const char *payload, size_
     protocol_msg_t msg;
     int parse_res = protocol_parse_msg(payload, len, &msg);
     if (parse_res != PROTO_OK) {
+        if (ctx->ui) return;
         printf("\n[SERVER RAW] %.*s\n", (int)len, payload);
         return;
     }
 
+    if (ctx->ui && tui_message(ctx, &msg)) return;
     switch (msg.cmd) {
+        case CMD_CLOCK:
+            if (msg.data.clock.active != '-')
+                printf("[CLOCK] X: %us | O: %us | turn: %c\n", (msg.data.clock.x_ms + 999) / 1000,
+                       (msg.data.clock.o_ms + 999) / 1000, msg.data.clock.active);
+            break;
         case CMD_PONG: {
             const char *echo_str = (msg.token_count > 1) ? msg.tokens[1] : "";
             printf("\n[SERVER] PONG: %s\n", echo_str);
@@ -115,7 +123,8 @@ void client_display_server_message(client_ctx_t *ctx, const char *payload, size_
                 code = atoi(msg.tokens[1]);
             }
 
-            client_display_error(code, err_text);
+            if (ctx->ui) tui_note(ctx->ui, err_text);
+            else client_display_error(code, err_text);
 
             /* Reset invite state on invite error / timeout / server DB error */
             if (ctx->state == CLI_STATE_IN_INVITE) {
@@ -159,6 +168,7 @@ void client_display_server_message(client_ctx_t *ctx, const char *payload, size_
                 ctx->draws = atoi(msg.tokens[5]);
                 ctx->losses = (msg.token_count > 6) ? atoi(msg.tokens[6]) : 0;
                 ctx->last_pending_cmd = CMD_UNKNOWN;
+                if (ctx->ui) break;
 
                 printf("\n======================================================================\n");
                 printf("  [+] LOGIN SUCCESSFUL! Welcome, %s (UID: %u)\n", ctx->username, ctx->user_id);
@@ -172,6 +182,7 @@ void client_display_server_message(client_ctx_t *ctx, const char *payload, size_
                 uint32_t uid = (uint32_t)strtoul(msg.tokens[2], NULL, 10);
                 const char *uname = msg.tokens[3];
                 ctx->last_pending_cmd = CMD_UNKNOWN;
+                if (ctx->ui) break;
 
                 printf("\n======================================================================\n");
                 printf("  [+] REGISTRATION SUCCESSFUL!\n");
@@ -183,12 +194,14 @@ void client_display_server_message(client_ctx_t *ctx, const char *payload, size_
             else if (ctx->last_pending_cmd == CMD_CHALLENGE) {
                 ctx->state = CLI_STATE_IN_INVITE;
                 ctx->last_pending_cmd = CMD_UNKNOWN;
+                if (ctx->ui) break;
 
                 printf("\n[*] Challenge invitation dispatched to '%s'. Waiting for response (30s timeout)...\n",
                        ctx->pending_user);
             }
             /* 4. Generic OK */
             else {
+                if (ctx->ui) break;
                 printf("\n[SERVER] OK (request_id=%u)\n", req_id);
             }
             break;
@@ -207,6 +220,7 @@ void client_display_server_message(client_ctx_t *ctx, const char *payload, size_
                     ctx->state = CLI_STATE_IN_INVITE;
                 }
 
+                if (ctx->ui) break;
                 printf("\n======================================================================\n");
                 printf("  [!] INCOMING CHALLENGE: Player '%s' (UID #%s) has challenged you!\n",
                        challenger_name, challenger_uid);

@@ -75,6 +75,10 @@ typedef struct {
     int             player_o_idx;       /* Client slot index for Player O */
     uint32_t        player_x_gen;       /* Client generation for Player X */
     uint32_t        player_o_gen;       /* Client generation for Player O */
+    /* Thời gian còn lại khi bắt đầu lượt, đơn vị mili giây. */
+    uint32_t        x_ms, o_ms;
+    int64_t         turn_since_ms;
+    int64_t         timeout_retry_ms;
     /* Pending move details awaiting DB COMMIT */
     int             pending_move_idx;
     uint32_t        pending_move_gen;

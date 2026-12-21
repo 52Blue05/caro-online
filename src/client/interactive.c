@@ -1,8 +1,9 @@
-/* Vòng lặp CLI: nhận sự kiện từ mạng kể cả khi người chơi chưa gõ lệnh. */
+/* Dùng chung vòng lặp mạng cho giao diện chuột và dòng lệnh. */
 #include "client_internal.h"
 #include <stdio.h>
 #include <string.h>
 #include "net.h"
+#include "tui.h"
 #include <signal.h>
 #include <errno.h>
 
@@ -52,14 +53,14 @@ static bool read_server(client_ctx_t *ctx, input_buffer_t *buf) {
     if (offset) {
         buf->len -= offset;
         memmove(buf->data, buf->data + offset, buf->len);
-        if (!ctx->lb_active && !ctx->glog_active) client_print_prompt(ctx);
+        if (!ctx->ui && !ctx->lb_active && !ctx->glog_active) client_print_prompt(ctx);
     }
     return true;
 }
 
-int client_run_interactive_loop(const char *host, int port) {
+int client_run_interactive_loop(const char *host, int port, int mode) {
     printf("======================================================================\n");
-    printf("                CARO ONLINE CLI CLIENT (C11 / Linux)                  \n");
+    printf("                CARO ONLINE  /  CLIENT (C11 / Linux)                  \n");
     printf("======================================================================\n");
     printf("[*] Connecting to server at %s:%d...\n", host, port);
 
@@ -71,9 +72,15 @@ int client_run_interactive_loop(const char *host, int port) {
     client_ctx_t ctx;
     client_ctx_init(&ctx, sock_fd);
 
-    printf("[+] Connected successfully to server!\n");
-    printf("[*] Type 'help' for available commands, 'quit' to exit.\n\n");
-    client_print_prompt(&ctx);
+    if (tui_begin(&ctx, mode) < 0) {
+        socket_close(sock_fd);
+        return 1;
+    }
+    if (!ctx.ui) {
+        printf("[+] Connected successfully to server!\n");
+        printf("[*] Type 'help' for available commands, 'quit' to exit.\n\n");
+        client_print_prompt(&ctx);
+    }
 
     input_buffer_t rx = {0};
     bool running = true;
@@ -86,6 +93,10 @@ int client_run_interactive_loop(const char *host, int port) {
 
     while (running && !g_stop_requested) {
 #if !defined(_WIN32)
+        if (ctx.ui) {
+            tui_refresh(&ctx);
+            if (ctx.ui->quit) break;
+        }
         /* Check if stdin_buf already has a complete line from a previous read */
         char *newline_pos = memchr(stdin_buf, '\n', stdin_len);
 
@@ -134,6 +145,14 @@ int client_run_interactive_loop(const char *host, int port) {
 
         /* 2. Check user input from stdin */
         if (running && (pfds[0].revents & (POLLIN | POLLHUP))) {
+            if (ctx.ui) {
+                char input[512];
+                ssize_t n = read(STDIN_FILENO, input, sizeof(input));
+                if (n < 0 && errno == EINTR) continue;
+                if (n <= 0) break;
+                tui_input(&ctx, input, (size_t)n);
+                continue;
+            }
             ssize_t n = read(STDIN_FILENO, stdin_buf + stdin_len, sizeof(stdin_buf) - stdin_len - 1);
             if (n > 0) {
                 stdin_len += (size_t)n;
@@ -179,6 +198,8 @@ int client_run_interactive_loop(const char *host, int port) {
 #endif
     }
 
+    tui_end(&ctx);
+    if (connection_lost) fprintf(stderr, "Disconnected from server.\n");
     printf("[*] Closing client socket...\n");
     socket_close(sock_fd);
     if (!connection_lost) {

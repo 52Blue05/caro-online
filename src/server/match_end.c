@@ -82,6 +82,8 @@ void game_manager_handle_disconnect(server_t *srv, int disconnected_idx) {
     game_slot_t *slot = server_find_game(srv, gid);
     if (!slot || slot->settled || slot->pending_settle) return;
 
+    if (clock_expired(srv, slot, server_current_time_ms())) return;
+
     /* If a move DB write is currently in flight, defer disconnect settlement until it completes */
     if (slot->pending_move) {
         slot->pending_disconnect_idx = disconnected_idx;

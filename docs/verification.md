@@ -1,6 +1,6 @@
-# Kiểm thử bản tách module
+# Kiểm thử bản đồng hồ và chuột
 
-Chạy trên Linux ngày 14/12/2026, server và các client dùng `127.0.0.1`. Kết quả dưới đây thuộc bản biên dịch sạch cuối cùng. Từng bộ G1–G5 dùng một bản sao riêng để tránh ghi chung nhật ký.
+Chạy trên Linux ngày 19/12/2026, server và các client dùng `127.0.0.1`. Từng bộ G1–G5 dùng một bản sao riêng để tránh ghi chung nhật ký.
 
 | Bộ kiểm tra | Kết quả | Mục đích |
 |---|---:|---|
@@ -12,6 +12,9 @@ Chạy trên Linux ngày 14/12/2026, server và các client dùng `127.0.0.1`. K
 | G4 | 81/81 | Tài khoản, điểm, lịch sử, khóa SQLite và phục hồi |
 | G5 | 7/7 | 20 client, 10 trận, client chậm, ngắt kết nối, CLI |
 
+- `python3 tests/test_clock.py` — đạt: tính giờ cộng dồn, tạm dừng khi SQLite bị khóa, nước sai và trễ, chơi lại, kết quả và điểm. Thử riêng 20 tài khoản/10 ván cùng hoạt động: 5 ván X hết giờ và 5 ván O hết giờ. Cả 20 client nhận đúng kết quả; 10 ván cộng đúng 30 điểm.
+- `python3 tests/test_tui.py` — đạt trên hai PTY Linux: gửi sự kiện nhấn/nhả chuột SGR, đăng ký/đăng nhập, mời và nhận lời, bấm H8/H9, cấm đánh đè, đổi kích thước, chờ hết giờ, chơi lại, mũi tên + Enter, xin hòa và khôi phục terminal khi thoát. Đây là kiểm thử bằng terminal mô phỏng; nên thử bấm chuột trên máy trình chiếu trước buổi demo.
+
 Đây là số kiểm tra do từng bộ báo cáo. Một số bộ gọi lại bài kiểm tra khác, do đó không cộng các hàng thành số ca độc lập.
 
 ## Chạy lại
@@ -22,6 +25,8 @@ Cài `build-essential libsqlite3-dev python3 iproute2` trên Ubuntu hoặc WSL. 
 make clean
 make all
 ./bin/caro_client --test
+python3 tests/test_clock.py
+python3 tests/test_tui.py
 bash tests/test_integration_g1.sh
 bash tests/test_g2.sh
 bash tests/test_g3.sh
@@ -33,7 +38,7 @@ G1–G3 biên dịch lại chương trình. G4 và G5 cần có sẵn hai tệp 
 
 ## Kết quả bài tải T5H1-01
 
-Trong 15 giây đặt cho vòng lặp tải, 20 tài khoản hoàn tất **48 vòng × 10 ván = 480 ván**, tương ứng **4.320 nước đi**. Trung vị 2,30 ms, phân vị 95 là 8,72 ms và lớn nhất 61,90 ms. Số file descriptor của server là 9 trước và sau bài tải. Kết quả thay đổi theo phần cứng và tải nền.
+Trong 15 giây đặt cho vòng lặp tải, 20 tài khoản hoàn tất **231 vòng × 10 ván = 2.310 ván**, tương ứng **20.790 nước đi**. Trung vị 3,67 ms, phân vị 95 là 7,80 ms và lớn nhất 39,55 ms. Số file descriptor của server là 9 trước và sau bài tải. Kết quả thay đổi theo phần cứng và tải nền.
 
 - [Điều phối 10 cặp và đối chiếu SQLite](../tests/g5/concurrency.py).
 - [Trường hợp có client chậm hoặc rời trận](../tests/g5/resilience.py).

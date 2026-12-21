@@ -204,6 +204,15 @@ int protocol_parse_msg(const char *payload, size_t payload_len, protocol_msg_t *
 
     /* Command-specific parsing and strict validation of extended fields */
     switch (msg->cmd) {
+        case CMD_CLOCK:
+            if (msg->token_count != 5 ||
+                !protocol_parse_uint32(msg->tokens[1], &msg->game_id) || !msg->game_id ||
+                !protocol_parse_uint32(msg->tokens[2], &msg->data.clock.x_ms) ||
+                !protocol_parse_uint32(msg->tokens[3], &msg->data.clock.o_ms) ||
+                strlen(msg->tokens[4]) != 1 || !strchr("XO-", msg->tokens[4][0]))
+                return PROTO_ERR_INVALID_PARAM;
+            msg->data.clock.active = msg->tokens[4][0];
+            return PROTO_OK;
         case CMD_MOVE:
         case CMD_MOVE_ACK:
         case CMD_MOVE_BROADCAST:

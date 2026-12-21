@@ -64,13 +64,14 @@ STORAGE_OBJS := $(addprefix build/storage/,connection.o users.o games.o queries.
 SERVER_OBJS := $(addprefix build/server/, \
     main.o server.o event_loop.o connections.o io.o diagnostics.o \
     commands.o responses.o presence.o auth.o account_results.o \
-    challenge.o game.o match_start.o match_move.o match_end.o match_log.o \
+    challenge.o game.o match_clock.o match_start.o match_move.o match_end.o match_log.o \
     db_queue.o db_notify.o db_jobs.o)
 SERVER_OBJS += $(PROTO_OBJS) build/common/sha256.o $(STORAGE_OBJS)
 
 CLIENT_OBJS := $(addprefix build/client/, \
     main.o interactive.o net.o commands.o match_commands.o queries.o \
-    events.o match_events.o query_events.o board.o menu.o)
+    events.o match_events.o query_events.o board.o menu.o \
+    tui_terminal.o tui_input.o tui_actions.o tui_events.o tui_draw.o tui_board.o)
 CLIENT_OBJS += $(PROTO_OBJS) build/tests/client_selftest.o build/tests/client_messages.o
 
 TEST_OBJS := $(addprefix build/tests/,test_protocol.o protocol_framing.o protocol_parsing.o protocol_queries.o) \

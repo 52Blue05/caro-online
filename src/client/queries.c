@@ -54,7 +54,7 @@ int client_parse_log_args(const char *args, uint32_t *id, char *err, size_t size
 
 int client_query(client_ctx_t *ctx, const char *args, bool ranking) {
     if (!ctx->logged_in) {
-        printf("[!] Please log in first: 'login <username> <password>'.\n");
+        client_notice(ctx, "[!] Please log in first: 'login <username> <password>'.\n");
         fflush(stdout);
         return 0;
     }
@@ -63,7 +63,7 @@ int client_query(client_ctx_t *ctx, const char *args, bool ranking) {
         uint32_t offset = 0;
         char err_buf[256];
         if (client_parse_rank_args(args, &limit, &offset, err_buf, sizeof(err_buf)) < 0) {
-            printf("[!] %s\n", err_buf);
+            client_notice(ctx, "[!] %s\n", err_buf);
             fflush(stdout);
             return 0;
         }
@@ -72,7 +72,7 @@ int client_query(client_ctx_t *ctx, const char *args, bool ranking) {
         snprintf(payload, sizeof(payload), "GET_LEADERBOARD\t%u\t%u\t%u\n",
                  (unsigned int)req_id, (unsigned int)limit, (unsigned int)offset);
         if (client_send_msg(ctx->sock_fd, payload) == 0) {
-            printf("[*] Requesting leaderboard (limit=%u, offset=%u)...\n",
+            client_notice(ctx, "[*] Requesting leaderboard (limit=%u, offset=%u)...\n",
                    (unsigned int)limit, (unsigned int)offset);
         } else {
             fprintf(stderr, "[-] Failed to request leaderboard.\n");
@@ -83,7 +83,7 @@ int client_query(client_ctx_t *ctx, const char *args, bool ranking) {
     uint32_t gid = 0;
     char err_buf[256];
     if (client_parse_log_args(args, &gid, err_buf, sizeof(err_buf)) < 0) {
-        printf("[!] %s\n", err_buf);
+        client_notice(ctx, "[!] %s\n", err_buf);
         fflush(stdout);
         return 0;
     }
@@ -92,7 +92,7 @@ int client_query(client_ctx_t *ctx, const char *args, bool ranking) {
     snprintf(payload, sizeof(payload), "GET_GAME_LOG\t%u\t%u\n",
              (unsigned int)req_id, (unsigned int)gid);
     if (client_send_msg(ctx->sock_fd, payload) == 0) {
-        printf("[*] Requesting game log for Match #%u...\n", (unsigned int)gid);
+        client_notice(ctx, "[*] Requesting game log for Match #%u...\n", (unsigned int)gid);
     } else {
         fprintf(stderr, "[-] Failed to request game log.\n");
     }

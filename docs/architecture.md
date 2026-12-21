@@ -1,6 +1,6 @@
 # Đọc mã nguồn theo một nước đi
 
-**Ví dụ:** Nam cầm X, Hưng cầm O, ván 12 vừa bắt đầu. Nam gõ `move H8`. Tọa độ trên màn hình đếm từ 1, còn chỉ số mảng đếm từ 0. H là cột thứ 8 nên H8 tương ứng với `board[7][7]`.
+**Ví dụ:** Nam cầm X, Hưng cầm O, ván 12 vừa bắt đầu. Nam bấm ô **H8** trong terminal (hoặc gõ `move H8` nếu dùng `--cli`). Tọa độ trên màn hình đếm từ 1, còn chỉ số mảng đếm từ 0. H là cột thứ 8 nên H8 tương ứng với `board[7][7]`.
 
 ## 1. Ai có quyền sửa bàn cờ?
 
@@ -13,34 +13,35 @@ sequenceDiagram
     participant W as Luồng SQLite
     participant O as Hưng · O
     X->>S: MOVE 12 1 7 7
-    S->>S: Kiểm tra ván, lượt, seq, ô
+    S->>S: Kiểm tra ván, giờ, lượt, seq, ô
     S->>W: DB_REQ_RECORD_MOVE
-    Note over S,W: Ván 12 chờ ghi. Các ván khác vẫn được phục vụ.
+    Note over X,O: CLOCK báo tạm dừng cả hai bên trong lúc ghi ván 12. Các ván khác vẫn chạy.
     W-->>S: Kết quả qua hàng đợi và tín hiệu đánh thức
     alt Ghi thành công
         S->>S: Đặt X, kiểm tra kết quả
         S-->>X: MOVE_ACK 12 1 7 7
         S-->>O: MOVE_BROADCAST 12 1 7 7
+        Note over X,O: CLOCK báo đến lượt O
     else Ghi thất bại
         S-->>X: ERR 501
         Note over S: Giữ nguyên ô, lượt và seq
     end
 ```
 
-Sơ đồ lược bớt phần đóng khung. Trên TCP, payload thực là `MOVE\t12\t1\t7\t7\n`, dài **14 byte**. Trước payload là 4 byte `00 00 00 0E` theo thứ tự big-endian. Bốn byte này không được tính vào độ dài payload.
+Xem riêng [vòng đời hai đồng hồ](clock_mouse.md). Sơ đồ lược bớt phần đóng khung. Trên TCP, payload thực là `MOVE\t12\t1\t7\t7\n`, dài **14 byte**. Trước payload là 4 byte `00 00 00 0E` theo thứ tự big-endian. Bốn byte này không được tính vào độ dài payload.
 
 ## 2. Đặt điểm dừng ở đâu?
 
 | Bước | File và hàm | Dữ liệu cần xem |
 |---|---|---|
-| 1. Gõ lệnh | [client/commands.c](../src/client/commands.c) → [client/match_commands.c](../src/client/match_commands.c), `client_move` | `current_game_id = 12`, `expected_seq = 1`; client chưa tự đặt quân |
+| 1. Bấm H8 | [client/tui_input.c](../src/client/tui_input.c) → [client/tui_actions.c](../src/client/tui_actions.c) → [client/match_commands.c](../src/client/match_commands.c), `client_send_cell` | `current_game_id = 12`, `expected_seq = 1`; client chưa tự đặt quân |
 | 2. Gửi | [client/net.c](../src/client/net.c), `client_send_msg` → [common/frame.c](../src/common/frame.c), `protocol_pack_frame` | Header chứa số byte payload. `send` có thể chỉ gửi được một phần |
 | 3. Nhận | [server/io.c](../src/server/io.c), `server_process_pending_frames` | Một lần `recv` có thể chứa nửa khung hoặc nhiều khung. Thiếu byte thì giữ lại trong `rx_buf` |
 | 4. Đọc lệnh | [server/commands.c](../src/server/commands.c), `server_handle_client_payload` → [common/decode.c](../src/common/decode.c), `protocol_parse_msg` | Nhánh `CMD_MOVE` lấy mã ván, số thứ tự, hàng và cột |
 | 5. Kiểm tra | [server/match_move.c](../src/server/match_move.c), `game_manager_handle_move` | Đúng phiên, người chơi, lượt, `seq`, phạm vi và ô trống. Đánh dấu `pending_move` |
 | 6. Ghi | [server/db_queue.c](../src/server/db_queue.c) → [server/db_jobs.c](../src/server/db_jobs.c) → [storage/games.c](../src/storage/games.c) | `storage_record_move` thực hiện SQL. Worker không truy cập trực tiếp bàn cờ |
 | 7. Xác nhận | [server/match_move.c](../src/server/match_move.c), `move_recorded` → [server/game.c](../src/server/game.c), `game_make_move` | Ghi thành công mới đặt X và gửi hai phản hồi khác nhau |
-| 8. Vẽ | [client/match_events.c](../src/client/match_events.c) → [client/board.c](../src/client/board.c) | Cả hai màn hình có X ở H8 và chuyển lượt cho O |
+| 8. Vẽ | [client/match_events.c](../src/client/match_events.c) → [client/board.c](../src/client/board.c) → [client/tui_board.c](../src/client/tui_board.c) | Cả hai màn hình có X ở H8 và chuyển lượt cho O |
 
 ## 3. Tại sao 20 client chơi được 10 trận cùng lúc?
 

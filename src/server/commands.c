@@ -45,6 +45,8 @@ static int match_control(server_t *srv, int idx, const protocol_msg_t *msg) {
 
     game_slot_t *slot = server_find_game(srv, gid);
 
+    if (clock_expired(srv, slot, server_current_time_ms())) return 0;
+
     if (msg->cmd == CMD_RESIGN) {
         if (!slot || slot->pending_create || slot->settled) {
             return server_send_err_ref(srv, idx, gid, ERR_GAME_NOT_FOUND, "Game not active or already concluded");

@@ -42,6 +42,12 @@ game_slot_t *server_find_game(server_t *srv, uint32_t game_id);
 int game_manager_start(server_t *srv, int challenger_idx, int target_idx);
 void game_created(server_t *srv, const db_response_t *resp);
 int game_manager_handle_move(server_t *srv, int client_idx, uint32_t game_id, uint32_t seq, int row, int col);
+void clock_start(server_t *srv, game_slot_t *slot);
+void clock_resume(server_t *srv, game_slot_t *slot);
+void clock_pause(server_t *srv, game_slot_t *slot, int64_t now);
+bool clock_expired(server_t *srv, game_slot_t *slot, int64_t now);
+int clock_poll_timeout(server_t *srv, int max_wait);
+void clock_check_all(server_t *srv);
 void move_recorded(server_t *srv, const db_response_t *resp);
 int game_manager_conclude(server_t *srv, uint32_t game_id, const char *outcome, const char *reason,
                           int winner_idx, int loser_idx, bool is_draw);

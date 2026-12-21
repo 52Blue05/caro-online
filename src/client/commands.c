@@ -23,13 +23,13 @@ static char *trim_whitespace(char *str) {
 
 static int account(client_ctx_t *ctx, const char *args, bool login) {
     if (ctx->logged_in) {
-        printf("[!] Already logged in as '%s'.%s\n", ctx->username,
+        client_notice(ctx, "[!] Already logged in as '%s'.%s\n", ctx->username,
                login ? "" : " Please quit to create a new account.");
         return 0;
     }
     char user[64], pass[64];
     if (sscanf(args, "%63s %63s", user, pass) != 2) {
-        printf("[!] Usage: %s <username> <password>\n", login ? "login" : "register");
+        client_notice(ctx, "[!] Usage: %s <username> <password>\n", login ? "login" : "register");
         return 0;
     }
     uint32_t req_id = ++ctx->req_id_counter;
@@ -39,7 +39,7 @@ static int account(client_ctx_t *ctx, const char *args, bool login) {
     snprintf(payload, sizeof(payload), "%s\t%u\t%s\t%s\n",
              protocol_cmd_to_str(ctx->last_pending_cmd), req_id, user, pass);
     if (client_send_msg(ctx->sock_fd, payload) == 0) {
-        printf(login ? "[*] Logging in as '%s'...\n" : "[*] Registering account '%s'...\n", user);
+        client_notice(ctx, login ? "[*] Logging in as '%s'...\n" : "[*] Registering account '%s'...\n", user);
     } else {
         fputs(login ? "[-] Failed to send login request.\n" : "[-] Failed to send registration request.\n", stderr);
     }
@@ -48,24 +48,24 @@ static int account(client_ctx_t *ctx, const char *args, bool login) {
 
 static int challenge(client_ctx_t *ctx, const char *args) {
     if (!ctx->logged_in) {
-        printf("[!] Please log in first: 'login <username> <password>'.\n");
+        client_notice(ctx, "[!] Please log in first: 'login <username> <password>'.\n");
         return 0;
     }
     if (ctx->state == CLI_STATE_IN_GAME) {
-        printf("[!] Cannot challenge while in an active match! Finish or resign first.\n");
+        client_notice(ctx, "[!] Cannot challenge while in an active match! Finish or resign first.\n");
         return 0;
     }
     if (ctx->state == CLI_STATE_IN_INVITE) {
-        printf("[!] You already have a pending challenge in progress. Please wait.\n");
+        client_notice(ctx, "[!] You already have a pending challenge in progress. Please wait.\n");
         return 0;
     }
     char target[64];
     if (sscanf(args, "%63s", target) != 1) {
-        printf("[!] Usage: challenge <username>\n");
+        client_notice(ctx, "[!] Usage: challenge <username>\n");
         return 0;
     }
     if (strcmp(target, ctx->username) == 0) {
-        printf("[!] You cannot challenge yourself.\n");
+        client_notice(ctx, "[!] You cannot challenge yourself.\n");
         return 0;
     }
     uint32_t req_id = ++ctx->req_id_counter;
@@ -76,7 +76,7 @@ static int challenge(client_ctx_t *ctx, const char *args) {
     char payload[128];
     snprintf(payload, sizeof(payload), "CHALLENGE\t%u\t%s\n", req_id, target);
     if (client_send_msg(ctx->sock_fd, payload) == 0) {
-        printf("[*] Sending challenge to '%s'...\n", target);
+        client_notice(ctx, "[*] Sending challenge to '%s'...\n", target);
     } else {
         fprintf(stderr, "[-] Failed to send challenge.\n");
     }
@@ -85,21 +85,21 @@ static int challenge(client_ctx_t *ctx, const char *args) {
 
 static int answer_invite(client_ctx_t *ctx, const char *args, bool accept) {
     if (!ctx->logged_in) {
-        puts("[!] Please log in first.");
+        client_notice(ctx, "%s\n", "[!] Please log in first.");
         return 0;
     }
     uint32_t id = ctx->pending_invite_id;
     if ((*args && !protocol_parse_uint32(args, &id)) || !id) {
-        printf("[!] No pending challenge to %s.\n", accept ? "accept" : "decline");
+        client_notice(ctx, "[!] No pending challenge to %s.\n", accept ? "accept" : "decline");
         return 0;
     }
     char payload[64];
     snprintf(payload, sizeof(payload), "CHALLENGE_RESP\t%u\t%d\n", id, accept);
     if (client_send_msg(ctx->sock_fd, payload) != 0) return 0;
     if (accept) {
-        printf("[*] Accepting challenge (Invite #%u). Starting match...\n", id);
+        client_notice(ctx, "[*] Accepting challenge (Invite #%u). Starting match...\n", id);
     } else {
-        printf("[*] Declined challenge (Invite #%u).\n", id);
+        client_notice(ctx, "[*] Declined challenge (Invite #%u).\n", id);
         ctx->pending_invite_id = 0;
         if (ctx->state == CLI_STATE_IN_INVITE) ctx->state = CLI_STATE_IN_LOBBY;
     }
@@ -117,9 +117,9 @@ int client_dispatch_user_input(client_ctx_t *ctx, char *line, bool *out_running)
 
     if (strcmp(cmd, "quit") == 0 || strcmp(cmd, "exit") == 0) {
         if (ctx->state == CLI_STATE_IN_GAME) {
-            printf("[!] Quitting while in match forfeits the game.\n");
+            client_notice(ctx, "[!] Quitting while in match forfeits the game.\n");
         }
-        printf("[*] Disconnecting from server and exiting...\n");
+        client_notice(ctx, "[*] Disconnecting from server and exiting...\n");
         *out_running = false;
         return 0;
     }
@@ -134,7 +134,7 @@ int client_dispatch_user_input(client_ctx_t *ctx, char *line, bool *out_running)
         char payload[PROTO_MAX_PAYLOAD_SIZE];
         if (protocol_create_ping(echo, payload, sizeof(payload)) == PROTO_OK &&
             client_send_msg(ctx->sock_fd, payload) == 0)
-            printf("[*] Sent PING: '%s' -> Waiting for PONG...\n", echo);
+            client_notice(ctx, "[*] Sent PING: '%s' -> Waiting for PONG...\n", echo);
         else
             fprintf(stderr, "[-] Failed to send PING\n");
         return 0;
@@ -148,7 +148,7 @@ int client_dispatch_user_input(client_ctx_t *ctx, char *line, bool *out_running)
     if (!strcmp(verb, "log")) return client_query(ctx, args, false);
     if (strcmp(cmd, "online") == 0 || strcmp(cmd, "list") == 0) {
         if (!ctx->logged_in) {
-            printf("[!] Please log in first: 'login <username> <password>'.\n");
+            client_notice(ctx, "[!] Please log in first: 'login <username> <password>'.\n");
             return 0;
         }
         uint32_t req_id = ++ctx->req_id_counter;

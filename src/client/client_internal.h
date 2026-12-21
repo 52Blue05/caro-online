@@ -16,6 +16,7 @@ typedef enum {
 } client_cli_state_t;
 
 typedef struct {
+    struct terminal_ui *ui;
     int sock_fd;
     client_cli_state_t state;
     uint32_t req_id_counter;
@@ -75,12 +76,14 @@ void client_display_server_message(client_ctx_t *ctx, const char *payload, size_
 
 /* Điểm vào và xử lý lệnh */
 int client_run_self_test(void);
-int client_run_interactive_loop(const char *host, int port);
+int client_run_interactive_loop(const char *host, int port, int mode);
 void client_request_stop(int sig);
+void client_notice(client_ctx_t *ctx, const char *fmt, ...);
 int client_dispatch_user_input(client_ctx_t *ctx, char *line, bool *running);
 int client_parse_rank_args(const char *args, uint32_t *limit, uint32_t *offset, char *err, size_t size);
 int client_parse_log_args(const char *args, uint32_t *id, char *err, size_t size);
 int client_query(client_ctx_t *ctx, const char *args, bool ranking);
+int client_send_cell(client_ctx_t *ctx, int row, int col);
 int client_move(client_ctx_t *ctx, const char *coords);
 int client_match_command(client_ctx_t *ctx, const char *cmd);
 

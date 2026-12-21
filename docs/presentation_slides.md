@@ -32,7 +32,7 @@
 
 ```mermaid
 flowchart LR
-    subgraph Clients["Client CLI (poll: stdin + socket)"]
+    subgraph Clients["Client TUI / CLI (poll: stdin + socket)"]
         C1["Client A (X)"]
         C2["Client B (O)"]
         CN["Client N ..."]
@@ -175,7 +175,7 @@ sequenceDiagram
 ## Slide 10: Giới Hạn Hệ Thống & Hướng Phát Triển
 
 ### Các giới hạn hiện tại (Out-of-Scope)
-- **Giao diện người dùng:** Sử dụng Terminal CLI (ASCII 15×15), chưa có giao diện đồ họa (GUI/Web).
+- **Giao diện người dùng:** Terminal tương tác (TUI) trên Linux/WSL: bấm trực tiếp ô của bàn 15×15, hai đồng hồ do server quản lý. [Demo hết giờ với `--time 15`](clock_mouse.md).
 - **Bảo mật kênh truyền:** Sử dụng TCP thuần phục vụ môi trường LAN/localhost học thuật, chưa tích hợp mã hóa **TLS/SSL**.
 - **Kết nối lại giữa trận (Reconnect):** Khi người chơi rớt mạng giữa ván, hệ thống xử lý xử thua ngay (*forfeit*) để giải phóng phòng, chưa hỗ trợ giữ chỗ kết nối lại.
 - **Quy mô cấu hình mặc định:** Giới hạn tĩnh `64` client và `32` ván đồng thời trên 1 tiến trình Server.

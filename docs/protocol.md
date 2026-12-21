@@ -75,7 +75,7 @@ Mọi thông điệp truyền trên kênh TCP giữa Client và Server bắt bu�
 - **Kiểu dữ liệu:** Số nguyên dương không dấu 32-bit (`uint32_t`, biểu diễn chuỗi số thập phân, ví dụ: `42`).
 - **Mục đích:**
   - Server hỗ trợ đồng thời ít nhất 10 ván cờ độc lập (`game_id = 1, 2, ...`).
-  - Mọi bản tin liên quan đến trận đấu (`GAME_START`, `MOVE`, `MOVE_ACK`, `MOVE_BROADCAST`, `RESIGN`, `OFFER_DRAW`, `DRAW_RESP`, `GAME_OVER`, `GET_GAME_LOG`, `GAME_LOG_HDR`, `GAME_LOG_MOVE`, `GAME_LOG_END`) đều phải mang `game_id`.
+  - Mọi bản tin liên quan đến trận đấu (`GAME_START`, `CLOCK`, `MOVE`, `MOVE_ACK`, `MOVE_BROADCAST`, `RESIGN`, `OFFER_DRAW`, `DRAW_RESP`, `GAME_OVER`, `GET_GAME_LOG`, `GAME_LOG_HDR`, `GAME_LOG_MOVE`, `GAME_LOG_END`) đều phải mang `game_id`.
   - Giúp Server cô lập hoàn toàn các trận đấu: kiểm tra người gửi gói tin có thực sự là một trong hai đấu thủ của `game_id` đó hay không; ngăn chặn việc người chơi gửi nhầm hoặc cố ý can thiệp vào trận cờ của bàn khác.
 
 ### 3.3. Trường `expected_seq` / `seq` (Số thứ tự nước đi)
@@ -167,8 +167,9 @@ ERR\t<code>\t<message>\n            (3 trường khi ref_id == 0: lỗi cú phá
 - `CHALLENGE_REQ\t<invite_id>\t<challenger_id>\t<challenger_name>\n`
 - `CHALLENGE_RESP\t<invite_id>\t<ACCEPT|DECLINE|1|0>\n` (chấp nhận `"1"`/`"ACCEPT"` và `"0"`/`"DECLINE"`, không phân biệt hoa thường)
 
-#### 3. Diễn biến trận đấu (Tuần 3 & 4)
+#### 3. Diễn biến trận đấu
 - `GAME_START\t<game_id>\t<your_piece:X|O>\t<opponent_name>\n`
+- `CLOCK\t<game_id>\t<x_ms>\t<o_ms>\t<X|O|->\n` (chỉ server gửi). Hai số là số mili giây còn lại. `X` hoặc `O` chỉ bên đang chạy giờ; `-` là tạm dừng. Gửi khi bắt đầu, khi chờ ghi và khi tiếp tục, không gửi mỗi giây.
 - `MOVE\t<game_id>\t<seq>\t<row>\t<col>\n` (tọa độ 0-indexed `0..14`; ngoài biên/không phải số khi phân tích trả về `ERR 102`, ô đã có quân trả về `ERR 402`)
 - `MOVE_ACK\t<game_id>\t<seq>\t<row>\t<col>\n` (Gửi cho người vừa đi)
 - `MOVE_BROADCAST\t<game_id>\t<seq>\t<row>\t<col>\n` (Gửi cho đối thủ)
@@ -176,6 +177,8 @@ ERR\t<code>\t<message>\n            (3 trường khi ref_id == 0: lỗi cú phá
 - `OFFER_DRAW\t<game_id>\n`
 - `DRAW_RESP\t<game_id>\t<ACCEPT|DECLINE|1|0>\n` (chấp nhận `"1"`/`"ACCEPT"` và `"0"`/`"DECLINE"`; khi từ chối, server chuyển tiếp `DRAW_RESP\t<game_id>\t0\n` tới đối thủ)
 - `GAME_OVER\t<game_id>\t<outcome>\t<winner_name>\t<reason>\n` (5 trường cố định; `winner_name` là `"NONE"` nếu hòa hoặc hủy trận)
+
+Ví dụ: `CLOCK\t12\t11750\t15000\tO\n` cho biết X còn 11,75 giây và O đang dùng phần 15 giây của mình. Nếu O không đi kịp, server ghi kết quả và gửi `GAME_OVER\t12\tWIN\tnam\tTIMEOUT\n` cho cả hai (giả sử `nam` cầm X). `MOVE` vẫn chỉ chứa tọa độ, mã ván và số thứ tự. [Chi tiết cách tính giờ](clock_mouse.md).
 
 #### 4. Bảng xếp hạng, Nhật ký ván và Cập nhật điểm (Tuần 4)
 Mọi bản tin phản hồi đều tuân thủ giới hạn `<= 4096` bytes (`PROTO_MAX_PAYLOAD_SIZE`) và phân tách bằng `\t`:

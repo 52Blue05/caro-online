@@ -51,6 +51,7 @@ void client_match_event(client_ctx_t *ctx, const protocol_msg_t *msg) {
                 ctx->pending_user[0] = '\0';
                 ctx->draw_offered_by_me = false;
                 ctx->draw_offered_to_me = false;
+                if (ctx->ui) break;
 
                 printf("\n======================================================================\n");
                 printf("  [+] MATCH STARTED! Match #%u\n", ctx->current_game_id);
@@ -71,6 +72,7 @@ void client_match_event(client_ctx_t *ctx, const protocol_msg_t *msg) {
                 ctx->expected_seq = msg->seq + 1;
                 ctx->current_turn = ctx->opp_stone;
 
+                if (ctx->ui) break;
                 client_board_render(ctx);
                 printf("[+] Move acknowledged: [%c] placed at (%d, %d). Waiting for %s...\n",
                        (ctx->my_stone == CELL_X) ? 'X' : 'O',
@@ -85,6 +87,7 @@ void client_match_event(client_ctx_t *ctx, const protocol_msg_t *msg) {
                 ctx->expected_seq = msg->seq + 1;
                 ctx->current_turn = ctx->my_stone;
 
+                if (ctx->ui) break;
                 client_board_render(ctx);
                 printf("[*] Opponent %s played [%c] at (%d, %d). YOUR TURN!\n",
                        ctx->opponent_name,
@@ -97,6 +100,7 @@ void client_match_event(client_ctx_t *ctx, const protocol_msg_t *msg) {
         case CMD_OFFER_DRAW: {
             if (ctx->state == CLI_STATE_IN_GAME && msg->game_id == ctx->current_game_id) {
                 ctx->draw_offered_to_me = true;
+                if (ctx->ui) break;
                 printf("\n======================================================================\n");
                 printf("  [!] DRAW OFFER: Opponent '%s' has offered a draw!\n", ctx->opponent_name);
                 printf("      -> Type 'accept_draw' (or 'draw accept') to accept the draw\n");
@@ -109,6 +113,7 @@ void client_match_event(client_ctx_t *ctx, const protocol_msg_t *msg) {
         case CMD_DRAW_RESP: {
             if (ctx->state == CLI_STATE_IN_GAME) {
                 ctx->draw_offered_by_me = false;
+                if (ctx->ui) break;
                 printf("\n[-] Opponent %s declined your draw offer. Match continues!\n\n", ctx->opponent_name);
             }
             break;
@@ -119,7 +124,7 @@ void client_match_event(client_ctx_t *ctx, const protocol_msg_t *msg) {
             const char *winner = (msg->token_count > 3) ? msg->tokens[3] : "NONE";
             const char *reason = (msg->token_count > 4) ? msg->tokens[4] : "CONCLUDED";
 
-            client_display_game_over(ctx, outcome, winner, reason);
+            if (!ctx->ui) client_display_game_over(ctx, outcome, winner, reason);
 
             ctx->state = ctx->logged_in ? CLI_STATE_IN_LOBBY : CLI_STATE_UNAUTHENTICATED;
             ctx->current_game_id = 0;

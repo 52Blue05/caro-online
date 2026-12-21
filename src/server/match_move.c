@@ -21,6 +21,9 @@ int game_manager_handle_move(server_t *srv, int idx, uint32_t game_id, uint32_t 
         return server_send_err_ref(srv, idx, game_id, ERR_DATABASE, "Previous move pending DB commit");
     }
 
+    int64_t now = server_current_time_ms();
+    if (clock_expired(srv, slot, now)) return 0;
+
     /* Step 2: Game membership check */
     bool is_x = (slot->player_x_idx == idx && slot->player_x_gen == c->generation);
     bool is_o = (slot->player_o_idx == idx && slot->player_o_gen == c->generation);
@@ -72,6 +75,7 @@ int game_manager_handle_move(server_t *srv, int idx, uint32_t game_id, uint32_t 
         slot->pending_move = false;
         return -1;
     }
+    clock_pause(srv, slot, now);
     return 0;
 }
 
@@ -114,6 +118,12 @@ void move_recorded(server_t *srv, const db_response_t *resp) {
         uint32_t mover_uid = is_x ? slot->game.player_x_id : slot->game.player_o_id;
         game_log_move(resp->game_id, resp->seq, is_x ? "X" : "O",
                       mover_uid, mover_name, resp->row, resp->col);
+    }
+
+    /* Thời gian xử lý SQLite không tính vào đồng hồ của bên nào. */
+    if (slot->game.status == GAME_STATUS_IN_PROGRESS && !slot->pending_settle &&
+        slot->pending_disconnect_idx < 0 && slot->pending_resign_idx < 0) {
+        clock_resume(srv, slot);
     }
 
     /* Handle deferred disconnect, resign, or match conclusion */

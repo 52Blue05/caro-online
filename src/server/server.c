@@ -24,6 +24,7 @@ static void configure(server_t *srv, const char *host, int port, const char *db_
     }
 
     /* Thời hạn phản hồi lời mời */
+    srv->player_time_ms = DEFAULT_GAME_SECONDS * 1000;
     srv->next_invite_id = 1;
     srv->invite_timeout_sec = DEFAULT_INVITE_TIMEOUT_SEC;
     srv->invite_timeout_ms = (int64_t)DEFAULT_INVITE_TIMEOUT_SEC * 1000;

@@ -151,6 +151,7 @@ void client_query_event(client_ctx_t *ctx, const protocol_msg_t *msg) {
                 ctx->wins   = (int)msg->data.stats_update.wins;
                 ctx->draws  = (int)msg->data.stats_update.draws;
                 ctx->losses = (int)msg->data.stats_update.losses;
+                if (ctx->ui) break;
                 printf("\n[STATS UPDATED] %s (UID: %u) -> Points: %u | Wins: %u | Draws: %u | Losses: %u\n",
                        ctx->username[0] ? ctx->username : "Player",
                        (unsigned int)msg->data.stats_update.user_id,
@@ -159,6 +160,7 @@ void client_query_event(client_ctx_t *ctx, const protocol_msg_t *msg) {
                        (unsigned int)msg->data.stats_update.draws,
                        (unsigned int)msg->data.stats_update.losses);
             } else {
+                if (ctx->ui) break;
                 printf("\n[STATS UPDATE] UID: %u -> Points: %u | Wins: %u | Draws: %u | Losses: %u\n",
                        (unsigned int)msg->data.stats_update.user_id,
                        (unsigned int)msg->data.stats_update.points,

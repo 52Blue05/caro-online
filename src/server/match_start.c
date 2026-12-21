@@ -152,6 +152,7 @@ void game_created(server_t *srv, const db_response_t *resp) {
     snprintf(start_payload, sizeof(start_payload), "GAME_START\t%u\tO\t%s\n", gid, cX->username);
     server_send_payload_str(srv, po, start_payload);
 
+    clock_start(srv, slot);
     game_log_init(gid, cX->username, cX->user_id, cO->username, cO->user_id);
     server_log_event(stdout, "GAME", "start game=%u px=%s(client=%d) po=%s(client=%d)",
                      gid, cX->username, px, cO->username, po);
