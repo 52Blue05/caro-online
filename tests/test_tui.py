@@ -13,6 +13,7 @@ from contextlib import ExitStack
 from pathlib import Path
 
 import pyte
+from test_clock import local_server
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -230,6 +231,23 @@ def exercise(stack, port, db):
     d.close()
 
 
+def exercise_clock():
+    with local_server(3) as (port, db), ExitStack() as stack:
+        x, o = Terminal(stack, port, "timex"), Terminal(stack, port, "timeo")
+        x.login()
+        o.login()
+        x.play(o)
+        x.wait("00:03")
+        o.wait("00:02")
+        x.square("H8")
+        o.wait("X H8")
+        x.wait("Bạn thắng  •  Hết giờ", timeout=6)
+        o.wait("Bạn thua  •  Hết giờ")
+        with sqlite3.connect(db) as conn:
+            assert conn.execute("SELECT reason FROM games").fetchall() == [("TIMEOUT",)]
+        print("PASS  ncursesw countdown, turn change, TIMEOUT on both screens")
+
+
 def main():
     with ExitStack() as stack:
         path = Path(stack.enter_context(tempfile.TemporaryDirectory()))
@@ -251,6 +269,7 @@ def main():
         db = sqlite3.connect(path / "test.db")
         stack.callback(db.close)
         exercise(stack, port, db)
+    exercise_clock()
 
 
 if __name__ == "__main__":

@@ -6,7 +6,7 @@ Trịnh Ngọc Hoàng Nam và Đào Nhật Hưng
 
 > **Câu hỏi xuyên suốt** — Nam bấm H8. Vì sao Hưng nhìn thấy đúng một quân X, đúng ván, đúng lượt, dù TCP có thể đưa cho chương trình chỉ hai byte đầu tiên?
 
-Tài liệu này bám vào bản mã nguồn **đã sắp xếp lại trên máy**, có chế độ `--tui` và `CHALLENGE_END`. Các số dòng gắn với phiên bản đó. Nếu sửa code, hãy tìm theo tên hàm khi số dòng dịch chuyển. Các chức năng đề xuất trong PRD hoặc bản mô phỏng HTML chỉ là tư liệu lịch sử.
+Tài liệu này bám vào bản mã nguồn **đã hợp nhất**, có `--tui`, `--cli`, `CLOCK` và `CHALLENGE_END`. Các số dòng gắn với phiên bản đó. Nếu sửa code, hãy tìm theo tên hàm khi số dòng dịch chuyển. Các chức năng đề xuất trong PRD hoặc bản mô phỏng HTML chỉ là tư liệu lịch sử.
 
 **Mở trong VS Code.** Nhấn **Ctrl+Shift+V** để xem bản trình bày hoặc **Ctrl+K rồi V** để xem bên cạnh mã. Nhấn **Ctrl+P**, nhập `src/server/network/io.c:111` để mở thẳng lệnh nhận byte. Dùng **Ctrl+F** tìm `M05` hoặc `server_handle_client_read` trong file này. Mở khối **Đọc mã và giải thích** để đối chiếu mã đánh số với ghi chú. Nếu trình xem không nhảy tới số dòng của liên kết, dùng **Ctrl+G** trong tệp nguồn.
 
@@ -18,7 +18,7 @@ Tài liệu này bám vào bản mã nguồn **đã sắp xếp lại trên máy
 - [2. Từ socket đến kết nối TCP](#caro-phan-2)
 - [3. Đọc từng byte của giao thức Caro](#caro-phan-3)
 - [4. Vì sao một server phục vụ được nhiều người](#caro-phan-4)
-- [5. Từ điển 29 lệnh và 19 mã lỗi](#caro-phan-5)
+- [5. Từ điển 30 lệnh và 19 mã lỗi](#caro-phan-5)
 - [6. Theo dõi một ván thật từ H8 đến SQLite](#caro-phan-6)
 - [7. Quản lý phiên, lời mời và sự cố mạng](#caro-phan-7)
 - [8. Khi SQLite chậm, ai còn trả lời được PING?](#caro-phan-8)
@@ -33,7 +33,7 @@ Tài liệu này bám vào bản mã nguồn **đã sắp xếp lại trên máy
 | 1 giờ | Làm phép tính ở mục 3, đóng vai `poll` ở mục 4 và đọc bản ghi mục 6 | Vẽ được trường hợp nhận thiếu, nhận gộp, gửi một phần và DB bận |
 | Một buổi | Mở mã M03–M05, M07–M11, M13–M17, M22, M24. Chạy các bài mục 9 | Tự chỉ được dòng code cho từng câu trả lời, nêu một hạn chế và cách kiểm chứng |
 
-**Phạm vi.** Mục 12 gồm mã đánh số dòng của 43 tệp C, đủ 205 định nghĩa hàm trong `src/`, kể cả hai hàm `main` ở hai chương trình. Các lệnh liên tiếp cùng một ý có chung lời giải thích. Mục 11 chỉ dẫn header, schema, build và mã kiểm thử. Không cần học thuộc nguyên văn các bộ test hay mã cũ trong `docs/history/`.
+**Phạm vi.** Mục 12 gồm mã đánh số dòng của 51 tệp C, đủ 254 định nghĩa hàm trong `src/`, kể cả hai hàm `main` ở hai chương trình. Các lệnh liên tiếp cùng một ý có chung lời giải thích. Mục 11 chỉ dẫn header, schema, build và mã kiểm thử. Không cần học thuộc nguyên văn các bộ test hay mã cũ trong `docs/history/`.
 
 <a id="caro-phan-1" name="caro-phan-1"></a>
 
@@ -64,10 +64,10 @@ A và B giữ **hai kết nối khác nhau**. Mỗi kết nối truyền đượ
 
 | Câu hỏi về quyền quyết định | Nơi giữ dữ liệu | Mở mã |
 |---|---|---|
-| Client đang nhìn gì? | `client_ctx_t` có bản sao bàn, lượt, thống kê và cờ chờ | [`src/client/client_internal.h:18–66`](../src/client/client_internal.h#L18-L66) |
+| Client đang nhìn gì? | `client_ctx_t` có bản sao bàn, lượt, thống kê và cờ chờ | [`src/client/client_internal.h:18–74`](../src/client/client_internal.h#L18-L74) |
 | Kết nối nào vừa gửi? | `client_conn_t` giữ fd, generation, RX, TX và ID đã đăng nhập | [`include/session.h:33–57`](../include/session.h#L33-L57) |
-| Nước đi có hợp lệ không? | `game_slot_t` của server bao một `game_t` cùng thông tin các việc chờ | [`include/session.h:67–92`](../include/session.h#L67-L92), [`game_manager_handle_move()`](../src/server/game/match_move.c#L6-L80) |
-| Lệnh được mã hóa thế nào? | Bảng lệnh, hàm đóng khung và phân tích ở `src/common/` | [`src/common/protocol.c:14–45`](../src/common/protocol.c#L14-L45), [`protocol_unpack_frame()`](../src/common/frame.c#L48-L102) |
+| Nước đi có hợp lệ không? | `game_slot_t` của server bao một `game_t` cùng thông tin các việc chờ | [`include/session.h:67–96`](../include/session.h#L67-L96), [`game_manager_handle_move()`](../src/server/game/match_move.c#L6-L84) |
+| Lệnh được mã hóa thế nào? | Bảng lệnh, hàm đóng khung và phân tích ở `src/common/` | [`src/common/protocol.c:14–46`](../src/common/protocol.c#L14-L46), [`protocol_unpack_frame()`](../src/common/frame.c#L48-L102) |
 | Dữ liệu nào còn sau khi thoát? | SQLite lưu tài khoản, ván và nước đi nếu giữ file DB | [`schema.sql:7–51`](../schema.sql#L7-L51) |
 | Ai xử lý công việc chậm? | Worker nhận bản sao yêu cầu. Luồng chính vẫn quyết định trạng thái chơi | [`server_db_worker_thread()`](../src/server/db/db_queue.c#L47-L90), [`server_handle_db_responses()`](../src/server/db/db_queue.c#L93-L130) |
 
@@ -118,17 +118,17 @@ Sơ đồ mô tả quan hệ giữa API và giao thức. Hai tiến trình có t
 
 | Dòng thực hiện | Ý nghĩa cụ thể | Nếu bỏ hoặc làm sai |
 |---|---|---|
-| [`src/server/server.c:88–101`](../src/server/server.c#L88-L101) | Tạo socket IPv4 stream, xin tái sử dụng địa chỉ theo quy tắc hệ điều hành | Một cổng đã bị socket khác giữ vẫn có thể gây lỗi bind |
-| [`src/server/server.c:103–115`](../src/server/server.c#L103-L115) | Bật không chặn, gán IPv4, đổi cổng bằng `htons` | Cổng 8888 là `0x22B8`. Hai byte mạng phải là `22 B8` |
-| [`src/server/server.c:117–130`](../src/server/server.c#L117-L130) | `bind` gắn tên cục bộ, `listen` mở hàng chờ | `listen` thành công chưa tạo ra socket riêng cho A |
+| [`src/server/server.c:89–102`](../src/server/server.c#L89-L102) | Tạo socket IPv4 stream, xin tái sử dụng địa chỉ theo quy tắc hệ điều hành | Một cổng đã bị socket khác giữ vẫn có thể gây lỗi bind |
+| [`src/server/server.c:104–116`](../src/server/server.c#L104-L116) | Bật không chặn, gán IPv4, đổi cổng bằng `htons` | Cổng 8888 là `0x22B8`. Hai byte mạng phải là `22 B8` |
+| [`src/server/server.c:118–131`](../src/server/server.c#L118-L131) | `bind` gắn tên cục bộ, `listen` mở hàng chờ | `listen` thành công chưa tạo ra socket riêng cho A |
 | [`src/client/net.c:28–53`](../src/client/net.c#L28-L53) | Client gọi `connect` với IP số và cổng đích | `localhost` không được phân giải ở đây vì code dùng `inet_pton`. Hãy dùng `127.0.0.1` cho demo này |
-| [`src/server/network/connections.c:29–58`](../src/server/network/connections.c#L29-L58) | `accept` trả fd mới. Sau đó đặt non-blocking lại cho fd mới | Trên Linux, fd được accept không tự kế thừa `O_NONBLOCK` của listener. Xem [accept(2)](https://man7.org/linux/man-pages/man2/accept.2.html) |
-| [`src/server/network/connections.c:61–99`](../src/server/network/connections.c#L61-L99) | Tìm slot trống, gắn thế hệ mới và ghi địa chỉ peer | Đầy 64 slot thì đóng fd vừa nhận |
-| [`src/server/network/connections.c:103–146`](../src/server/network/connections.c#L103-L146) | Đóng fd, hủy mời, xử lý ván, xóa bộ đệm, phát lại sảnh | Nếu chỉ close mà quên state thì đối thủ có thể tiếp tục thấy người đã thoát |
+| [`src/server/network/connections.c:32–61`](../src/server/network/connections.c#L32-L61) | `accept` trả fd mới. Sau đó đặt non-blocking lại cho fd mới | Trên Linux, fd được accept không tự kế thừa `O_NONBLOCK` của listener. Xem [accept(2)](https://man7.org/linux/man-pages/man2/accept.2.html) |
+| [`src/server/network/connections.c:64–106`](../src/server/network/connections.c#L64-L106) | Tìm slot trống, gắn thế hệ mới và ghi địa chỉ peer | Đầy 64 slot thì đóng fd vừa nhận |
+| [`src/server/network/connections.c:110–153`](../src/server/network/connections.c#L110-L153) | Đóng fd, hủy mời, xử lý ván, xóa bộ đệm, phát lại sảnh | Nếu chỉ close mà quên state thì đối thủ có thể tiếp tục thấy người đã thoát |
 
 **Một cổng phục vụ hai người ra sao?** Ví dụ minh họa A dùng `127.0.0.1:51001` tới `127.0.0.1:8888` và B dùng `127.0.0.1:51002` tới cùng đích. Trong cùng ngữ cảnh mạng, hai kết nối TCP này có bộ bốn địa chỉ và cổng khác nhau. Các số 51001, 51002 chỉ là ví dụ. fd là số hiệu cục bộ của tiến trình. `clients[3]` là phần tử do ứng dụng chọn. `user_id` là khóa tài khoản lưu trong SQLite.
 
-**Ba con số thường bị hỏi.** Backlog 16 liên quan đến các kết nối chờ accept trên Linux, bảng phiên có 64 chỗ và bảng ván có 32 chỗ. [listen(2)](https://man7.org/linux/man-pages/man2/listen.2.html) mô tả hàng chờ. Hằng của dự án ở [`include/server.h:40–55`](../include/server.h#L40-L55) và [`include/game.h:13–15`](../include/game.h#L13-L15). Không suy ra 32 ván đã được kiểm thử chỉ từ kích thước mảng.
+**Ba con số thường bị hỏi.** Backlog 16 liên quan đến các kết nối chờ accept trên Linux, bảng phiên có 64 chỗ và bảng ván có 32 chỗ. [listen(2)](https://man7.org/linux/man-pages/man2/listen.2.html) mô tả hàng chờ. Hằng của dự án ở [`include/server.h:41–56`](../include/server.h#L41-L56) và [`include/game.h:13–15`](../include/game.h#L13-L15). Không suy ra 32 ván đã được kiểm thử chỉ từ kích thước mảng.
 
 **Địa chỉ dùng khi demo.** Chương trình server mặc định dùng `0.0.0.0`, còn [`Dockerfile:15–16`](../Dockerfile#L15-L16) chọn `127.0.0.1`. Bản chạy với `--network none` dùng loopback bên trong container. Lệnh `docker exec` tạo client trong chính môi trường mạng đó. Máy khác không thể tham gia phiên này bằng cách gõ `127.0.0.1` trên máy của họ. Ở nhánh server, địa chỉ chữ không hợp lệ hiện bị đổi thành `INADDR_ANY`. Khi demo nội bộ nên truyền IP đúng và kiểm tra log INIT.
 
@@ -205,7 +205,7 @@ Tổng nhận `2 + 8 + 12 + 8 = 30`. Tổng tiêu thụ `17 + 13 = 30`. Không m
 | [`src/common/frame.c:69–82`](../src/common/frame.c#L69-L82) | N = 0 hoặc N > 4096 là lỗi. N đúng nhưng thiếu byte là trạng thái chờ. |
 | [`src/common/frame.c:86–101`](../src/common/frame.c#L86-L101) | Chừa chỗ cho NUL, kiểm tra LF. Ghi riêng N và tổng số byte lấy khỏi RX. |
 | [`src/server/network/io.c:52–77`](../src/server/network/io.c#L52-L77) | Thiếu thì dừng tạm. Sai khung thì đóng. Hợp lệ thì dồn đuôi và phân loại lệnh. |
-| [`src/common/protocol.c:114–153`](../src/common/protocol.c#L114-L153) | Loại CR/LF cuối và tách TAB. Tối đa 80 trường, mỗi ô lưu 255 byte hữu ích cộng NUL. Bản này có thể cắt phần dư. |
+| [`src/common/protocol.c:115–154`](../src/common/protocol.c#L115-L154) | Loại CR/LF cuối và tách TAB. Tối đa 80 trường, mỗi ô lưu 255 byte hữu ích cộng NUL. Bản này có thể cắt phần dư. |
 | [`src/common/decode.c:23–43`](../src/common/decode.c#L23-L43) | Với MOVE, trường 1 là game_id, 2 là seq, 3 và 4 là hàng và cột. Tọa độ phải thuộc 0–14. |
 
 **Điểm phân biệt khi trả lời.** `PROTO_NEED_MORE_DATA` là trạng thái nội bộ giữa các hàm C. `ERR 102` là phản hồi ứng dụng. `EAGAIN` là mã lỗi từ API hệ điều hành. Ba giá trị ở ba tầng khác nhau.
@@ -271,7 +271,7 @@ Các dòng trống tách nhóm. Dấu `}` kết thúc nhánh hoặc vòng theo m
 
 ### Mỗi lượt của poll
 
-Hãy mở [`server_run()`](../src/server/network/event_loop.c#L136-L171) và nói lần lượt theo thứ tự dòng 141–167. **Chuẩn bị mảng, chờ, kiểm tra thời hạn, nhận kết nối, lấy kết quả DB, xử lý client, kiểm tra ván mất kết nối.** Trong đó `poll` chỉ báo khả năng thực hiện I/O. Nó không phân tích lệnh và không tự lấy dữ liệu ra khỏi socket. Xem [poll(2)](https://man7.org/linux/man-pages/man2/poll.2.html).
+Hãy mở [`server_run()`](../src/server/network/event_loop.c#L136-L172) và nói lần lượt theo thứ tự dòng 141–167. **Chuẩn bị mảng, chờ, kiểm tra thời hạn, nhận kết nối, lấy kết quả DB, xử lý client, kiểm tra ván mất kết nối.** Trong đó `poll` chỉ báo khả năng thực hiện I/O. Nó không phân tích lệnh và không tự lấy dữ liệu ra khỏi socket. Xem [poll(2)](https://man7.org/linux/man-pages/man2/poll.2.html).
 
 Ví dụ giả định server đang dùng hai slot không liền nhau. Giá trị fd và chỉ số dưới đây chỉ phục vụ minh họa.
 
@@ -310,24 +310,24 @@ B cần nhận `MOVE_BROADCAST` dài 27 byte. [`server_queue_send()`](../src/ser
 
 ### Chống một kết nối chiếm hết lượt
 
-[`include/server.h:42–52`](../include/server.h#L42-L52) đặt hạn mức đọc **32 KiB** và xử lý **16 khung** mỗi lượt của một client. Hãy tưởng tượng 17 PING ngắn đã nằm trong RX. Sau 16 khung còn một khung hoàn chỉnh. [`server_client_has_pending_frame()`](../src/server/network/event_loop.c#L6-L17) nhận thấy có việc trong RAM, [`prepare_poll()`](../src/server/network/event_loop.c#L20-L58) đặt thời gian chờ bằng 0. [`process_client_events()`](../src/server/network/event_loop.c#L94-L133) có vòng thứ hai cho những client chưa được xử lý đọc ở lượt này. Vì vậy, ngay cả khi không có byte mới từ kernel thì khung thứ 17 vẫn có cơ hội được xử lý.
+[`include/server.h:43–53`](../include/server.h#L43-L53) đặt hạn mức đọc **32 KiB** và xử lý **16 khung** mỗi lượt của một client. Hãy tưởng tượng 17 PING ngắn đã nằm trong RX. Sau 16 khung còn một khung hoàn chỉnh. [`server_client_has_pending_frame()`](../src/server/network/event_loop.c#L6-L17) nhận thấy có việc trong RAM, [`prepare_poll()`](../src/server/network/event_loop.c#L20-L58) đặt thời gian chờ bằng 0. [`process_client_events()`](../src/server/network/event_loop.c#L94-L133) có vòng thứ hai cho những client chưa được xử lý đọc ở lượt này. Vì vậy, ngay cả khi không có byte mới từ kernel thì khung thứ 17 vẫn có cơ hội được xử lý.
 
 | Đồng hồ | Khi nào dùng | Cần nhớ |
 |---|---|---|
 | 100 ms hoặc 0 | Vòng server | Chờ bình thường hoặc kiểm tra ngay khi RX có việc |
-| 40 ms hoặc 100 ms | TUI hoặc CLI trên Linux | Chờ stdin và socket ở [`src/client/interactive.c:141–171`](../src/client/interactive.c#L141-L171) |
+| 40 ms hoặc 100 ms | TUI hoặc CLI trên Linux | Chờ stdin và socket ở [`src/client/interactive.c:145–174`](../src/client/interactive.c#L145-L174) |
 | Lớn hơn 10 giây | Có RX dở, tính từ last_active_ts | [`check_timeouts_and_diagnostics()`](../src/server/network/event_loop.c#L61-L91) không đặt giới hạn tuyệt đối từ byte đầu, hoạt động mới có thể dời mốc |
 | 30 giây mặc định | Lời mời | [`challenge_check_timeouts()`](../src/server/lobby/challenge.c#L166-L193) dùng hạn theo mili giây, có thể thay qua CARO_INVITE_TIMEOUT |
-| 3 giây | Mất kết nối trong ván | [`game_manager_handle_disconnect()`](../src/server/game/match_end.c#L78-L95) dùng đồng hồ đơn điệu từ khi ứng dụng phát hiện ngắt |
+| 3 giây | Mất kết nối trong ván | [`game_manager_handle_disconnect()`](../src/server/game/match_end.c#L78-L98) dùng đồng hồ đơn điệu từ khi ứng dụng phát hiện ngắt |
 | 30 giây sau 5 lần sai | Giới hạn đăng nhập | [`login_result()`](../src/server/lobby/account_results.c#L60-L126) áp dụng theo tên trong bảng nhớ của server |
 
 **Ước lượng bộ nhớ.** Mỗi phiên có hai mảng 65536 byte. Tổng phần RX và TX riêng trong bảng tĩnh là `64 × 2 × 65536 = 8388608` byte, tức **8 MiB**. Đây chưa gồm bàn cờ, hàng DB, stack, socket buffer của kernel và phần khác. Vị trí `static server_t g_server` trong [`src/server/main.c:10`](../src/server/main.c#L10) giúp tránh đưa cấu trúc lớn này lên stack của main.
 
 <a id="caro-phan-5" name="caro-phan-5"></a>
 
-## 5. Từ điển 29 lệnh và 19 mã lỗi
+## 5. Từ điển 30 lệnh và 19 mã lỗi
 
-Các cột dưới đây mô tả dạng dữ liệu dự án **thường phát ra**. Mỗi khoảng cách giữa các trường trong cột thứ ba biểu thị một TAB. Mỗi dòng trên dây có LF cuối và được bọc bởi header độ dài riêng. Dấu ngoặc vuông mô tả phần tùy chọn, dấu ba chấm biểu thị phần lặp. Không gửi dấu ngoặc. C là client và S là server. So với [`src/common/protocol.c:14–45`](../src/common/protocol.c#L14-L45) và [`protocol_parse_msg()`](../src/common/decode.c#L173-L360).
+Các cột dưới đây mô tả dạng dữ liệu dự án **thường phát ra**. Mỗi khoảng cách giữa các trường trong cột thứ ba biểu thị một TAB. Mỗi dòng trên dây có LF cuối và được bọc bởi header độ dài riêng. Dấu ngoặc vuông mô tả phần tùy chọn, dấu ba chấm biểu thị phần lặp. Không gửi dấu ngoặc. C là client và S là server. So với [`src/common/protocol.c:14–46`](../src/common/protocol.c#L14-L46) và [`protocol_parse_msg()`](../src/common/decode.c#L173-L369).
 
 | Tên lệnh | Chiều thông thường | Trường sau tên lệnh | Khi nào dùng | Hàm cần mở |
 |---|---|---|---|---|
@@ -343,14 +343,15 @@ Các cột dưới đây mô tả dạng dữ liệu dự án **thường phát 
 | `CHALLENGE_REQ` | S → C | `iid challenger_uid challenger_name` | Gửi tới người được mời | [`challenge_create()`](../src/server/lobby/challenge.c#L7-L89) |
 | `CHALLENGE_RESP` | C → S | `iid decision` | 1 đồng ý hoặc 0 từ chối. Server cũng hiểu ACCEPT hoặc DECLINE | [`challenge_respond()`](../src/server/lobby/challenge.c#L92-L150) |
 | `CHALLENGE_END` | S → C | `iid EXPIRED/CANCELLED` | Báo cho người nhận khi hết hạn hoặc người mời rời mạng | [`release_recipient()`](../src/server/lobby/challenge.c#L153-L163) |
-| `GAME_START` | S → C | `gid my_stone opponent` | Cùng mã ván, hai góc nhìn. Người mời là X | [`game_created()`](../src/server/game/match_start.c#L87-L163) |
-| `MOVE` | C → S | `gid seq row col` | Yêu cầu đi quân. Server suy người chơi từ phiên | [`game_manager_handle_move()`](../src/server/game/match_move.c#L6-L80) |
-| `MOVE_ACK` | S → C | `gid seq row col` | Xác nhận với người vừa đánh sau khi lưu | [`move_recorded()`](../src/server/game/match_move.c#L83-L142) |
-| `MOVE_BROADCAST` | S → C | `gid seq row col` | Cập nhật cho đối thủ duy nhất | [`move_recorded()`](../src/server/game/match_move.c#L83-L142) |
-| `RESIGN` | C → S | `gid` | Xin đầu hàng. Có thể chờ xử lý xong nước đang ghi | [`match_control()`](../src/server/commands.c#L38-L87) |
-| `OFFER_DRAW` | C → S → C | `gid` | Server chuyển đề nghị hòa sang phiên kia | [`match_control()`](../src/server/commands.c#L38-L87) |
-| `DRAW_RESP` | C → S, có thể S → C | `gid decision` | Chấp nhận thì xử lý kết thúc. Từ chối thì chuyển 0 cho đối thủ | [`match_control()`](../src/server/commands.c#L38-L87) |
-| `GAME_OVER` | S → C | `gid outcome winner reason` | Kết quả, tên người thắng hoặc NONE và nguyên nhân | [`game_settled()`](../src/server/game/match_end.c#L139-L210) |
+| `GAME_START` | S → C | `gid my_stone opponent` | Cùng mã ván, hai góc nhìn. Người mời là X | [`game_created()`](../src/server/game/match_start.c#L87-L164) |
+| `CLOCK` | S → C | `gid x_ms o_ms active` | Quỹ còn lại của X và O tính bằng ms. Bên đang chạy là X hoặc O, dấu trừ khi tạm dừng | [`publish()`](../src/server/game/match_clock.c) |
+| `MOVE` | C → S | `gid seq row col` | Yêu cầu đi quân. Server suy người chơi từ phiên | [`game_manager_handle_move()`](../src/server/game/match_move.c#L6-L84) |
+| `MOVE_ACK` | S → C | `gid seq row col` | Xác nhận với người vừa đánh sau khi lưu | [`move_recorded()`](../src/server/game/match_move.c#L87-L152) |
+| `MOVE_BROADCAST` | S → C | `gid seq row col` | Cập nhật cho đối thủ duy nhất | [`move_recorded()`](../src/server/game/match_move.c#L87-L152) |
+| `RESIGN` | C → S | `gid` | Xin đầu hàng. Có thể chờ xử lý xong nước đang ghi | [`match_control()`](../src/server/commands.c#L38-L89) |
+| `OFFER_DRAW` | C → S → C | `gid` | Server chuyển đề nghị hòa sang phiên kia | [`match_control()`](../src/server/commands.c#L38-L89) |
+| `DRAW_RESP` | C → S, có thể S → C | `gid decision` | Chấp nhận thì xử lý kết thúc. Từ chối thì chuyển 0 cho đối thủ | [`match_control()`](../src/server/commands.c#L38-L89) |
+| `GAME_OVER` | S → C | `gid outcome winner reason` | Kết quả, tên người thắng hoặc NONE và nguyên nhân | [`game_settled()`](../src/server/game/match_end.c#L142-L213) |
 | `GET_LEADERBOARD` | C → S | `rid [limit [offset]]` | Trang mặc định 10 hàng từ vị trí 0 | [`parse_ranking_request()`](../src/common/decode.c#L71-L91) |
 | `LEADERBOARD_HDR` | S → C | `rid total offset count` | Mở trang. total là tổng toàn bảng, count là số hàng trong trang | [`protocol_create_leaderboard_hdr()`](../src/common/encode.c#L70-L80) |
 | `LEADERBOARD_ROW` | S → C | `rid rank name points wins draws losses` | Một người trong bảng | [`protocol_create_leaderboard_row()`](../src/common/encode.c#L83-L98) |
@@ -359,7 +360,15 @@ Các cột dưới đây mô tả dạng dữ liệu dự án **thường phát 
 | `GAME_LOG_HDR` | S → C | `rid gid X_name O_name status outcome winner reason n` | Mở lịch sử gồm n nước. Trường chưa có có thể là NONE | [`protocol_create_game_log_hdr()`](../src/common/encode.c#L112-L135) |
 | `GAME_LOG_MOVE` | S → C | `rid gid seq stone name row col created_at` | Một nước theo thứ tự. Dấu cách trong ngày giờ thuộc cùng một trường | [`protocol_create_game_log_move()`](../src/common/encode.c#L138-L157) |
 | `GAME_LOG_END` | S → C | `rid gid n` | Kết thúc lịch sử. rid = 0 dùng cho lịch sử tự gửi sau ván | [`protocol_create_game_log_end()`](../src/common/encode.c#L160-L170) |
-| `STATS_UPDATE` | S → C | `uid points wins draws losses` | Số liệu mới cho đúng tài khoản | [`server_send_stats_update()`](../src/server/game/match_end.c#L125-L136) |
+| `STATS_UPDATE` | S → C | `uid points wins draws losses` | Số liệu mới cho đúng tài khoản | [`server_send_stats_update()`](../src/server/game/match_end.c#L128-L139) |
+
+### Đồng hồ thay đổi luồng TCP ra sao?
+
+Server dùng [`clock_poll_timeout`](../src/server/game/match_clock.c) để chọn thời gian chờ nhỏ hơn giữa hạn gần nhất và giới hạn của vòng lặp. Mỗi lần `poll` thức dậy, server xét hết giờ trước khi nhận thêm nước đi. `--time 15` cấp 15 giây cho mỗi người trong cả ván. Các số trên dây tính bằng mili giây.
+
+Ví dụ giả định ván 12 bắt đầu với `CLOCK\t12\t15000\t15000\tX\n`. X suy nghĩ 3 giây rồi bấm H8. Khi đã xếp yêu cầu ghi vào hàng đợi, server phát `CLOCK\t12\t12000\t15000\t-\n`. Ghi thành công dẫn đến ACK cho X, BROADCAST cho O và bản tin với cờ O nếu ván còn chơi. Nếu ghi lỗi, bàn và lượt không đổi, đồng hồ X chạy lại. Khi mất kết nối trước hạn, đồng hồ dừng để có thể áp dụng đúng quy tắc 3 giây.
+
+**Thầy có thể hỏi** nếu sửa giờ máy client thì có kéo dài lượt không? Máy khách chỉ [ước tính thời gian để vẽ](../src/client/clock.c). Server tự đo bằng đồng hồ đơn điệu, quyết định `TIMEOUT` và lưu kết quả trước khi gửi `GAME_OVER`. Xem [bài thử khóa SQLite và 10 ván hết giờ](../tests/test_clock.py) và [cách demo](clock_mouse.md).
 
 ### Những con số dễ nhầm nhất
 
@@ -374,7 +383,7 @@ Các cột dưới đây mô tả dạng dữ liệu dự án **thường phát 
 | `seq` | Trạng thái lượt của ván | Mỗi nước được chấp nhận tăng 1 | X đi 1, O đi 2, X đi 3. Hai người dùng chung chuỗi số |
 | Số thứ tự TCP | TCP của hai hệ điều hành | Từng chiều của từng kết nối | Theo dõi vị trí trong luồng byte. Không thể dùng thay cho seq của ván |
 
-Xem [`include/protocol.h:159–184`](../include/protocol.h#L159-L184), [`include/session.h:21–57`](../include/session.h#L21-L57). Tên trường C `msg.request_id` đôi khi chứa mã lời mời. Phải nhìn lệnh để hiểu ý nghĩa. Một lỗi `ERR` có thể tham chiếu rid, iid hoặc gid.
+Xem [`include/protocol.h:160–186`](../include/protocol.h#L160-L186), [`include/session.h:21–57`](../include/session.h#L21-L57). Tên trường C `msg.request_id` đôi khi chứa mã lời mời. Phải nhìn lệnh để hiểu ý nghĩa. Một lỗi `ERR` có thể tham chiếu rid, iid hoặc gid.
 
 ### Bảng xử lý lỗi cho phần hỏi đáp
 
@@ -400,7 +409,7 @@ Xem [`include/protocol.h:159–184`](../include/protocol.h#L159-L184), [`include
 | 500 | Lỗi nội bộ | Hàng yêu cầu DB hết chỗ hoặc không còn slot mời |
 | 501 | Lỗi hoặc thao tác DB chưa xong | Ghi nước đi thất bại hoặc nước trước đang chờ lưu |
 
-Nguồn đối chiếu nằm ở [`include/protocol.h:39–65`](../include/protocol.h#L39-L65), [`src/server/commands.c:95–113`](../src/server/commands.c#L95-L113), [`src/server/network/io.c:55–63`](../src/server/network/io.c#L55-L63) và [`src/server/game/match_move.c:11–54`](../src/server/game/match_move.c#L11-L54). Đây là mã riêng của Caro. Đừng dùng nghĩa HTTP để giải thích 401, 403, 404.
+Nguồn đối chiếu nằm ở [`include/protocol.h:39–65`](../include/protocol.h#L39-L65), [`src/server/commands.c:97–115`](../src/server/commands.c#L97-L115), [`src/server/network/io.c:55–63`](../src/server/network/io.c#L55-L63) và [`src/server/game/match_move.c:11–57`](../src/server/game/match_move.c#L11-L57). Đây là mã riêng của Caro. Đừng dùng nghĩa HTTP để giải thích 401, 403, 404.
 
 **Tình huống phân loại lỗi.** Nếu một lệnh sai cả lượt và seq, trong một trận đang hoạt động bình thường, server kiểm tra lượt trước nên trả 401. Nếu hàng đã là 15 thì parser có thể trả 102 trước cả bước kiểm lượt. Khi thử bằng giao diện, client thường chặn sớm, vì thế một cảnh báo cục bộ không chứng minh đã nhận khung ERR từ mạng.
 
@@ -409,6 +418,8 @@ Nguồn đối chiếu nằm ở [`include/protocol.h:39–65`](../include/proto
 ## 6. Theo dõi một ván thật từ H8 đến SQLite
 
 ### Cách lấy dữ liệu
+
+**Ghi chú về phiên bản.** Bản ghi thực nghiệm dưới đây được thu trước khi nhóm thêm `CLOCK`. Khi chạy bản hiện tại, mỗi bên nhận thêm `CLOCK` sau `GAME_START`, khi dừng giờ để ghi nước và khi tiếp tục. Độ dài từng khung `MOVE`, `MOVE_ACK` và `MOVE_BROADCAST` vẫn giữ nguyên.
 
 Thí nghiệm dùng server C của image `caro-it4062:tui` trong một container riêng, dùng DB trống `study.db` và hai client kiểm thử bằng socket Python trên `127.0.0.1:18788`. Dưới đây là **byte ứng dụng đọc từ TCP**. Bản ghi không phân tích số segment IP/TCP. Client kiểm thử chủ động tạo payload theo mẫu của chương trình, còn thao tác chuột của client C được kiểm tra riêng ở mục 9.
 
@@ -420,18 +431,18 @@ Thí nghiệm dùng server C của image `caro-it4062:tui` trong một container
 
 | Bước | Vị trí cụ thể | Dữ liệu thay đổi và điều còn phải chờ |
 |---:|---|---|
-| 1 | [`src/client/tui/tui_draw.c:126–131`](../src/client/tui/tui_draw.c#L126-L131), [`src/client/tui/tui.c:239–256`](../src/client/tui/tui.c#L239-L256) | Lấy điểm bấm trừ gốc bàn. Nếu x tương đối là 22, y là 7 thì cột `22 / 3 = 7` theo phép chia nguyên. Hàng 7, cột 7 là H8 |
-| 2 | [`src/client/tui/tui.c:170–183`](../src/client/tui/tui.c#L170-L183), [`src/client/commands/match_commands.c:9–54`](../src/client/commands/match_commands.c#L9-L54) | `place` gọi `client_move` với chuỗi `7 7`. Khi CLI gõ H8, [`client_parse_coordinates()`](../src/client/board.c#L129-L186) cũng cho cùng kết quả |
+| 1 | [`src/client/tui/tui_draw.c:133–138`](../src/client/tui/tui_draw.c#L133-L138), [`src/client/tui/tui.c:240–257`](../src/client/tui/tui.c#L240-L257) | Lấy điểm bấm trừ gốc bàn. Nếu x tương đối là 22, y là 7 thì cột `22 / 3 = 7` theo phép chia nguyên. Hàng 7, cột 7 là H8 |
+| 2 | [`src/client/tui/tui.c:171–184`](../src/client/tui/tui.c#L171-L184), [`src/client/commands/match_commands.c:9–54`](../src/client/commands/match_commands.c#L9-L54) | `place` gọi `client_move` với chuỗi `7 7`. Khi CLI gõ H8, [`client_parse_coordinates()`](../src/client/board.c#L129-L186) cũng cho cùng kết quả |
 | 3 | [`src/client/net.c:56–96`](../src/client/net.c#L56-L96), [`src/common/frame.c:6–45`](../src/common/frame.c#L6-L45) | Ghép MOVE thành 17 byte ở ván 1. Client đặt `move_pending=true`, chưa vẽ X |
 | 4 | [`src/server/network/event_loop.c:113–120`](../src/server/network/event_loop.c#L113-L120), [`src/server/network/io.c:89–140`](../src/server/network/io.c#L89-L140) | POLLIN làm server đọc byte vào RX của A. B không bị dùng chung bộ đệm |
 | 5 | [`src/server/network/io.c:40–85`](../src/server/network/io.c#L40-L85), [`src/common/decode.c:23–43`](../src/common/decode.c#L23-L43) | Bóc N và 4 + N, lấy `game_id=1, seq=1, row=7, col=7` |
-| 6 | [`src/server/commands.c:160–161`](../src/server/commands.c#L160-L161), [`src/server/game/match_move.c:6–60`](../src/server/game/match_move.c#L6-L60) | Kiểm tra ván, trạng thái chờ, danh tính, lượt, seq và ô. Ghi `slot->pending_move=true` |
-| 7 | [`src/server/game/match_move.c:62–79`](../src/server/game/match_move.c#L62-L79), [`src/server/db/db_queue.c:29–34`](../src/server/db/db_queue.c#L29-L34) | Chép công việc DB_REQ_RECORD_MOVE vào hàng đợi. Vòng mạng có thể quay sang người khác |
+| 6 | [`src/server/commands.c:162–163`](../src/server/commands.c#L162-L163), [`src/server/game/match_move.c:6–63`](../src/server/game/match_move.c#L6-L63) | Kiểm tra ván, trạng thái chờ, danh tính, lượt, seq và ô. Ghi `slot->pending_move=true` |
+| 7 | [`src/server/game/match_move.c:65–83`](../src/server/game/match_move.c#L65-L83), [`src/server/db/db_queue.c:29–34`](../src/server/db/db_queue.c#L29-L34) | Chép công việc DB_REQ_RECORD_MOVE vào hàng đợi. Vòng mạng có thể quay sang người khác |
 | 8 | [`src/server/db/db_jobs.c:91–97`](../src/server/db/db_jobs.c#L91-L97), [`src/storage/games.c:52–110`](../src/storage/games.c#L52-L110) | Worker ghi dòng `(1,1,X,7,7)` vào moves. Nếu thất bại thì đi theo nhánh 501 |
 | 9 | [`src/server/db/db_queue.c:73–78`](../src/server/db/db_queue.c#L73-L78), [`src/server/db/db_queue.c:93–128`](../src/server/db/db_queue.c#L93-L128) | Worker xếp phản hồi và báo pipe. Luồng chính đọc batch rồi gọi `move_recorded` |
-| 10 | [`src/server/game/match_move.c:96–116`](../src/server/game/match_move.c#L96-L116), [`src/server/game/game.c:123–148`](../src/server/game/game.c#L123-L148) | Nếu đã ghi thành công thì server mới đặt X, đếm 1 nước, chờ seq 2, chuyển lượt O trong ví dụ này |
+| 10 | [`src/server/game/match_move.c:100–120`](../src/server/game/match_move.c#L100-L120), [`src/server/game/game.c:123–148`](../src/server/game/game.c#L123-L148) | Nếu đã ghi thành công thì server mới đặt X, đếm 1 nước, chờ seq 2, chuyển lượt O trong ví dụ này |
 | 11 | [`server_send_payload_str()`](../src/server/responses.c#L6-L13), [`server_handle_client_write()`](../src/server/network/io.c#L144-L195) | Hai TX riêng. ACK cho Nam, BROADCAST cho Hưng. Không có đảm bảo màn hình nào vẽ xong trước |
-| 12 | [`src/client/events/match_events.c:72–103`](../src/client/events/match_events.c#L72-L103), [`src/client/interactive.c:158–171`](../src/client/interactive.c#L158-L171) | Hai client cùng ghi X ở H8. Nam bỏ cờ chờ, Hưng thấy đến lượt mình. Vòng TUI vẽ lại |
+| 12 | [`src/client/events/match_events.c:72–103`](../src/client/events/match_events.c#L72-L103), [`src/client/interactive.c:162–174`](../src/client/interactive.c#L162-L174) | Hai client cùng ghi X ở H8. Nam bỏ cờ chờ, Hưng thấy đến lượt mình. Vòng TUI vẽ lại |
 
 **Điểm dừng để hỏi ngược chính mình.** Ở bước 7, DB có chắc đã ghi chưa? Chưa. Ở bước 10, A có chắc đã nhận kết quả chưa? Cũng chưa. Nếu được yêu cầu sửa tình huống đứt kết nối sau khi DB đã lưu, cần nghĩ đến cơ chế lấy lại trạng thái theo gid và seq. Hiện dự án không có giao thức nối lại ván.
 
@@ -556,7 +567,7 @@ IN_LOBBY <────────── từ chối, hủy, hết hạn ──�
                          IN_LOBBY          với phiên còn sống
 ```
 
-Mọi trạng thái có socket đều có thể chuyển sang DISCONNECTED. [`include/session.h:9–30`](../include/session.h#L9-L30) và [`src/client/client_internal.h:11–24`](../src/client/client_internal.h#L11-L24) dùng enum riêng cho hai tiến trình. Các giá trị số không nhất thiết giống nhau. Chẳng hạn trạng thái đang chơi của phía server là 5 còn phía client là 3. Hai bên đồng bộ qua thông điệp.
+Mọi trạng thái có socket đều có thể chuyển sang DISCONNECTED. [`include/session.h:9–30`](../include/session.h#L9-L30) và [`src/client/client_internal.h:11–32`](../src/client/client_internal.h#L11-L32) dùng enum riêng cho hai tiến trình. Các giá trị số không nhất thiết giống nhau. Chẳng hạn trạng thái đang chơi của phía server là 5 còn phía client là 3. Hai bên đồng bộ qua thông điệp.
 
 | Tình huống | Người mời thấy | Người nhận thấy | Mã thực thi |
 |---|---|---|---|
@@ -565,29 +576,29 @@ Mọi trạng thái có socket đều có thể chuyển sang DISCONNECTED. [`in
 | Hết hạn | ERR 302 với rid | CHALLENGE_END với iid và EXPIRED | [`challenge_check_timeouts()`](../src/server/lobby/challenge.c#L166-L193) |
 | Người mời thoát | Socket đã đóng | CHALLENGE_END với CANCELLED | [`challenge_handle_disconnect()`](../src/server/lobby/challenge.c#L196-L221) |
 | Người nhận thoát | ERR 301 và được mời tiếp | Socket đã đóng | [`challenge_handle_disconnect()`](../src/server/lobby/challenge.c#L196-L221) |
-| Chấp nhận, DB tạo được ván | GAME_START, quân X | GAME_START, quân O | [`game_manager_start()`](../src/server/game/match_start.c#L26-L84), [`game_created()`](../src/server/game/match_start.c#L87-L163) |
+| Chấp nhận, DB tạo được ván | GAME_START, quân X | GAME_START, quân O | [`game_manager_start()`](../src/server/game/match_start.c#L26-L84), [`game_created()`](../src/server/game/match_start.c#L87-L164) |
 
 ### Ba kiểu gián đoạn cần phân biệt
 
-**1. Đang tạo ván.** Slot đã giữ chỗ nhưng chưa có ID ván. Nếu DB trả kết quả sau khi một phiên rời, [`game_created()`](../src/server/game/match_start.c#L87-L163) kiểm tra lại cả hai thế hệ. Khi đã có dòng DB thì gửi yêu cầu hủy `DISCONNECT_PENDING`. Người còn lại về sảnh. Trường hợp này không đi qua thời hạn ba giây của một ván đã hoạt động.
+**1. Đang tạo ván.** Slot đã giữ chỗ nhưng chưa có ID ván. Nếu DB trả kết quả sau khi một phiên rời, [`game_created()`](../src/server/game/match_start.c#L87-L164) kiểm tra lại cả hai thế hệ. Khi đã có dòng DB thì gửi yêu cầu hủy `DISCONNECT_PENDING`. Người còn lại về sảnh. Trường hợp này không đi qua thời hạn ba giây của một ván đã hoạt động.
 
-**2. Đang chơi.** Khi server phát hiện mất phiên đầu tiên, [`src/server/game/match_end.c:78–95`](../src/server/game/match_end.c#L78-L95) lưu vị trí và đặt hạn ba giây. [`src/server/game/match_move.c:21–25`](../src/server/game/match_move.c#L21-L25) tạm khóa MOVE. Sau đó có hai khả năng.
+**2. Đang chơi.** Khi server phát hiện mất phiên đầu tiên, [`src/server/game/match_end.c:78–98`](../src/server/game/match_end.c#L78-L98) lưu vị trí và đặt hạn ba giây. [`src/server/game/match_move.c:21–25`](../src/server/game/match_move.c#L21-L25) tạm khóa MOVE. Sau đó có hai khả năng.
 
-- Mất cả hai trong khoảng quy định thì đánh dấu `both_disconnected`. Khi không còn công việc cản trở, [`game_check_disconnects()`](../src/server/game/match_end.c#L98-L122) yêu cầu `ABORTED/BOTH_DISCONNECTED`, không cộng điểm. Có thể nhận quyết định hủy trước khi tròn ba giây nếu cả hai đã rời.
+- Mất cả hai trong khoảng quy định thì đánh dấu `both_disconnected`. Khi không còn công việc cản trở, [`game_check_disconnects()`](../src/server/game/match_end.c#L101-L125) yêu cầu `ABORTED/BOTH_DISCONNECTED`, không cộng điểm. Có thể nhận quyết định hủy trước khi tròn ba giây nếu cả hai đã rời.
 - Nếu chỉ một bên rời, sau hạn người còn lại thắng do `DISCONNECT`. Mốc ba giây tính từ **khi server phát hiện**. Việc rút dây mạng có thể chưa tạo EOF ngay. Chương trình cũng có thể phải đợi một nước đang ghi hoàn tất. Không hứa mọi trường hợp chấm điểm đúng 3,000 giây kể từ lúc mất sóng.
 
 **3. Server dừng đột ngột.** Socket và bàn trong RAM mất theo tiến trình. Khi khởi động với cùng file DB, [`storage_recover_crashed_games()`](../src/storage/connection.c#L128-L159) đổi các dòng ONGOING còn lại sang INTERRUPTED, lý do SERVER_CRASH. Bước này không tự cho người chơi kết nối lại để đi tiếp. Cũng không có ích nếu dùng container tạm và đã xóa luôn DB.
 
 ### Thế hệ của slot giải quyết việc gì?
 
-Giả sử A đang ở `clients[4]` với generation 2, gửi LOGIN rồi ngắt trước khi có kết quả. Khi dọn, generation tăng lên 3. Lúc tái sử dụng slot, [`src/server/network/connections.c:69–75`](../src/server/network/connections.c#L69-L75) lưu generation mới bằng 4 rồi xóa vùng nhớ cũ và gán lại. Phản hồi của A còn cặp `(4,2)` nên [`server_client_alive()`](../src/server/network/connections.c#L22-L26) bác bỏ. [`server_apply_client_result()`](../src/server/lobby/account_results.c#L129-L140) nhờ đó không đăng nhập hộ người mới. Các tác vụ ván lại cần xem trạng thái slot ván và từng người, vì một người rời không làm biến mất việc ghi nước đã bắt đầu.
+Giả sử A đang ở `clients[4]` với generation 2, gửi LOGIN rồi ngắt trước khi có kết quả. Khi dọn, generation tăng lên 3. Lúc tái sử dụng slot, [`src/server/network/connections.c:72–82`](../src/server/network/connections.c#L72-L82) lưu generation mới bằng 4 rồi xóa vùng nhớ cũ và gán lại. Phản hồi của A còn cặp `(4,2)` nên [`server_client_alive()`](../src/server/network/connections.c#L25-L29) bác bỏ. [`server_apply_client_result()`](../src/server/lobby/account_results.c#L129-L140) nhờ đó không đăng nhập hộ người mới. Các tác vụ ván lại cần xem trạng thái slot ván và từng người, vì một người rời không làm biến mất việc ghi nước đã bắt đầu.
 
 ### Bảng, điểm và tài khoản
 
 - **Bàn cờ.** [`game_check_win()`](../src/server/game/game.c#L58-L107) đếm quân cùng màu theo hai chiều của bốn trục đi qua ô vừa thêm. Ví dụ X ở F8, G8, I8, J8, đặt H8 cho `1 + 2 + 2 = 5`. Điều kiện `>= 5` nhận cả chuỗi dài hơn. Mã không đòi hai đầu phải thoáng. [`game_make_move()`](../src/server/game/game.c#L123-L149) kiểm tra thắng trước hòa đầy bàn.
 - **Xác thực.** [`account_request()`](../src/server/commands.c#L8-L35) đặt yêu cầu, worker [`login_user()`](../src/server/db/db_jobs.c#L20-L39) lấy thông tin từ SQLite. [`auth_hash_password()`](../src/server/lobby/auth.c#L72-L95) xử lý các byte mật khẩu rồi chuỗi salt ở phía server. [`login_result()`](../src/server/lobby/account_results.c#L60-L126) kiểm tra phiên đăng nhập trùng và cập nhật tài khoản. REGISTER và LOGIN là hai thao tác độc lập.
 - **Giới hạn đường truyền.** [`src/client/commands/commands.c:36–42`](../src/client/commands/commands.c#L36-L42) đưa thông tin đăng nhập vào chuỗi trước khi truyền qua TCP thường. Dấu sao TUI chỉ che trên màn hình, hash phía server không bảo vệ dữ liệu đang đi trên mạng. Dùng tài khoản mẫu khi demo. Nếu triển khai thật, cần bảo vệ kênh bằng TLS có xác minh danh tính máy chủ và dùng cơ chế lưu mật khẩu chuyên dụng. Xem [mục tiêu của TLS 1.3](https://www.rfc-editor.org/rfc/rfc8446.html#section-1) và [hướng dẫn lưu mật khẩu của OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html).
-- **TUI.** [`tui_start()`](../src/client/tui/tui.c#L9-L42) nhận sự kiện terminal bằng ncursesw. [`src/client/tui/tui.h:7–18`](../src/client/tui/tui.h#L7-L18) đặt một ô ba cột, màn tối thiểu 52 × 23. Mã mạng không nhận các tọa độ pixel hay sự kiện chuột. Nó chỉ nhận hai số nguyên đại diện ô cờ.
+- **TUI.** [`tui_start()`](../src/client/tui/tui.c#L9-L42) nhận sự kiện terminal bằng ncursesw. [`src/client/tui/tui.h:9–20`](../src/client/tui/tui.h#L9-L20) đặt một ô ba cột, màn tối thiểu 52 × 23. Mã mạng không nhận các tọa độ pixel hay sự kiện chuột. Nó chỉ nhận hai số nguyên đại diện ô cờ.
 
 <a id="caro-phan-8" name="caro-phan-8"></a>
 
@@ -697,9 +708,9 @@ Thoát hai client ở sảnh rồi dùng Ctrl+C tại server học. Container d�
 
 ### Bốn bài thực hành tự chấm
 
-1. **Không có chuột.** Mở CLI bằng `docker exec -it caro-hoc ./bin/caro_client`. Gõ `ping it4062`, `help`. Đăng nhập tài khoản mẫu, vào ván và gõ `move H8`. Tìm điểm giao với chuột ở [`client_move()`](../src/client/commands/match_commands.c#L9-L54). Đạt khi bạn giải thích được tại sao server không biết nước đi xuất phát từ chuột hay bàn phím.
+1. **Không có chuột.** Mở CLI bằng `docker exec -it caro-hoc ./bin/caro_client --cli`. Gõ `ping it4062`, `help`. Đăng nhập tài khoản mẫu, vào ván và gõ `move H8`. Tìm điểm giao với chuột ở [`client_move()`](../src/client/commands/match_commands.c#L9-L54). Đạt khi bạn giải thích được tại sao server không biết nước đi xuất phát từ chuột hay bàn phím.
 2. **Thắng sau 9 nước.** X đánh lần lượt A1, B1, C1, D1, E1. O xen kẽ A2, B2, C2, D2. Kiểm tra điểm và 9 bản ghi trong lịch sử. Chỉ ra dòng đặt quân và đổi trạng thái ở [`src/server/game/game.c:128–148`](../src/server/game/game.c#L128-L148).
-3. **Mất một người.** Dùng ván thử mới, thoát một client khi đang chơi. Quan sát thời gian đến kết quả ở bên còn lại và đọc nguyên nhân. Không dừng server vì đó là tình huống khác. Đối chiếu kiểm tra tự động ở [`tests/test_tui.py:195–216`](../tests/test_tui.py#L195-L216).
+3. **Mất một người.** Dùng ván thử mới, thoát một client khi đang chơi. Quan sát thời gian đến kết quả ở bên còn lại và đọc nguyên nhân. Không dừng server vì đó là tình huống khác. Đối chiếu kiểm tra tự động ở [`tests/test_tui.py:196–217`](../tests/test_tui.py#L196-L217).
 4. **Lỗi DB và xử lý đồng thời.** Đọc T3-03 trước khi chạy G4. Tự ghi dự đoán về PONG, 501, số bản ghi và seq lần thử lại. Đối chiếu với [`tests/g4/t3_transactions.py:136–150`](../tests/g4/t3_transactions.py#L136-L150).
 
 ### Chạy test không ảnh hưởng phiên đang chơi
@@ -709,7 +720,7 @@ Mỗi lệnh dưới tạo một container tạm riêng, truy cập đúng image
 ```powershell
 docker run --rm --network none caro-it4062:tui make test
 docker run --rm --network none caro-it4062:tui ./bin/caro_client --test
-docker run --rm --network none caro-it4062:tui make test_tui
+docker run --rm --network none caro-it4062:tui make test_tui test_clock
 docker run --rm --network none caro-it4062:tui bash tests/test_integration_g1.sh
 docker run --rm --network none caro-it4062:tui bash tests/test_g2.sh
 docker run --rm --network none caro-it4062:tui bash tests/test_g3.sh
@@ -730,11 +741,11 @@ Các số dưới đây là **kết quả đã chạy sau khi sắp xếp thư m
 | G3 | 28/28 | [`tests/g3/parallel.py:6`](../tests/g3/parallel.py#L6) cùng [tình huống biên](../tests/g3/boundaries.py) |
 | G4 | 81/81 | [`tests/g4/t3_transactions.py:66–161`](../tests/g4/t3_transactions.py#L66-L161) thử phục hồi và khóa DB |
 | G5 | 7/7 | [`tests/g5/concurrency.py:31–75`](../tests/g5/concurrency.py#L31-L75), [`tests/g5/resilience.py:8`](../tests/g5/resilience.py#L8), [`tests/g5/soak.py:10`](../tests/g5/soak.py#L10) |
-| TUI | Đạt | [`tests/test_tui.py:115–158`](../tests/test_tui.py#L115-L158) và [`tests/test_tui.py:186–228`](../tests/test_tui.py#L186-L228) kiểm tra PTY, bàn cờ, mất phiên và điểm |
+| TUI | Đạt | [`tests/test_tui.py:116–159`](../tests/test_tui.py#L116-L159) và [`tests/test_tui.py:187–229`](../tests/test_tui.py#L187-L229) kiểm tra PTY, bàn cờ, mất phiên và điểm |
 
 **Chứng minh 10 trận diễn ra đồng thời.** Mở [`tests/g5/concurrency.py:40–75`](../tests/g5/concurrency.py#L40-L75). Script tạo 10 lời mời, đợi đủ 20 thông điệp GAME_START của 10 cặp, kiểm tra 10 gid khác nhau rồi mới giao 10 tác vụ chơi cho ThreadPoolExecutor ở phía kiểm thử. Mã phía server vẫn dùng vòng poll và một worker DB. Kết thúc, [`tests/g5/concurrency.py:89–121`](../tests/g5/concurrency.py#L89-L121) đối chiếu điểm, trạng thái DB, số nước, log và số descriptor.
 
-**Đọc phép đo.** Lượt chạy này đặt thời lượng vòng tải 15 giây, đạt 46 vòng × 10 trận = 460 trận và 460 × 9 = 4.140 nước. Trung vị 4,55 ms, p95 14,26 ms, lớn nhất 39,59 ms. FD trước và sau cùng là 9. Khoảng thời gian đo quanh `send_move` kết thúc khi phía gửi nhận ACK. Phép chờ BROADCAST của đối thủ nằm sau điểm dừng đồng hồ, xem [`tests/test_g5_suite.py:76–87`](../tests/test_g5_suite.py#L76-L87) và [`tests/g5/client.py:295–312`](../tests/g5/client.py#L295-L312). Đây là thời gian phản hồi ứng dụng bao gồm lập lịch và ghi DB, không phải RTT thuần mạng hoặc thời gian màn hình đối thủ vẽ xong. 15 giây là tham số vòng tải, chưa phải kiểm chứng chạy bền 30 phút, LAN hay Internet. Số liệu lịch sử từng lần có thể khác, xem [hồ sơ kiểm thử](verification.md).
+**Đọc phép đo trước khi thêm đồng hồ.** Xem [kết quả sau hợp nhất](verification.md). Lượt chạy này đặt thời lượng vòng tải 15 giây, đạt 46 vòng × 10 trận = 460 trận và 460 × 9 = 4.140 nước. Trung vị 4,55 ms, p95 14,26 ms, lớn nhất 39,59 ms. FD trước và sau cùng là 9. Khoảng thời gian đo quanh `send_move` kết thúc khi phía gửi nhận ACK. Phép chờ BROADCAST của đối thủ nằm sau điểm dừng đồng hồ, xem [`tests/test_g5_suite.py:76–87`](../tests/test_g5_suite.py#L76-L87) và [`tests/g5/client.py:295–312`](../tests/g5/client.py#L295-L312). Đây là thời gian phản hồi ứng dụng bao gồm lập lịch và ghi DB, không phải RTT thuần mạng hoặc thời gian màn hình đối thủ vẽ xong. 15 giây là tham số vòng tải, chưa phải kiểm chứng chạy bền 30 phút, LAN hay Internet. Số liệu lịch sử từng lần có thể khác, xem [hồ sơ kiểm thử](verification.md).
 
 <a id="caro-phan-10" name="caro-phan-10"></a>
 
@@ -758,7 +769,7 @@ Trò chơi theo lượt cần giao lệnh đúng thứ tự và có cơ chế tr
 
 Ở mức mã dự án em tách rõ IPv4, TCP và giao thức ứng dụng Caro do nhóm định nghĩa. PING, MOVE và GAME_OVER là các loại thông điệp của cùng giao thức Caro. Pipe là kênh nội bộ giữa hai luồng. SQLite là cơ chế lưu dữ liệu.
 
-Đối chiếu [`protocol_cmd_from_str()`](../src/common/protocol.c#L48-L56).
+Đối chiếu [`protocol_cmd_from_str()`](../src/common/protocol.c#L49-L57).
 
 </details>
 
@@ -767,7 +778,7 @@ Trò chơi theo lượt cần giao lệnh đúng thứ tự và có cơ chế tr
 
 Ứng dụng gọi connect ở client, socket server đã listen. TCP trong kernel xử lý SYN, SYN+ACK và ACK. accept lấy một kết nối đang chờ và trả fd để ứng dụng trao đổi.
 
-Đối chiếu [`server_accept_new_client()`](../src/server/network/connections.c#L29-L100).
+Đối chiếu [`server_accept_new_client()`](../src/server/network/connections.c#L32-L107).
 
 </details>
 
@@ -776,7 +787,7 @@ Trò chơi theo lượt cần giao lệnh đúng thứ tự và có cơ chế tr
 
 Có. Cặp địa chỉ và cổng hai đầu phân biệt các kết nối TCP. Server dùng listener chung nhưng mỗi lần accept thành công thu được socket riêng.
 
-Đối chiếu [`start_listener()`](../src/server/server.c#L88-L131).
+Đối chiếu [`start_listener()`](../src/server/server.c#L89-L132).
 
 </details>
 
@@ -785,7 +796,7 @@ Có. Cặp địa chỉ và cổng hai đầu phân biệt các kết nối TCP.
 
 16 là tham số backlog. Sau khi accept, người chơi được đưa vào bảng có 64 slot. Sức tải thực tế cần đo bằng bài chạy cụ thể.
 
-Đối chiếu [`server_accept_new_client()`](../src/server/network/connections.c#L29-L100).
+Đối chiếu [`server_accept_new_client()`](../src/server/network/connections.c#L32-L107).
 
 </details>
 
@@ -812,7 +823,7 @@ Có thể thiết kế một giao thức dựa hoàn toàn vào dòng nếu quy 
 
 Struct cục bộ có enum, union, mảng dự phòng và cách căn chỉnh phụ thuộc trình biên dịch. Wire format chỉ ghi những trường mà lệnh cần theo định dạng thống nhất.
 
-Đối chiếu [`protocol_parse_msg()`](../src/common/decode.c#L173-L360).
+Đối chiếu [`protocol_parse_msg()`](../src/common/decode.c#L173-L369).
 
 </details>
 
@@ -859,7 +870,7 @@ Không. Header nhị phân thường bắt đầu bằng byte 0. Bên gửi dùn
 
 poll báo fd nào sẵn sàng, O_NONBLOCK khiến thao tác I/O có thể trả EAGAIN khi không tiến được ngay. Vòng lặp kết hợp cả hai để một socket không giữ luồng chính.
 
-Đối chiếu [`server_set_nonblocking()`](../src/server/network/connections.c#L6-L19).
+Đối chiếu [`server_set_nonblocking()`](../src/server/network/connections.c#L9-L22).
 
 </details>
 
@@ -877,7 +888,7 @@ Một lần chờ có thể cùng báo đọc và ghi trên một fd. Chỉ so s
 
 Nó vẫn kiểm hạn khung, lời mời, dữ liệu còn trong RX và ván chờ phân xử mất kết nối. Không có sự kiện mới từ kernel không có nghĩa là không còn việc.
 
-Đối chiếu [`server_run()`](../src/server/network/event_loop.c#L136-L171).
+Đối chiếu [`server_run()`](../src/server/network/event_loop.c#L136-L172).
 
 </details>
 
@@ -886,7 +897,7 @@ Nó vẫn kiểm hạn khung, lời mời, dữ liệu còn trong RX và ván ch
 
 Server dùng một vòng poll cho các socket và một pthread cho DB. Các thread trong ThreadPoolExecutor thuộc bên kiểm thử G5. Không dùng chúng để suy ra kiến trúc server.
 
-Đối chiếu [`start_database()`](../src/server/server.c#L56-L85).
+Đối chiếu [`start_database()`](../src/server/server.c#L57-L86).
 
 </details>
 
@@ -960,7 +971,7 @@ Không. Bên client connect và vòng send vẫn có thể chờ. Tính không c
 
 TCP đánh số byte riêng trên từng kết nối. seq đánh số nước của một ván qua cả hai người chơi. Server so với expected_seq để phát hiện lệch thứ tự nghiệp vụ.
 
-Đối chiếu [`game_manager_handle_move()`](../src/server/game/match_move.c#L6-L80).
+Đối chiếu [`game_manager_handle_move()`](../src/server/game/match_move.c#L6-L84).
 
 </details>
 
@@ -969,7 +980,7 @@ TCP đánh số byte riêng trên từng kết nối. seq đánh số nước c�
 
 TCP ACK thuộc tầng giao vận và xác nhận tiến độ nhận byte. MOVE_ACK do mã ứng dụng tạo khi worker báo lưu nước thành công và server áp dụng nước. TCP ACK không chứng minh DB đã ghi.
 
-Đối chiếu [`move_recorded()`](../src/server/game/match_move.c#L83-L142).
+Đối chiếu [`move_recorded()`](../src/server/game/match_move.c#L87-L152).
 
 </details>
 
@@ -1005,7 +1016,7 @@ Worker ngủ trên điều kiện có yêu cầu. Luồng chính đã chờ sock
 
 Kiểm tra cả slot và generation trước khi trả kết quả tài khoản. Ván giữ thêm thế hệ của cả X và O. So mỗi fd hoặc mỗi chỉ số slot là chưa đủ.
 
-Đối chiếu [`server_client_alive()`](../src/server/network/connections.c#L22-L26).
+Đối chiếu [`server_client_alive()`](../src/server/network/connections.c#L25-L29).
 
 </details>
 
@@ -1014,7 +1025,7 @@ Kiểm tra cả slot và generation trước khi trả kết quả tài khoản.
 
 Dùng cho một số thông báo server tự đẩy, chẳng hạn online list và lịch sử gửi sau trận. Khi người dùng chủ động truy vấn, client tăng mã yêu cầu của kết nối.
 
-Đối chiếu [`game_settled()`](../src/server/game/match_end.c#L139-L210).
+Đối chiếu [`game_settled()`](../src/server/game/match_end.c#L142-L213).
 
 </details>
 
@@ -1032,7 +1043,7 @@ Không. DB có thể đã ghi trước khi kết nối hỏng. Bản này lưu l
 
 Nếu phát hiện cả hai trong cửa sổ ba giây của ván đang chơi thì hủy và không tính điểm. Nếu chỉ mất một người đến hết hạn, người còn lại thắng. Chờ tạo ván và server crash là hai đường khác.
 
-Đối chiếu [`game_check_disconnects()`](../src/server/game/match_end.c#L98-L122).
+Đối chiếu [`game_check_disconnects()`](../src/server/game/match_end.c#L101-L125).
 
 </details>
 
@@ -1077,19 +1088,19 @@ Chỉ chứng minh kịch bản trên loopback ở tải và thời lượng đ�
 | Hiện trạng quan sát từ mã | Phương án có thể bảo vệ | Bài kiểm tra sau khi sửa |
 |---|---|---|
 | [`client_run_batch_ping()`](../src/client/net.c#L100-L177) chỉ poll và recv một lượt | Cho batch ping tích lũy tới khi có PONG đúng hoặc hết hạn tổng | Một PONG hợp lệ đến qua hai lượt đọc vẫn thành công |
-| [`match_control()`](../src/server/commands.c#L38-L87) xét nội dung trả lời hòa nhưng chưa lưu người đề nghị ở slot server | Ghi người đề nghị, trạng thái còn hiệu lực và chỉ cho phía kia trả lời | Không công nhận trả lời khi chưa có đề nghị hoặc đề nghị đã đóng |
-| [`protocol_tokenize()`](../src/common/protocol.c#L96-L154) có thể cắt trường quá dài, vài parser chỉ xét số trường tối thiểu | Thống nhất quy tắc và trả lỗi rõ ràng khi quá giới hạn | Kiểm tra sát ngưỡng và một giá trị ngoài ngưỡng, không làm mất trạng thái của ván |
+| [`match_control()`](../src/server/commands.c#L38-L89) xét nội dung trả lời hòa nhưng chưa lưu người đề nghị ở slot server | Ghi người đề nghị, trạng thái còn hiệu lực và chỉ cho phía kia trả lời | Không công nhận trả lời khi chưa có đề nghị hoặc đề nghị đã đóng |
+| [`protocol_tokenize()`](../src/common/protocol.c#L97-L155) có thể cắt trường quá dài, vài parser chỉ xét số trường tối thiểu | Thống nhất quy tắc và trả lỗi rõ ràng khi quá giới hạn | Kiểm tra sát ngưỡng và một giá trị ngoài ngưỡng, không làm mất trạng thái của ván |
 | [`server_db_worker_thread()`](../src/server/db/db_queue.c#L47-L90) có nhánh bỏ phản hồi khi hàng đầy | Thiết kế cơ chế hạn chế nhận việc mới và bảo đảm mỗi công việc thay đổi trạng thái có kết quả cuối | Không còn ván mắc kẹt pending sau khi hàng đợi giảm |
 | [`game_log_move()`](../src/server/game/match_log.c#L51-L62) ghi file ngay trên đường xử lý chính | Đo chi phí ghi, cân nhắc đưa ghi log sang hàng đợi có giới hạn | So p95 lúc ổ đĩa chậm và kiểm tra vẫn đủ log theo seq |
 | [`server_handle_client_read()`](../src/server/network/io.c#L89-L141) có thể gặp EOF trước khi bóc dữ liệu đã đọc | Xác định chính sách xử lý nốt khung hợp lệ trước khi đóng chiều phản hồi | Kiểm tra tình huống client gửi yêu cầu cuối rồi kết thúc chiều gửi |
-| [`start_listener()`](../src/server/server.c#L88-L131) dùng INADDR_ANY nếu chuyển IP sai | Báo lỗi cấu hình và ngừng khởi tạo khi địa chỉ khai báo không hợp lệ | Xác nhận chỉ lắng nghe địa chỉ đã chọn |
+| [`start_listener()`](../src/server/server.c#L89-L132) dùng INADDR_ANY nếu chuyển IP sai | Báo lỗi cấu hình và ngừng khởi tạo khi địa chỉ khai báo không hợp lệ | Xác nhận chỉ lắng nghe địa chỉ đã chọn |
 | [`account()`](../src/client/commands/commands.c#L25-L50) gửi thông tin xác thực trên TCP thường | Bổ sung kênh TLS có kiểm tra danh tính máy chủ, chỉ dùng tài khoản mẫu cho demo hiện tại | Kiểm tra kết nối xác thực và hành vi khi chứng thư không hợp lệ |
 
 Các dòng trên là **đề xuất cho phiên bản sau**. Khi bảo vệ, nói rõ hiện trạng, điều muốn thay và cách kiểm tra. Không nhận là đã triển khai tính năng nếu chưa có mã và bằng chứng.
 
 ### Bài tập sửa nhỏ ngay tại lớp
 
-1. **Đổi hạn mời để demo.** Trên một server thử mới dùng biến `CARO_INVITE_TIMEOUT=5`. Tìm [`configure()`](../src/server/server.c#L7-L53) và [`challenge_check_timeouts()`](../src/server/lobby/challenge.c#L166-L193). Kiểm tra người mời và người nhận đều về sảnh. Tránh sửa riêng thông báo trên giao diện.
+1. **Đổi hạn mời để demo.** Trên một server thử mới dùng biến `CARO_INVITE_TIMEOUT=5`. Tìm [`configure()`](../src/server/server.c#L7-L54) và [`challenge_check_timeouts()`](../src/server/lobby/challenge.c#L166-L193). Kiểm tra người mời và người nhận đều về sảnh. Tránh sửa riêng thông báo trên giao diện.
 2. **Bổ sung thống kê chẩn đoán.** Dùng [`server_log_diagnostics()`](../src/server/diagnostics.c#L111-L148) để chỉ ra số khung đã xử lý và số lần tràn TX. Nếu thêm bộ đếm, nói rõ luồng nào cập nhật và luồng nào đọc. Không ghi mật khẩu hay toàn bộ payload vào log.
 3. **Nếu thêm một lệnh tra cứu trạng thái.** Viết trước định dạng, chiều đi, quyền sử dụng, req_id và lỗi dự kiến. Sau đó mới mở enum, bảng tên, encoder, decoder, switch server, xử lý client và test. Nếu thay đổi chỉ ở giao diện thì không nhất thiết thêm lệnh mạng.
 4. **Đổi kích thước bàn.** Tìm hằng 15, giới hạn 14, 225 và cột O trong parser, schema, TUI và test. Giải thích vì sao chỉ sửa CARO_BOARD_SIZE có thể làm giao thức, lưu trữ và hiển thị không còn khớp.
@@ -1105,15 +1116,15 @@ Tệp `.h` cho biết dữ liệu nào truyền vào, kết quả nào đi ra v�
 <details>
 <summary>include/protocol.h · Hợp đồng giữa hai chương trình</summary>
 
-[`include/protocol.h:1–325`](../include/protocol.h#L1-L325)
+[`include/protocol.h:1–327`](../include/protocol.h#L1-L327)
 
 - Dòng 21 · Hạn mức đóng khung và token.
 - Dòng 28 · Trạng thái xử lý nội bộ. Giá trị dương ở đây nghĩa là cần thêm byte.
 - Dòng 39 · Mã lỗi có thể biểu diễn trên dây.
 - Dòng 68 · Enum lệnh. Trên mạng gửi tên, không gửi số enum.
-- Dòng 106 · Kiểu của tiêu đề, hàng và thông điệp cuối các truy vấn.
-- Dòng 159 · protocol_msg_t có dữ liệu chung, token và union riêng theo loại.
-- Dòng 187 · Các điểm gọi parser, đóng khung, tạo phản hồi và ánh xạ tên.
+- Dòng 107 · Kiểu của tiêu đề, hàng và thông điệp cuối các truy vấn.
+- Dòng 160 · protocol_msg_t có dữ liệu chung, token và union riêng theo loại.
+- Dòng 189 · Các điểm gọi parser, đóng khung, tạo phản hồi và ánh xạ tên.
 
 ```c
    1 │ #ifndef PROTOCOL_H
@@ -1210,205 +1221,207 @@ Tệp `.h` cho biết dữ liệu nào truyền vào, kết quả nào đi ra v�
   99 │     CMD_GAME_LOG_MOVE,
  100 │     CMD_GAME_LOG_END,
  101 │     CMD_STATS_UPDATE,
- 102 │     CMD_CHALLENGE_END
- 103 │ } proto_cmd_t;
- 105 │ /* Typed Command Payload Structs */
- 106 │ typedef struct {
- 107 │     uint32_t limit;
- 108 │     uint32_t offset;
- 109 │ } proto_get_leaderboard_t;
- 111 │ typedef struct {
- 112 │     uint32_t total;
- 113 │     uint32_t offset;
- 114 │     uint32_t count;
- 115 │ } proto_leaderboard_hdr_t;
- 117 │ typedef struct {
- 118 │     uint32_t rank;
- 119 │     char     username[64];
- 120 │     uint32_t points;
- 121 │     uint32_t wins;
- 122 │     uint32_t draws;
- 123 │     uint32_t losses;
- 124 │ } proto_leaderboard_row_t;
- 126 │ typedef struct {
- 127 │     uint32_t count;
- 128 │ } proto_leaderboard_end_t;
- 130 │ typedef struct {
- 131 │     char     player_x[64];
- 132 │     char     player_o[64];
- 133 │     char     status[24];
- 134 │     char     outcome[24];
- 135 │     char     winner[64];
- 136 │     char     reason[64];
- 137 │     uint32_t total_moves;
- 138 │ } proto_game_log_hdr_t;
- 140 │ typedef struct {
- 141 │     char     stone[4];
- 142 │     char     username[64];
- 143 │     char     created_at[32];
- 144 │ } proto_game_log_move_t;
- 146 │ typedef struct {
- 147 │     uint32_t total_moves;
- 148 │ } proto_game_log_end_t;
- 150 │ typedef struct {
- 151 │     uint32_t user_id;
- 152 │     uint32_t points;
- 153 │     uint32_t wins;
- 154 │     uint32_t draws;
- 155 │     uint32_t losses;
- 156 │ } proto_stats_update_t;
- 158 │ /* Parsed Protocol Message */
- 159 │ typedef struct {
- 160 │     proto_cmd_t cmd;
- 161 │     char        cmd_str[32];
- 162 │     int         token_count;
- 163 │     char        tokens[PROTO_MAX_TOKENS][PROTO_MAX_TOKEN_LEN];
- 164 │     /* Extended fields (0 or -1 if not applicable) */
- 165 │     uint32_t    request_id;
- 166 │     uint32_t    game_id;
- 167 │     uint32_t    seq;
- 168 │     int         move_row;
- 169 │     int         move_col;
- 170 │     /* Typed command payload union */
- 171 │     union {
- 172 │         proto_get_leaderboard_t get_leaderboard;
- 173 │         proto_leaderboard_hdr_t leaderboard_hdr;
- 174 │         proto_leaderboard_row_t leaderboard_row;
- 175 │         proto_leaderboard_end_t leaderboard_end;
- 176 │         proto_game_log_hdr_t    game_log_hdr;
- 177 │         proto_game_log_move_t   game_log_move;
- 178 │         proto_game_log_end_t    game_log_end;
- 179 │         proto_stats_update_t    stats_update;
- 180 │     } data;
- 181 │     /* Raw payload copy (null-terminated, without trailing '\n') */
- 182 │     char        raw_payload[PROTO_MAX_PAYLOAD_SIZE + 1];
- 183 │     size_t      raw_payload_len;
- 184 │ } protocol_msg_t;
- 186 │ /* Chỉ nhận chữ số thập phân, kiểm tra tràn uint32_t. */
- 187 │ bool protocol_parse_uint32(const char *str, uint32_t *out_val);
- 189 │ /**
- 190 │  * @brief Pack text payload into a binary frame with 4-byte big-endian header.
- 191 │  *
- 192 │  * Ensures payload ends with '\n'. Writes (4 + payload_len) bytes into out_buf.
+ 102 │     CMD_CHALLENGE_END,
+ 103 │     CMD_CLOCK
+ 104 │ } proto_cmd_t;
+ 106 │ /* Typed Command Payload Structs */
+ 107 │ typedef struct {
+ 108 │     uint32_t limit;
+ 109 │     uint32_t offset;
+ 110 │ } proto_get_leaderboard_t;
+ 112 │ typedef struct {
+ 113 │     uint32_t total;
+ 114 │     uint32_t offset;
+ 115 │     uint32_t count;
+ 116 │ } proto_leaderboard_hdr_t;
+ 118 │ typedef struct {
+ 119 │     uint32_t rank;
+ 120 │     char     username[64];
+ 121 │     uint32_t points;
+ 122 │     uint32_t wins;
+ 123 │     uint32_t draws;
+ 124 │     uint32_t losses;
+ 125 │ } proto_leaderboard_row_t;
+ 127 │ typedef struct {
+ 128 │     uint32_t count;
+ 129 │ } proto_leaderboard_end_t;
+ 131 │ typedef struct {
+ 132 │     char     player_x[64];
+ 133 │     char     player_o[64];
+ 134 │     char     status[24];
+ 135 │     char     outcome[24];
+ 136 │     char     winner[64];
+ 137 │     char     reason[64];
+ 138 │     uint32_t total_moves;
+ 139 │ } proto_game_log_hdr_t;
+ 141 │ typedef struct {
+ 142 │     char     stone[4];
+ 143 │     char     username[64];
+ 144 │     char     created_at[32];
+ 145 │ } proto_game_log_move_t;
+ 147 │ typedef struct {
+ 148 │     uint32_t total_moves;
+ 149 │ } proto_game_log_end_t;
+ 151 │ typedef struct {
+ 152 │     uint32_t user_id;
+ 153 │     uint32_t points;
+ 154 │     uint32_t wins;
+ 155 │     uint32_t draws;
+ 156 │     uint32_t losses;
+ 157 │ } proto_stats_update_t;
+ 159 │ /* Parsed Protocol Message */
+ 160 │ typedef struct {
+ 161 │     proto_cmd_t cmd;
+ 162 │     char        cmd_str[32];
+ 163 │     int         token_count;
+ 164 │     char        tokens[PROTO_MAX_TOKENS][PROTO_MAX_TOKEN_LEN];
+ 165 │     /* Extended fields (0 or -1 if not applicable) */
+ 166 │     uint32_t    request_id;
+ 167 │     uint32_t    game_id;
+ 168 │     uint32_t    seq;
+ 169 │     int         move_row;
+ 170 │     int         move_col;
+ 171 │     /* Typed command payload union */
+ 172 │     union {
+ 173 │         struct { uint32_t x_ms, o_ms; char active; } clock;
+ 174 │         proto_get_leaderboard_t get_leaderboard;
+ 175 │         proto_leaderboard_hdr_t leaderboard_hdr;
+ 176 │         proto_leaderboard_row_t leaderboard_row;
+ 177 │         proto_leaderboard_end_t leaderboard_end;
+ 178 │         proto_game_log_hdr_t    game_log_hdr;
+ 179 │         proto_game_log_move_t   game_log_move;
+ 180 │         proto_game_log_end_t    game_log_end;
+ 181 │         proto_stats_update_t    stats_update;
+ 182 │     } data;
+ 183 │     /* Raw payload copy (null-terminated, without trailing '\n') */
+ 184 │     char        raw_payload[PROTO_MAX_PAYLOAD_SIZE + 1];
+ 185 │     size_t      raw_payload_len;
+ 186 │ } protocol_msg_t;
+ 188 │ /* Chỉ nhận chữ số thập phân, kiểm tra tràn uint32_t. */
+ 189 │ bool protocol_parse_uint32(const char *str, uint32_t *out_val);
+ 191 │ /**
+ 192 │  * @brief Pack text payload into a binary frame with 4-byte big-endian header.
  193 │  *
- 194 │  * @param payload Null-terminated string or buffer containing payload text
- 195 │  * @param payload_len Length of payload text (if 0 and payload != NULL, strlen is used)
- 196 │  * @param out_buf Output buffer for framed data
- 197 │  * @param max_out Capacity of out_buf (must be >= 4 + payload_len + (needs_newline ? 1 : 0))
- 198 │  * @param out_len Pointer to store total framed bytes written (header + payload)
- 199 │  * @return PROTO_OK on success, negative error code on failure.
- 200 │  */
- 201 │ int protocol_pack_frame(const char *payload, size_t payload_len,
- 202 │                         uint8_t *out_buf, size_t max_out, size_t *out_len);
- 204 │ /**
- 205 │  * @brief Attempt to unpack a complete frame from an accumulated input buffer.
- 206 │  *
- 207 │  * Handles partial frames and multiple coalesced frames.
- 208 │  * If input contains less than 4 bytes, returns PROTO_NEED_MORE_DATA.
- 209 │  * If input contains 4 bytes header but fewer than (4 + payload_len) bytes,
- 210 │  * returns PROTO_NEED_MORE_DATA.
- 211 │  *
- 212 │  * When a full frame is available:
- 213 │  * - Copies payload into out_payload and appends '\0'.
- 214 │  * - Sets *out_payload_len to payload length.
- 215 │  * - Sets *consumed_bytes to (4 + payload_len). Caller must advance buffer by this amount.
- 216 │  *
- 217 │  * @param in_buf Pointer to accumulated raw bytes from socket
- 218 │  * @param in_len Total number of bytes currently in in_buf
- 219 │  * @param out_payload Buffer to receive extracted payload text
- 220 │  * @param max_payload Capacity of out_payload
- 221 │  * @param out_payload_len Pointer to receive length of payload (excluding '\0')
- 222 │  * @param consumed_bytes Pointer to receive total bytes consumed from in_buf
- 223 │  * @return PROTO_OK on success, PROTO_NEED_MORE_DATA if incomplete, negative error code on invalid data.
- 224 │  */
- 225 │ int protocol_unpack_frame(const uint8_t *in_buf, size_t in_len,
- 226 │                           char *out_payload, size_t max_payload,
- 227 │                           size_t *out_payload_len, size_t *consumed_bytes);
- 229 │ /**
- 230 │  * @brief Tokenize a payload string delimited by TAB ('\t').
- 231 │  *
- 232 │  * Strips optional trailing '\r' and '\n'.
+ 194 │  * Ensures payload ends with '\n'. Writes (4 + payload_len) bytes into out_buf.
+ 195 │  *
+ 196 │  * @param payload Null-terminated string or buffer containing payload text
+ 197 │  * @param payload_len Length of payload text (if 0 and payload != NULL, strlen is used)
+ 198 │  * @param out_buf Output buffer for framed data
+ 199 │  * @param max_out Capacity of out_buf (must be >= 4 + payload_len + (needs_newline ? 1 : 0))
+ 200 │  * @param out_len Pointer to store total framed bytes written (header + payload)
+ 201 │  * @return PROTO_OK on success, negative error code on failure.
+ 202 │  */
+ 203 │ int protocol_pack_frame(const char *payload, size_t payload_len,
+ 204 │                         uint8_t *out_buf, size_t max_out, size_t *out_len);
+ 206 │ /**
+ 207 │  * @brief Attempt to unpack a complete frame from an accumulated input buffer.
+ 208 │  *
+ 209 │  * Handles partial frames and multiple coalesced frames.
+ 210 │  * If input contains less than 4 bytes, returns PROTO_NEED_MORE_DATA.
+ 211 │  * If input contains 4 bytes header but fewer than (4 + payload_len) bytes,
+ 212 │  * returns PROTO_NEED_MORE_DATA.
+ 213 │  *
+ 214 │  * When a full frame is available:
+ 215 │  * - Copies payload into out_payload and appends '\0'.
+ 216 │  * - Sets *out_payload_len to payload length.
+ 217 │  * - Sets *consumed_bytes to (4 + payload_len). Caller must advance buffer by this amount.
+ 218 │  *
+ 219 │  * @param in_buf Pointer to accumulated raw bytes from socket
+ 220 │  * @param in_len Total number of bytes currently in in_buf
+ 221 │  * @param out_payload Buffer to receive extracted payload text
+ 222 │  * @param max_payload Capacity of out_payload
+ 223 │  * @param out_payload_len Pointer to receive length of payload (excluding '\0')
+ 224 │  * @param consumed_bytes Pointer to receive total bytes consumed from in_buf
+ 225 │  * @return PROTO_OK on success, PROTO_NEED_MORE_DATA if incomplete, negative error code on invalid data.
+ 226 │  */
+ 227 │ int protocol_unpack_frame(const uint8_t *in_buf, size_t in_len,
+ 228 │                           char *out_payload, size_t max_payload,
+ 229 │                           size_t *out_payload_len, size_t *consumed_bytes);
+ 231 │ /**
+ 232 │  * @brief Tokenize a payload string delimited by TAB ('\t').
  233 │  *
- 234 │  * @param payload Null-terminated payload string
- 235 │  * @param payload_len Length of payload
- 236 │  * @param tokens 2D array to store extracted tokens
- 237 │  * @param token_count Pointer to receive number of tokens extracted
- 238 │  * @return PROTO_OK on success, negative error code on failure.
- 239 │  */
- 240 │ int protocol_tokenize(const char *payload, size_t payload_len,
- 241 │                       char tokens[PROTO_MAX_TOKENS][PROTO_MAX_TOKEN_LEN],
- 242 │                       int *token_count);
- 244 │ /**
- 245 │  * @brief Parse extracted payload into a structured protocol_msg_t.
- 246 │  *
- 247 │  * Tokenizes by TAB, identifies command enum, and parses extended fields
- 248 │  * (request_id, game_id, seq) when present.
- 249 │  *
- 250 │  * @param payload Extracted payload string
- 251 │  * @param payload_len Length of payload
- 252 │  * @param msg Pointer to output message struct
- 253 │  * @return PROTO_OK on success, negative error code on failure.
- 254 │  */
- 255 │ int protocol_parse_msg(const char *payload, size_t payload_len, protocol_msg_t *msg);
- 257 │ /**
- 258 │  * @brief Helper to format a PING payload: "PING\t<echo_str>\n"
- 259 │  */
- 260 │ int protocol_create_ping(const char *echo_str, char *out_payload, size_t max_out);
- 262 │ /**
- 263 │  * @brief Helper to format a PONG payload: "PONG\t<echo_str>\n"
- 264 │  */
- 265 │ int protocol_create_pong(const char *echo_str, char *out_payload, size_t max_out);
- 267 │ /**
- 268 │  * @brief Helper to format an ERR payload: "ERR\t<code>\t<message>\n"
- 269 │  */
- 270 │ int protocol_create_err(int err_code, const char *err_msg, char *out_payload, size_t max_out);
- 272 │ /**
- 273 │  * @brief Formatters for Leaderboard, Game Log, and Stats Update payloads.
- 274 │  */
- 275 │ int protocol_create_leaderboard_hdr(uint32_t req_id, uint32_t total,
- 276 │                                     uint32_t offset, uint32_t count,
- 277 │                                     char *out_payload, size_t max_out);
- 278 │ int protocol_create_leaderboard_row(uint32_t req_id, uint32_t rank,
- 279 │                                     const char *username, uint32_t points,
- 280 │                                     uint32_t wins, uint32_t draws,
- 281 │                                     uint32_t losses, char *out_payload,
- 282 │                                     size_t max_out);
- 283 │ int protocol_create_leaderboard_end(uint32_t req_id, uint32_t count,
- 284 │                                     char *out_payload, size_t max_out);
- 286 │ int protocol_create_game_log_hdr(uint32_t req_id, uint32_t game_id,
- 287 │                                  const char *player_x, const char *player_o,
- 288 │                                  const char *status, const char *outcome,
- 289 │                                  const char *winner, const char *reason,
- 290 │                                  uint32_t total_moves, char *out_payload,
- 291 │                                  size_t max_out);
- 292 │ int protocol_create_game_log_move(uint32_t req_id, uint32_t game_id,
- 293 │                                   uint32_t seq, const char *stone,
- 294 │                                   const char *username, int row, int col,
- 295 │                                   const char *created_at, char *out_payload,
- 296 │                                   size_t max_out);
- 297 │ int protocol_create_game_log_end(uint32_t req_id, uint32_t game_id,
- 298 │                                  uint32_t total_moves, char *out_payload,
- 299 │                                  size_t max_out);
- 301 │ int protocol_create_stats_update(uint32_t user_id, uint32_t points,
- 302 │                                  uint32_t wins, uint32_t draws,
- 303 │                                  uint32_t losses, char *out_payload,
- 304 │                                  size_t max_out);
- 306 │ /**
- 307 │  * @brief Helper to get default error message string from error code.
- 308 │  */
- 309 │ const char *protocol_err_str(int err_code);
- 311 │ /**
- 312 │  * @brief Helper to convert string command name to proto_cmd_t enum.
- 313 │  */
- 314 │ proto_cmd_t protocol_cmd_from_str(const char *cmd_str);
- 316 │ /**
- 317 │  * @brief Helper to convert proto_cmd_t enum to string command name.
- 318 │  */
- 319 │ const char *protocol_cmd_to_str(proto_cmd_t cmd);
- 321 │ #ifdef __cplusplus
- 322 │ }
- 323 │ #endif
- 325 │ #endif /* PROTOCOL_H */
+ 234 │  * Strips optional trailing '\r' and '\n'.
+ 235 │  *
+ 236 │  * @param payload Null-terminated payload string
+ 237 │  * @param payload_len Length of payload
+ 238 │  * @param tokens 2D array to store extracted tokens
+ 239 │  * @param token_count Pointer to receive number of tokens extracted
+ 240 │  * @return PROTO_OK on success, negative error code on failure.
+ 241 │  */
+ 242 │ int protocol_tokenize(const char *payload, size_t payload_len,
+ 243 │                       char tokens[PROTO_MAX_TOKENS][PROTO_MAX_TOKEN_LEN],
+ 244 │                       int *token_count);
+ 246 │ /**
+ 247 │  * @brief Parse extracted payload into a structured protocol_msg_t.
+ 248 │  *
+ 249 │  * Tokenizes by TAB, identifies command enum, and parses extended fields
+ 250 │  * (request_id, game_id, seq) when present.
+ 251 │  *
+ 252 │  * @param payload Extracted payload string
+ 253 │  * @param payload_len Length of payload
+ 254 │  * @param msg Pointer to output message struct
+ 255 │  * @return PROTO_OK on success, negative error code on failure.
+ 256 │  */
+ 257 │ int protocol_parse_msg(const char *payload, size_t payload_len, protocol_msg_t *msg);
+ 259 │ /**
+ 260 │  * @brief Helper to format a PING payload: "PING\t<echo_str>\n"
+ 261 │  */
+ 262 │ int protocol_create_ping(const char *echo_str, char *out_payload, size_t max_out);
+ 264 │ /**
+ 265 │  * @brief Helper to format a PONG payload: "PONG\t<echo_str>\n"
+ 266 │  */
+ 267 │ int protocol_create_pong(const char *echo_str, char *out_payload, size_t max_out);
+ 269 │ /**
+ 270 │  * @brief Helper to format an ERR payload: "ERR\t<code>\t<message>\n"
+ 271 │  */
+ 272 │ int protocol_create_err(int err_code, const char *err_msg, char *out_payload, size_t max_out);
+ 274 │ /**
+ 275 │  * @brief Formatters for Leaderboard, Game Log, and Stats Update payloads.
+ 276 │  */
+ 277 │ int protocol_create_leaderboard_hdr(uint32_t req_id, uint32_t total,
+ 278 │                                     uint32_t offset, uint32_t count,
+ 279 │                                     char *out_payload, size_t max_out);
+ 280 │ int protocol_create_leaderboard_row(uint32_t req_id, uint32_t rank,
+ 281 │                                     const char *username, uint32_t points,
+ 282 │                                     uint32_t wins, uint32_t draws,
+ 283 │                                     uint32_t losses, char *out_payload,
+ 284 │                                     size_t max_out);
+ 285 │ int protocol_create_leaderboard_end(uint32_t req_id, uint32_t count,
+ 286 │                                     char *out_payload, size_t max_out);
+ 288 │ int protocol_create_game_log_hdr(uint32_t req_id, uint32_t game_id,
+ 289 │                                  const char *player_x, const char *player_o,
+ 290 │                                  const char *status, const char *outcome,
+ 291 │                                  const char *winner, const char *reason,
+ 292 │                                  uint32_t total_moves, char *out_payload,
+ 293 │                                  size_t max_out);
+ 294 │ int protocol_create_game_log_move(uint32_t req_id, uint32_t game_id,
+ 295 │                                   uint32_t seq, const char *stone,
+ 296 │                                   const char *username, int row, int col,
+ 297 │                                   const char *created_at, char *out_payload,
+ 298 │                                   size_t max_out);
+ 299 │ int protocol_create_game_log_end(uint32_t req_id, uint32_t game_id,
+ 300 │                                  uint32_t total_moves, char *out_payload,
+ 301 │                                  size_t max_out);
+ 303 │ int protocol_create_stats_update(uint32_t user_id, uint32_t points,
+ 304 │                                  uint32_t wins, uint32_t draws,
+ 305 │                                  uint32_t losses, char *out_payload,
+ 306 │                                  size_t max_out);
+ 308 │ /**
+ 309 │  * @brief Helper to get default error message string from error code.
+ 310 │  */
+ 311 │ const char *protocol_err_str(int err_code);
+ 313 │ /**
+ 314 │  * @brief Helper to convert string command name to proto_cmd_t enum.
+ 315 │  */
+ 316 │ proto_cmd_t protocol_cmd_from_str(const char *cmd_str);
+ 318 │ /**
+ 319 │  * @brief Helper to convert proto_cmd_t enum to string command name.
+ 320 │  */
+ 321 │ const char *protocol_cmd_to_str(proto_cmd_t cmd);
+ 323 │ #ifdef __cplusplus
+ 324 │ }
+ 325 │ #endif
+ 327 │ #endif /* PROTOCOL_H */
 ```
 
 </details>
@@ -1416,17 +1429,17 @@ Tệp `.h` cho biết dữ liệu nào truyền vào, kết quả nào đi ra v�
 <details>
 <summary>include/server.h · Cấu trúc điều phối server</summary>
 
-[`include/server.h:1–129`](../include/server.h#L1-L129)
+[`include/server.h:1–131`](../include/server.h#L1-L131)
 
 - Dòng 11 · Cầu nối API giữa Winsock và poll trên POSIX.
-- Dòng 40 · Địa chỉ, cổng, số client và số kết nối chờ.
-- Dòng 46 · Hạn mức đọc, khung, kích thước poll, hàng DB và chính sách đăng nhập.
-- Dòng 58 · Một server_t giữ địa chỉ, các phiên và mảng poll.
-- Dòng 75 · Tài nguyên luồng DB, cặp fd và các biến điều khiển.
-- Dòng 83 · Hai hàng vòng độc lập, mỗi hàng có head, tail và count.
-- Dòng 95 · Bảng theo dõi tài khoản, lời mời và ván.
-- Dòng 108 · Các thống kê theo dõi tải và quá trình hoạt động.
-- Dòng 120 · API vòng đời được main gọi.
+- Dòng 41 · Địa chỉ, cổng, số client và số kết nối chờ.
+- Dòng 47 · Hạn mức đọc, khung, kích thước poll, hàng DB và chính sách đăng nhập.
+- Dòng 59 · Một server_t giữ địa chỉ, các phiên và mảng poll.
+- Dòng 76 · Tài nguyên luồng DB, cặp fd và các biến điều khiển.
+- Dòng 84 · Hai hàng vòng độc lập, mỗi hàng có head, tail và count.
+- Dòng 96 · Bảng theo dõi tài khoản, lời mời và ván.
+- Dòng 110 · Các thống kê theo dõi tải và quá trình hoạt động.
+- Dòng 122 · API vòng đời được main gọi.
 
 ```c
    1 │ #ifndef SERVER_H
@@ -1464,82 +1477,84 @@ Tệp `.h` cho biết dữ liệu nào truyền vào, kết quả nào đi ra v�
   36 │ extern "C" {
   37 │ #endif
   39 │ /* Default Server Configuration */
-  40 │ #define DEFAULT_SERVER_PORT      8888
-  41 │ #define DEFAULT_SERVER_HOST      "0.0.0.0"
-  42 │ #define SERVER_MAX_CLIENTS       64
-  43 │ #define SERVER_LISTEN_BACKLOG    16
-  45 │ /* Resource & Work Limits */
-  46 │ #define SERVER_READ_BUDGET_BYTES    32768
-  47 │ #define SERVER_FRAME_BUDGET         16
-  48 │ #define SERVER_FRAME_TIMEOUT_SEC    10
-  50 │ /* Event Loop & Queue Limits */
-  51 │ #define SERVER_MAX_POLL_FDS         (SERVER_MAX_CLIENTS + 2) /* index 0=listener, 1=db_pipe, 2..65=clients */
-  52 │ #define DB_QUEUE_CAPACITY           64
-  53 │ #define AUTH_MAX_FAILED_ATTEMPTS    5
-  54 │ #define AUTH_LOCKOUT_DURATION_SEC   30
-  55 │ #define MAX_AUTH_THROTTLE_ENTRIES   64
-  57 │ /* Server master structure */
-  58 │ typedef struct {
-  59 │     int             listen_fd;
-  60 │     char            host[64];
-  61 │     int             port;
-  62 │     char            db_path[256];
-  63 │     volatile sig_atomic_t running;
-  65 │     /* Clients tracking */
-  66 │     client_conn_t   clients[SERVER_MAX_CLIENTS];
-  67 │     size_t          active_clients_count;
-  69 │     /* Pollfd array: index 0 is listen_fd, 1 is db_pipe[0], 2..SERVER_MAX_CLIENTS+1 are clients */
-  70 │     caro_pollfd_t   poll_fds[SERVER_MAX_POLL_FDS];
-  71 │     nfds_t          poll_count;
-  72 │     int             client_map[SERVER_MAX_POLL_FDS]; /* Maps poll_fds index -> clients[] index */
-  74 │     /* Database Worker & Synchronization */
-  75 │     pthread_t       db_worker_thread;
-  76 │     bool            db_worker_started;
-  77 │     bool            db_worker_shutdown;
-  78 │     pthread_mutex_t db_queue_mutex;
-  79 │     pthread_cond_t  db_queue_cond;
-  80 │     int             db_pipe[2]; /* Self-pipe for worker -> main thread notification */
-  82 │     /* Request queue */
-  83 │     db_request_t    db_req_queue[DB_QUEUE_CAPACITY];
-  84 │     int             db_req_head;
-  85 │     int             db_req_tail;
-  86 │     int             db_req_count;
-  88 │     /* Response queue */
-  89 │     db_response_t   db_resp_queue[DB_QUEUE_CAPACITY];
-  90 │     int             db_resp_head;
-  91 │     int             db_resp_tail;
-  92 │     int             db_resp_count;
-  94 │     /* Auth throttle table */
-  95 │     auth_throttle_entry_t throttle_table[MAX_AUTH_THROTTLE_ENTRIES];
-  97 │     /* Challenge invites tracking */
-  98 │     challenge_invite_t  invites[SERVER_MAX_INVITES];
-  99 │     uint32_t            next_invite_id;
- 100 │     int                 invite_timeout_sec;
- 101 │     int64_t             invite_timeout_ms;
- 103 │     /* Match tracking */
- 104 │     game_slot_t         games[CARO_MAX_GAMES];
- 105 │     size_t              active_games_count;
- 107 │     /* Diagnostics & Instrumentation */
- 108 │     int                 diag_interval_sec;
- 109 │     int64_t             last_diag_ms;
- 110 │     volatile sig_atomic_t diag_requested;
- 111 │     uint64_t            diag_db_req_total;
- 112 │     uint64_t            diag_db_req_rejected;
- 113 │     uint64_t            diag_db_resp_dropped;
- 114 │     uint64_t            diag_tx_overflow_drops;
- 115 │     uint64_t            diag_rx_errors;
- 116 │     uint64_t            diag_frames_processed;
- 117 │ } server_t;
- 119 │ /* Điểm vào của máy chủ. Các hàm liên mô-đun ở server_internal.h. */
- 120 │ int server_init(server_t *srv, const char *host, int port, const char *db_path);
- 121 │ int server_run(server_t *srv);
- 122 │ void server_stop(server_t *srv);
- 123 │ void server_cleanup(server_t *srv);
- 124 │ void server_request_diag(server_t *srv);
- 126 │ #ifdef __cplusplus
- 127 │ }
- 128 │ #endif
- 129 │ #endif
+  40 │ #define DEFAULT_GAME_SECONDS    300
+  41 │ #define DEFAULT_SERVER_PORT      8888
+  42 │ #define DEFAULT_SERVER_HOST      "0.0.0.0"
+  43 │ #define SERVER_MAX_CLIENTS       64
+  44 │ #define SERVER_LISTEN_BACKLOG    16
+  46 │ /* Resource & Work Limits */
+  47 │ #define SERVER_READ_BUDGET_BYTES    32768
+  48 │ #define SERVER_FRAME_BUDGET         16
+  49 │ #define SERVER_FRAME_TIMEOUT_SEC    10
+  51 │ /* Event Loop & Queue Limits */
+  52 │ #define SERVER_MAX_POLL_FDS         (SERVER_MAX_CLIENTS + 2) /* index 0=listener, 1=db_pipe, 2..65=clients */
+  53 │ #define DB_QUEUE_CAPACITY           64
+  54 │ #define AUTH_MAX_FAILED_ATTEMPTS    5
+  55 │ #define AUTH_LOCKOUT_DURATION_SEC   30
+  56 │ #define MAX_AUTH_THROTTLE_ENTRIES   64
+  58 │ /* Server master structure */
+  59 │ typedef struct {
+  60 │     int             listen_fd;
+  61 │     char            host[64];
+  62 │     int             port;
+  63 │     char            db_path[256];
+  64 │     volatile sig_atomic_t running;
+  66 │     /* Clients tracking */
+  67 │     client_conn_t   clients[SERVER_MAX_CLIENTS];
+  68 │     size_t          active_clients_count;
+  70 │     /* Pollfd array: index 0 is listen_fd, 1 is db_pipe[0], 2..SERVER_MAX_CLIENTS+1 are clients */
+  71 │     caro_pollfd_t   poll_fds[SERVER_MAX_POLL_FDS];
+  72 │     nfds_t          poll_count;
+  73 │     int             client_map[SERVER_MAX_POLL_FDS]; /* Maps poll_fds index -> clients[] index */
+  75 │     /* Database Worker & Synchronization */
+  76 │     pthread_t       db_worker_thread;
+  77 │     bool            db_worker_started;
+  78 │     bool            db_worker_shutdown;
+  79 │     pthread_mutex_t db_queue_mutex;
+  80 │     pthread_cond_t  db_queue_cond;
+  81 │     int             db_pipe[2]; /* Self-pipe for worker -> main thread notification */
+  83 │     /* Request queue */
+  84 │     db_request_t    db_req_queue[DB_QUEUE_CAPACITY];
+  85 │     int             db_req_head;
+  86 │     int             db_req_tail;
+  87 │     int             db_req_count;
+  89 │     /* Response queue */
+  90 │     db_response_t   db_resp_queue[DB_QUEUE_CAPACITY];
+  91 │     int             db_resp_head;
+  92 │     int             db_resp_tail;
+  93 │     int             db_resp_count;
+  95 │     /* Auth throttle table */
+  96 │     auth_throttle_entry_t throttle_table[MAX_AUTH_THROTTLE_ENTRIES];
+  98 │     /* Challenge invites tracking */
+  99 │     challenge_invite_t  invites[SERVER_MAX_INVITES];
+ 100 │     uint32_t            next_invite_id;
+ 101 │     int                 invite_timeout_sec;
+ 102 │     int64_t             invite_timeout_ms;
+ 104 │     /* Match tracking */
+ 105 │     uint32_t            player_time_ms;
+ 106 │     game_slot_t         games[CARO_MAX_GAMES];
+ 107 │     size_t              active_games_count;
+ 109 │     /* Diagnostics & Instrumentation */
+ 110 │     int                 diag_interval_sec;
+ 111 │     int64_t             last_diag_ms;
+ 112 │     volatile sig_atomic_t diag_requested;
+ 113 │     uint64_t            diag_db_req_total;
+ 114 │     uint64_t            diag_db_req_rejected;
+ 115 │     uint64_t            diag_db_resp_dropped;
+ 116 │     uint64_t            diag_tx_overflow_drops;
+ 117 │     uint64_t            diag_rx_errors;
+ 118 │     uint64_t            diag_frames_processed;
+ 119 │ } server_t;
+ 121 │ /* Điểm vào của máy chủ. Các hàm liên mô-đun ở server_internal.h. */
+ 122 │ int server_init(server_t *srv, const char *host, int port, const char *db_path);
+ 123 │ int server_run(server_t *srv);
+ 124 │ void server_stop(server_t *srv);
+ 125 │ void server_cleanup(server_t *srv);
+ 126 │ void server_request_diag(server_t *srv);
+ 128 │ #ifdef __cplusplus
+ 129 │ }
+ 130 │ #endif
+ 131 │ #endif
 ```
 
 </details>
@@ -1547,7 +1562,7 @@ Tệp `.h` cho biết dữ liệu nào truyền vào, kết quả nào đi ra v�
 <details>
 <summary>include/session.h · Ba đối tượng liên kết qua ID</summary>
 
-[`include/session.h:1–94`](../include/session.h#L1-L94)
+[`include/session.h:1–98`](../include/session.h#L1-L98)
 
 - Dòng 9 · Trạng thái mỗi kết nối ở server.
 - Dòng 18 · Lời mời giữ cả hai đầu với cặp slot và generation.
@@ -1556,7 +1571,7 @@ Tệp `.h` cho biết dữ liệu nào truyền vào, kết quả nào đi ra v�
 - Dòng 50 · Hoạt động gần nhất, danh tính và quan hệ tới ván, lời mời.
 - Dòng 59 · Số lần sai và thời hạn khóa theo tên.
 - Dòng 67 · game_slot_t bao lõi game, các cờ chờ và hai phiên.
-- Dòng 79 · Thông tin người đang đi, mất kết nối, đầu hàng và kết quả chờ chốt.
+- Dòng 83 · Thông tin người đang đi, mất kết nối, đầu hàng và kết quả chờ chốt.
 
 ```c
    1 │ #ifndef CARO_SESSION_H
@@ -1626,22 +1641,26 @@ Tệp `.h` cho biết dữ liệu nào truyền vào, kết quả nào đi ra v�
   75 │     int             player_o_idx;       /* Client slot index for Player O */
   76 │     uint32_t        player_x_gen;       /* Client generation for Player X */
   77 │     uint32_t        player_o_gen;       /* Client generation for Player O */
-  78 │     /* Pending move details awaiting DB COMMIT */
-  79 │     int             pending_move_idx;
-  80 │     uint32_t        pending_move_gen;
-  81 │     caro_cell_t     pending_move_stone;
-  82 │     /* Freeze just this match while waiting for a second disconnect. */
-  83 │     int             pending_disconnect_idx;
-  84 │     int64_t         disconnect_deadline_ms;
-  85 │     bool            both_disconnected;
-  86 │     int             pending_resign_idx;
-  87 │     /* Pending settlement metadata awaiting DB COMMIT */
-  88 │     char            pending_outcome[16];
-  89 │     char            pending_reason[32];
-  90 │     uint32_t        pending_winner_uid;
-  91 │     char            pending_winner_name[32];
-  92 │ } game_slot_t;
-  94 │ #endif
+  78 │     /* Thời gian còn lại khi bắt đầu lượt, đơn vị mili giây. */
+  79 │     uint32_t        x_ms, o_ms;
+  80 │     int64_t         turn_since_ms;
+  81 │     int64_t         timeout_retry_ms;
+  82 │     /* Pending move details awaiting DB COMMIT */
+  83 │     int             pending_move_idx;
+  84 │     uint32_t        pending_move_gen;
+  85 │     caro_cell_t     pending_move_stone;
+  86 │     /* Freeze just this match while waiting for a second disconnect. */
+  87 │     int             pending_disconnect_idx;
+  88 │     int64_t         disconnect_deadline_ms;
+  89 │     bool            both_disconnected;
+  90 │     int             pending_resign_idx;
+  91 │     /* Pending settlement metadata awaiting DB COMMIT */
+  92 │     char            pending_outcome[16];
+  93 │     char            pending_reason[32];
+  94 │     uint32_t        pending_winner_uid;
+  95 │     char            pending_winner_name[32];
+  96 │ } game_slot_t;
+  98 │ #endif
 ```
 
 </details>
@@ -2098,13 +2117,13 @@ Tệp `.h` cho biết dữ liệu nào truyền vào, kết quả nào đi ra v�
 <details>
 <summary>src/server/server_internal.h · Giao tiếp giữa các tệp cài đặt server</summary>
 
-[`src/server/server_internal.h:1–73`](../src/server/server_internal.h#L1-L73)
+[`src/server/server_internal.h:1–79`](../src/server/server_internal.h#L1-L79)
 
 - Dòng 10 · Socket, RX, TX và điểm vào bộ xử lý payload.
 - Dòng 21 · Các hàm gửi lệnh và chuỗi bản ghi.
 - Dòng 33 · Phiên đăng nhập và lời mời.
 - Dòng 41 · Điểm vào quản lý ván cùng các hàm nhận kết quả.
-- Dòng 53 · Nhật ký, hàng đợi, pipe và chẩn đoán.
+- Dòng 59 · Nhật ký, hàng đợi, pipe và chẩn đoán.
 
 ```c
    1 │ #ifndef SERVER_INTERNAL_H
@@ -2146,31 +2165,37 @@ Tệp `.h` cho biết dữ liệu nào truyền vào, kết quả nào đi ra v�
   42 │ int game_manager_start(server_t *srv, int challenger_idx, int target_idx);
   43 │ void game_created(server_t *srv, const db_response_t *resp);
   44 │ int game_manager_handle_move(server_t *srv, int client_idx, uint32_t game_id, uint32_t seq, int row, int col);
-  45 │ void move_recorded(server_t *srv, const db_response_t *resp);
-  46 │ int game_manager_conclude(server_t *srv, uint32_t game_id, const char *outcome, const char *reason,
-  47 │                           int winner_idx, int loser_idx, bool is_draw);
-  48 │ void game_settled(server_t *srv, const db_response_t *resp);
-  49 │ void game_manager_handle_disconnect(server_t *srv, int disconnected_idx);
-  50 │ void game_check_disconnects(server_t *srv);
-  52 │ /* Nhật ký ván đấu */
-  53 │ int game_log_init(uint32_t game_id, const char *pX_name, uint32_t pX_id, const char *pO_name, uint32_t pO_id);
-  54 │ int game_log_move(uint32_t game_id, uint32_t seq, const char *stone, uint32_t user_id, const char *username, int row, int col);
-  55 │ int game_log_conclude(uint32_t game_id, const char *outcome, const char *reason, uint32_t winner_id, const char *winner_name, uint32_t total_moves);
-  57 │ /* Hàng đợi SQLite và kênh thông báo cho poll() */
-  58 │ int server_queue_db_request(server_t *srv, const db_request_t *req);
-  59 │ void *server_db_worker_thread(void *arg);
-  60 │ void db_execute(const db_request_t *req, db_response_t *resp);
-  61 │ void server_handle_db_responses(server_t *srv);
-  62 │ void server_free_db_response_mem(db_response_t *resp);
-  63 │ int caro_pipe_create(int fds[2]);
-  64 │ void caro_pipe_close(int fds[2]);
-  65 │ void caro_pipe_notify(int fd);
-  66 │ void caro_pipe_drain(int fd);
-  68 │ /* Theo dõi hoạt động */
-  69 │ int64_t server_current_time_ms(void);
-  70 │ void server_log_event(FILE *stream, const char *tag, const char *fmt, ...);
-  71 │ void server_log_diagnostics(server_t *srv, const char *trigger);
-  73 │ #endif
+  45 │ void clock_start(server_t *srv, game_slot_t *slot);
+  46 │ void clock_resume(server_t *srv, game_slot_t *slot);
+  47 │ void clock_pause(server_t *srv, game_slot_t *slot, int64_t now);
+  48 │ bool clock_expired(server_t *srv, game_slot_t *slot, int64_t now);
+  49 │ int clock_poll_timeout(server_t *srv, int max_wait);
+  50 │ void clock_check_all(server_t *srv);
+  51 │ void move_recorded(server_t *srv, const db_response_t *resp);
+  52 │ int game_manager_conclude(server_t *srv, uint32_t game_id, const char *outcome, const char *reason,
+  53 │                           int winner_idx, int loser_idx, bool is_draw);
+  54 │ void game_settled(server_t *srv, const db_response_t *resp);
+  55 │ void game_manager_handle_disconnect(server_t *srv, int disconnected_idx);
+  56 │ void game_check_disconnects(server_t *srv);
+  58 │ /* Nhật ký ván đấu */
+  59 │ int game_log_init(uint32_t game_id, const char *pX_name, uint32_t pX_id, const char *pO_name, uint32_t pO_id);
+  60 │ int game_log_move(uint32_t game_id, uint32_t seq, const char *stone, uint32_t user_id, const char *username, int row, int col);
+  61 │ int game_log_conclude(uint32_t game_id, const char *outcome, const char *reason, uint32_t winner_id, const char *winner_name, uint32_t total_moves);
+  63 │ /* Hàng đợi SQLite và kênh thông báo cho poll() */
+  64 │ int server_queue_db_request(server_t *srv, const db_request_t *req);
+  65 │ void *server_db_worker_thread(void *arg);
+  66 │ void db_execute(const db_request_t *req, db_response_t *resp);
+  67 │ void server_handle_db_responses(server_t *srv);
+  68 │ void server_free_db_response_mem(db_response_t *resp);
+  69 │ int caro_pipe_create(int fds[2]);
+  70 │ void caro_pipe_close(int fds[2]);
+  71 │ void caro_pipe_notify(int fd);
+  72 │ void caro_pipe_drain(int fd);
+  74 │ /* Theo dõi hoạt động */
+  75 │ int64_t server_current_time_ms(void);
+  76 │ void server_log_event(FILE *stream, const char *tag, const char *fmt, ...);
+  77 │ void server_log_diagnostics(server_t *srv, const char *trigger);
+  79 │ #endif
 ```
 
 </details>
@@ -2178,13 +2203,13 @@ Tệp `.h` cho biết dữ liệu nào truyền vào, kết quả nào đi ra v�
 <details>
 <summary>src/client/client_internal.h · Trạng thái riêng của client</summary>
 
-[`src/client/client_internal.h:1–101`](../src/client/client_internal.h#L1-L101)
+[`src/client/client_internal.h:1–111`](../src/client/client_internal.h#L1-L111)
 
 - Dòng 11 · Máy trạng thái giao diện.
 - Dòng 18 · client_ctx_t giữ UI, socket, bộ đếm yêu cầu và tài khoản.
-- Dòng 34 · Thông tin lời mời, ván, lượt và bàn cục bộ.
-- Dòng 51 · Loại lệnh chờ và bộ đếm chuỗi trả lời theo truy vấn.
-- Dòng 69 · API điều phối giao diện, vào lệnh và xử lý phản hồi.
+- Dòng 42 · Thông tin lời mời, ván, lượt và bàn cục bộ.
+- Dòng 59 · Loại lệnh chờ và bộ đếm chuỗi trả lời theo truy vấn.
+- Dòng 77 · API điều phối giao diện, vào lệnh và xử lý phản hồi.
 
 ```c
    1 │ #ifndef CLIENT_INTERNAL_H
@@ -2201,80 +2226,89 @@ Tệp `.h` cho biết dữ liệu nào truyền vào, kết quả nào đi ra v�
   15 │     CLI_STATE_IN_GAME = 3
   16 │ } client_cli_state_t;
   18 │ typedef struct {
-  19 │     struct tui *ui;
-  20 │     char notice[192];
-  21 │     bool move_pending;
-  22 │     int sock_fd;
-  23 │     client_cli_state_t state;
-  24 │     uint32_t req_id_counter;
-  26 │     bool logged_in;
-  27 │     uint32_t user_id;
-  28 │     char username[32];
-  29 │     int points;
-  30 │     int wins;
-  31 │     int draws;
-  32 │     int losses;
-  34 │     uint32_t pending_invite_id;
-  35 │     char pending_user[32];
-  37 │     uint32_t current_game_id;
-  38 │     caro_cell_t my_stone;
-  39 │     caro_cell_t opp_stone;
-  40 │     char opponent_name[32];
-  41 │     caro_cell_t current_turn;
-  42 │     uint32_t expected_seq;
-  43 │     caro_cell_t board[CARO_BOARD_SIZE][CARO_BOARD_SIZE];
-  44 │     int last_row;
-  45 │     int last_col;
-  46 │     uint32_t last_seq;
-  47 │     caro_cell_t last_stone;
-  48 │     bool draw_offered_by_me;
-  49 │     bool draw_offered_to_me;
-  51 │     proto_cmd_t last_pending_cmd;
-  52 │     char pending_username[32];
-  54 │     bool lb_active;
-  55 │     uint32_t lb_req_id;
-  56 │     uint32_t lb_total;
-  57 │     uint32_t lb_offset;
-  58 │     uint32_t lb_expected_count;
-  59 │     uint32_t lb_received_rows;
-  61 │     bool glog_active;
-  62 │     uint32_t glog_req_id;
-  63 │     uint32_t glog_game_id;
-  64 │     uint32_t glog_expected_moves;
-  65 │     uint32_t glog_received_moves;
-  66 │ } client_ctx_t;
-  68 │ /* Bàn cờ và giao diện */
-  69 │ int client_strcasecmp(const char *a, const char *b);
-  70 │ void client_ctx_init(client_ctx_t *ctx, int sock_fd);
-  71 │ void client_board_reset(client_ctx_t *ctx);
-  72 │ int client_board_apply_move(client_ctx_t *ctx, uint32_t seq, caro_cell_t stone, int row, int col);
-  73 │ void client_board_render(const client_ctx_t *ctx);
-  74 │ bool client_parse_coordinates(const char *input, int *out_row, int *out_col);
-  75 │ void client_print_prompt(const client_ctx_t *ctx);
-  76 │ void client_print_help(const client_ctx_t *ctx);
-  77 │ void client_display_server_message(client_ctx_t *ctx, const char *payload, size_t len);
-  79 │ /* Điểm vào và xử lý lệnh */
-  80 │ int client_run_self_test(void);
-  81 │ int client_run_interactive_loop(const char *host, int port, bool use_tui);
-  82 │ void client_notice(client_ctx_t *ctx, const char *fmt, ...);
-  83 │ #ifdef CARO_TUI
-  84 │ bool tui_start(client_ctx_t *ctx);
-  85 │ void tui_end(client_ctx_t *ctx);
-  86 │ void tui_draw(client_ctx_t *ctx);
-  87 │ void tui_input(client_ctx_t *ctx, bool *running);
-  88 │ void tui_event(client_ctx_t *ctx, const protocol_msg_t *msg);
-  89 │ #endif
-  90 │ void client_request_stop(int sig);
-  91 │ int client_dispatch_user_input(client_ctx_t *ctx, char *line, bool *running);
-  92 │ int client_parse_rank_args(const char *args, uint32_t *limit, uint32_t *offset, char *err, size_t size);
-  93 │ int client_parse_log_args(const char *args, uint32_t *id, char *err, size_t size);
-  94 │ int client_query(client_ctx_t *ctx, const char *args, bool ranking);
-  95 │ int client_move(client_ctx_t *ctx, const char *coords);
-  96 │ int client_match_command(client_ctx_t *ctx, const char *cmd);
-  98 │ /* Phản hồi từ server */
-  99 │ void client_match_event(client_ctx_t *ctx, const protocol_msg_t *msg);
- 100 │ void client_query_event(client_ctx_t *ctx, const protocol_msg_t *msg);
- 101 │ #endif
+  19 │     uint32_t x_ms, o_ms;
+  20 │     int64_t synced_ms;
+  21 │     int x_seconds, o_seconds;
+  22 │     char active;
+  23 │ } client_clock_t;
+  25 │ typedef struct {
+  26 │     struct tui *ui;
+  27 │     client_clock_t clock;
+  28 │     char notice[192];
+  29 │     bool move_pending;
+  30 │     int sock_fd;
+  31 │     client_cli_state_t state;
+  32 │     uint32_t req_id_counter;
+  34 │     bool logged_in;
+  35 │     uint32_t user_id;
+  36 │     char username[32];
+  37 │     int points;
+  38 │     int wins;
+  39 │     int draws;
+  40 │     int losses;
+  42 │     uint32_t pending_invite_id;
+  43 │     char pending_user[32];
+  45 │     uint32_t current_game_id;
+  46 │     caro_cell_t my_stone;
+  47 │     caro_cell_t opp_stone;
+  48 │     char opponent_name[32];
+  49 │     caro_cell_t current_turn;
+  50 │     uint32_t expected_seq;
+  51 │     caro_cell_t board[CARO_BOARD_SIZE][CARO_BOARD_SIZE];
+  52 │     int last_row;
+  53 │     int last_col;
+  54 │     uint32_t last_seq;
+  55 │     caro_cell_t last_stone;
+  56 │     bool draw_offered_by_me;
+  57 │     bool draw_offered_to_me;
+  59 │     proto_cmd_t last_pending_cmd;
+  60 │     char pending_username[32];
+  62 │     bool lb_active;
+  63 │     uint32_t lb_req_id;
+  64 │     uint32_t lb_total;
+  65 │     uint32_t lb_offset;
+  66 │     uint32_t lb_expected_count;
+  67 │     uint32_t lb_received_rows;
+  69 │     bool glog_active;
+  70 │     uint32_t glog_req_id;
+  71 │     uint32_t glog_game_id;
+  72 │     uint32_t glog_expected_moves;
+  73 │     uint32_t glog_received_moves;
+  74 │ } client_ctx_t;
+  76 │ /* Bàn cờ và giao diện */
+  77 │ int client_strcasecmp(const char *a, const char *b);
+  78 │ void client_ctx_init(client_ctx_t *ctx, int sock_fd);
+  79 │ void client_board_reset(client_ctx_t *ctx);
+  80 │ int client_board_apply_move(client_ctx_t *ctx, uint32_t seq, caro_cell_t stone, int row, int col);
+  81 │ void client_board_render(const client_ctx_t *ctx);
+  82 │ bool client_parse_coordinates(const char *input, int *out_row, int *out_col);
+  83 │ void client_print_prompt(const client_ctx_t *ctx);
+  84 │ void client_print_help(const client_ctx_t *ctx);
+  85 │ void client_display_server_message(client_ctx_t *ctx, const char *payload, size_t len);
+  87 │ /* Điểm vào và xử lý lệnh */
+  88 │ int client_run_self_test(void);
+  89 │ int client_run_interactive_loop(const char *host, int port, bool use_tui);
+  90 │ void client_notice(client_ctx_t *ctx, const char *fmt, ...);
+  91 │ #ifdef CARO_TUI
+  92 │ bool tui_start(client_ctx_t *ctx);
+  93 │ void tui_end(client_ctx_t *ctx);
+  94 │ void tui_step(client_ctx_t *ctx, bool readable, bool redraw, bool *running);
+  95 │ void tui_notice(client_ctx_t *ctx, const char *text);
+  96 │ void client_clock_sync(client_clock_t *clock, const protocol_msg_t *msg);
+  97 │ bool client_clock_tick(client_clock_t *clock);
+  98 │ void tui_event(client_ctx_t *ctx, const protocol_msg_t *msg);
+  99 │ #endif
+ 100 │ void client_request_stop(int sig);
+ 101 │ int client_dispatch_user_input(client_ctx_t *ctx, char *line, bool *running);
+ 102 │ int client_parse_rank_args(const char *args, uint32_t *limit, uint32_t *offset, char *err, size_t size);
+ 103 │ int client_parse_log_args(const char *args, uint32_t *id, char *err, size_t size);
+ 104 │ int client_query(client_ctx_t *ctx, const char *args, bool ranking);
+ 105 │ int client_move(client_ctx_t *ctx, const char *coords);
+ 106 │ int client_match_command(client_ctx_t *ctx, const char *cmd);
+ 108 │ /* Phản hồi từ server */
+ 109 │ void client_match_event(client_ctx_t *ctx, const protocol_msg_t *msg);
+ 110 │ void client_query_event(client_ctx_t *ctx, const protocol_msg_t *msg);
+ 111 │ #endif
 ```
 
 </details>
@@ -2322,50 +2356,51 @@ Tệp `.h` cho biết dữ liệu nào truyền vào, kết quả nào đi ra v�
 <details>
 <summary>src/client/tui/tui.h · Trạng thái hiển thị ncursesw</summary>
 
-[`src/client/tui/tui.h:1–44`](../src/client/tui/tui.h#L1-L44)
+[`src/client/tui/tui.h:1–46`](../src/client/tui/tui.h#L1-L46)
 
-- Dòng 7 · Mã màn hình và mã hành động.
-- Dòng 14 · Thông số hiển thị và cấu trúc vùng có thể bấm.
-- Dòng 25 · Các trường phục vụ vẽ, nhập và giữ dữ liệu từng trang.
+- Dòng 9 · Mã màn hình và mã hành động.
+- Dòng 16 · Thông số hiển thị và cấu trúc vùng có thể bấm.
+- Dòng 27 · Các trường phục vụ vẽ, nhập và giữ dữ liệu từng trang.
 
 ```c
    1 │ #ifndef CARO_TUI_H
    2 │ #define CARO_TUI_H
    4 │ #include "client_internal.h"
    5 │ #include <ncursesw/curses.h>
-   7 │ enum view { LOBBY, RANKING, HISTORY };
-   8 │ enum action {
-   9 │     NONE, USERNAME, PASSWORD, LOGIN, REGISTER, QUIT, REFRESH, RANK, HISTORY_TAB,
-  10 │     BACK, PREV, NEXT, LOG_ID, LOOKUP, ACCEPT, DECLINE, DRAW, AGREE, REFUSE,
-  11 │     RESIGN, CONFIRM, CANCEL, PLAYER = 100
-  12 │ };
-  14 │ enum { VIEW_ROWS = 10, UI_HEIGHT = 23, UI_MIN_WIDTH = 52, CELL_WIDTH = 3 };
-  16 │ struct hit {
-  17 │     int y, x, width, action;
-  18 │ };
-  20 │ struct player {
-  21 │     char name[32];
-  22 │     bool free;
-  23 │ };
-  25 │ /* Coordinates are populated by the renderer, then reused for hit testing. */
-  26 │ struct tui {
-  27 │     SCREEN *screen;
-  28 │     bool mouse, small, confirming;
-  29 │     int top, left, width, grid_x, grid_y;
-  30 │     struct hit hits[VIEW_ROWS + 12];
-  31 │     int hit_count, focus, row, col;
-  32 │     char user[32], pass[64], log_id[11];
-  33 │     enum view view;
-  34 │     struct player players[PROTO_MAX_TOKENS];
-  35 │     int player_count, offset;
-  36 │     char ranking[VIEW_ROWS][96];
-  37 │     int rank_count;
-  38 │     char history[CARO_BOARD_SIZE * CARO_BOARD_SIZE][80];
-  39 │     int history_count;
-  40 │     char history_title[96];
-  41 │     uint32_t history_id;
-  42 │ };
-  44 │ #endif
+   7 │ void tui_draw(client_ctx_t *ctx);
+   9 │ enum view { LOBBY, RANKING, HISTORY };
+  10 │ enum action {
+  11 │     NONE, USERNAME, PASSWORD, LOGIN, REGISTER, QUIT, REFRESH, RANK, HISTORY_TAB,
+  12 │     BACK, PREV, NEXT, LOG_ID, LOOKUP, ACCEPT, DECLINE, DRAW, AGREE, REFUSE,
+  13 │     RESIGN, CONFIRM, CANCEL, PLAYER = 100
+  14 │ };
+  16 │ enum { VIEW_ROWS = 10, UI_HEIGHT = 23, UI_MIN_WIDTH = 52, CELL_WIDTH = 3 };
+  18 │ struct hit {
+  19 │     int y, x, width, action;
+  20 │ };
+  22 │ struct player {
+  23 │     char name[32];
+  24 │     bool free;
+  25 │ };
+  27 │ /* Coordinates are populated by the renderer, then reused for hit testing. */
+  28 │ struct tui {
+  29 │     SCREEN *screen;
+  30 │     bool mouse, small, confirming;
+  31 │     int top, left, width, grid_x, grid_y;
+  32 │     struct hit hits[VIEW_ROWS + 12];
+  33 │     int hit_count, focus, row, col;
+  34 │     char user[32], pass[64], log_id[11];
+  35 │     enum view view;
+  36 │     struct player players[PROTO_MAX_TOKENS];
+  37 │     int player_count, offset;
+  38 │     char ranking[VIEW_ROWS][96];
+  39 │     int rank_count;
+  40 │     char history[CARO_BOARD_SIZE * CARO_BOARD_SIZE][80];
+  41 │     int history_count;
+  42 │     char history_title[96];
+  43 │     uint32_t history_id;
+  44 │ };
+  46 │ #endif
 ```
 
 </details>
@@ -2471,18 +2506,18 @@ Tệp `.h` cho biết dữ liệu nào truyền vào, kết quả nào đi ra v�
 <details>
 <summary>Makefile · Liên kết các mô đun</summary>
 
-[`Makefile:1–175`](../Makefile#L1-L175)
+[`Makefile:1–190`](../Makefile#L1-L190)
 
 - Dòng 5 · Cờ C11, cảnh báo và đường dẫn header.
 - Dòng 14 · Các tên chương trình và lệnh phụ thuộc hệ điều hành.
 - Dòng 49 · Liệt kê rõ các tệp đối tượng đang dùng. Mã lịch sử không đi vào bản build.
 - Dòng 66 · Linux mặc định bật TUI và liên kết ncursesw.
-- Dòng 75 · Nhóm test, bộ các tệp đối tượng và thư mục cần tạo.
-- Dòng 89 · make all tạo chương trình và chạy unit test. sanitize chọn cờ kiểm tra bộ nhớ.
-- Dòng 104 · Các đích server, client, kiểm thử TUI và kiểm thử đơn vị.
-- Dòng 133 · Server liên kết SQLite và pthread. Client nhận thư viện giao diện theo cấu hình.
-- Dòng 157 · Quy tắc biên dịch từng tệp và sinh phụ thuộc.
-- Dòng 170 · Nhúng schema vào header trước khi biên dịch connection.c.
+- Dòng 83 · Nhóm test, bộ các tệp đối tượng và thư mục cần tạo.
+- Dòng 97 · make all tạo chương trình và chạy unit test. sanitize chọn cờ kiểm tra bộ nhớ.
+- Dòng 112 · Các đích server, client, kiểm thử TUI và kiểm thử đơn vị.
+- Dòng 148 · Server liên kết SQLite và pthread. Client nhận thư viện giao diện theo cấu hình.
+- Dòng 172 · Quy tắc biên dịch từng tệp và sinh phụ thuộc.
+- Dòng 185 · Nhúng schema vào header trước khi biên dịch connection.c.
 
 ```makefile
    1 │ # ==============================================================================
@@ -2534,7 +2569,7 @@ Tệp `.h` cho biết dữ liệu nào truyền vào, kết quả nào đi ra v�
   53 │     main.o server.o diagnostics.o commands.o responses.o \
   54 │     network/event_loop.o network/connections.o network/io.o \
   55 │     lobby/auth.o lobby/account_results.o lobby/presence.o lobby/challenge.o \
-  56 │     game/game.o game/match_start.o game/match_move.o game/match_end.o game/match_log.o \
+  56 │     game/game.o game/match_start.o game/match_clock.o game/match_move.o game/match_end.o game/match_log.o \
   57 │     db/db_queue.o db/db_notify.o db/db_jobs.o)
   58 │ SERVER_OBJS += $(PROTO_OBJS) build/common/sha256.o $(STORAGE_OBJS)
   60 │ CLIENT_OBJS := $(addprefix build/client/, \
@@ -2549,84 +2584,98 @@ Tệp `.h` cho biết dữ liệu nào truyền vào, kết quả nào đi ra v�
   70 │     CPPFLAGS += -DCARO_TUI -D_XOPEN_SOURCE_EXTENDED
   71 │     CLIENT_OBJS += build/client/tui/tui.o build/client/tui/tui_draw.o
   72 │     CLIENT_LIBS += -lncursesw
-  73 │ endif
-  75 │ TEST_OBJS := $(addprefix build/tests/unit/protocol/,test_protocol.o protocol_framing.o protocol_parsing.o protocol_queries.o) \
-  76 │              $(PROTO_OBJS)
-  77 │ TEST_GAME_OBJS := $(addprefix build/tests/unit/game/,test_game.o game_rules.o game_wins.o game_end.o) \
-  78 │                   build/server/game/game.o
-  79 │ TEST_STORAGE_OBJS := $(addprefix build/tests/unit/storage/,test_storage.o storage_basic.o storage_queries.o \
-  80 │                       storage_settlement.o storage_recovery.o) $(STORAGE_OBJS)
-  81 │ TEST_AUTH_OBJS := build/tests/unit/auth/test_auth.o build/server/lobby/auth.o build/common/sha256.o $(STORAGE_OBJS)
-  83 │ ALL_OBJS := $(sort $(SERVER_OBJS) $(CLIENT_OBJS) $(TEST_OBJS) $(TEST_GAME_OBJS) $(TEST_STORAGE_OBJS) $(TEST_AUTH_OBJS))
-  84 │ OUTPUT_DIRS := $(BIN_DIR) $(sort $(patsubst %/,%,$(dir $(ALL_OBJS))))
-  86 │ .PHONY: all server client test test_game test_storage test_auth test_tui sanitize clean dirs
-  87 │ .SECONDARY:
-  89 │ all: dirs server client test
-  91 │ sanitize:
-  92 │ 	$(MAKE) clean
-  93 │ 	$(MAKE) all CFLAGS="-Wall -Wextra -std=c11 -pedantic -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie" LDFLAGS="-fsanitize=address,undefined -no-pie"
-  95 │ dirs: $(OUTPUT_DIRS)
-  97 │ $(OUTPUT_DIRS):
-  98 │ ifeq ($(OS),Windows_NT)
-  99 │ 	@if not exist "$(subst /,\,$@)" mkdir "$(subst /,\,$@)"
- 100 │ else
- 101 │ 	@mkdir -p "$@"
- 102 │ endif
- 104 │ server: dirs $(SERVER_BIN)
- 106 │ client: dirs $(CLIENT_BIN)
- 108 │ test_tui: server client
- 109 │ 	$(PYTHON) tests/test_tui.py
- 111 │ test: dirs $(TEST_BIN) $(TEST_GAME_BIN) $(TEST_STORAGE_BIN) $(TEST_AUTH_BIN)
- 112 │ 	@echo [TEST] Executing $(TEST_BIN)...
- 113 │ 	@$(RUN_TEST)
- 114 │ 	@echo [TEST] Executing $(TEST_GAME_BIN)...
- 115 │ 	@$(RUN_TEST_GAME)
- 116 │ 	@echo [TEST] Executing $(TEST_STORAGE_BIN)...
- 117 │ 	@$(RUN_TEST_STORAGE)
- 118 │ 	@echo [TEST] Executing $(TEST_AUTH_BIN)...
- 119 │ 	@$(RUN_TEST_AUTH)
- 121 │ test_game: dirs $(TEST_GAME_BIN)
- 122 │ 	@echo [TEST] Executing $(TEST_GAME_BIN)...
- 123 │ 	@$(RUN_TEST_GAME)
- 125 │ test_storage: dirs $(TEST_STORAGE_BIN)
- 126 │ 	@echo [TEST] Executing $(TEST_STORAGE_BIN)...
- 127 │ 	@$(RUN_TEST_STORAGE)
- 129 │ test_auth: dirs $(TEST_AUTH_BIN)
- 130 │ 	@echo [TEST] Executing $(TEST_AUTH_BIN)...
- 131 │ 	@$(RUN_TEST_AUTH)
- 133 │ $(SERVER_BIN): $(SERVER_OBJS)
- 134 │ 	@echo [LD] $@
- 135 │ 	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS) -lsqlite3 -lpthread
- 137 │ $(CLIENT_BIN): $(CLIENT_OBJS)
- 138 │ 	@echo [LD] $@
- 139 │ 	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS) $(CLIENT_LIBS)
- 141 │ $(TEST_BIN): $(TEST_OBJS)
- 142 │ 	@echo [LD] $@
- 143 │ 	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS)
- 145 │ $(TEST_GAME_BIN): $(TEST_GAME_OBJS)
- 146 │ 	@echo [LD] $@
- 147 │ 	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS)
- 149 │ $(TEST_STORAGE_BIN): $(TEST_STORAGE_OBJS)
- 150 │ 	@echo [LD] $@
- 151 │ 	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS) -lsqlite3 -lpthread
- 153 │ $(TEST_AUTH_BIN): $(TEST_AUTH_OBJS)
- 154 │ 	@echo [LD] $@
- 155 │ 	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS) -lsqlite3 -lpthread
- 157 │ $(BUILD_DIR)/%.o: src/%.c Makefile | dirs
- 158 │ 	@echo [CC] $<
- 159 │ 	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
- 161 │ $(BUILD_DIR)/tests/%.o: tests/%.c Makefile | dirs
- 162 │ 	@echo [CC] $<
- 163 │ 	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
- 165 │ clean:
- 166 │ 	@echo [CLEAN] Removing build and binary directories...
- 167 │ 	$(DO_CLEAN)
- 168 │ 	@echo [OK] Clean completed.
- 170 │ build/storage/connection.o: build/schema_sql.h
- 171 │ build/schema_sql.h: schema.sql tools/embed_schema.py | dirs
- 172 │ 	$(PYTHON) tools/embed_schema.py
- 174 │ # Chỉ đọc phụ thuộc của các module đang dùng, kể cả khi build/ có file .d cũ.
- 175 │ -include $(ALL_OBJS:.o=.d)
+  73 │     TUI_TEST := tests/test_tui.py
+  74 │ else ifeq ($(TUI),ansi)
+  75 │     CPPFLAGS += -DCARO_TUI
+  76 │     CLIENT_OBJS += $(addprefix build/client/ansi/,tui_terminal.o tui_actions.o tui_board.o tui_draw.o tui_events.o tui_input.o)
+  77 │     TUI_TEST := tests/test_tui_ansi.py
+  78 │ endif
+  79 │ ifneq ($(TUI_TEST),)
+  80 │     CLIENT_OBJS += build/client/clock.o
+  81 │ endif
+  83 │ TEST_OBJS := $(addprefix build/tests/unit/protocol/,test_protocol.o protocol_framing.o protocol_parsing.o protocol_queries.o) \
+  84 │              $(PROTO_OBJS)
+  85 │ TEST_GAME_OBJS := $(addprefix build/tests/unit/game/,test_game.o game_rules.o game_wins.o game_end.o) \
+  86 │                   build/server/game/game.o
+  87 │ TEST_STORAGE_OBJS := $(addprefix build/tests/unit/storage/,test_storage.o storage_basic.o storage_queries.o \
+  88 │                       storage_settlement.o storage_recovery.o) $(STORAGE_OBJS)
+  89 │ TEST_AUTH_OBJS := build/tests/unit/auth/test_auth.o build/server/lobby/auth.o build/common/sha256.o $(STORAGE_OBJS)
+  91 │ ALL_OBJS := $(sort $(SERVER_OBJS) $(CLIENT_OBJS) $(TEST_OBJS) $(TEST_GAME_OBJS) $(TEST_STORAGE_OBJS) $(TEST_AUTH_OBJS))
+  92 │ OUTPUT_DIRS := $(BIN_DIR) $(sort $(patsubst %/,%,$(dir $(ALL_OBJS))))
+  94 │ .PHONY: all server client test test_game test_storage test_auth test_tui test_clock sanitize clean dirs
+  95 │ .SECONDARY:
+  97 │ all: dirs server client test
+  99 │ sanitize:
+ 100 │ 	$(MAKE) clean
+ 101 │ 	$(MAKE) all CFLAGS="-Wall -Wextra -std=c11 -pedantic -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie" LDFLAGS="-fsanitize=address,undefined -no-pie"
+ 103 │ dirs: $(OUTPUT_DIRS)
+ 105 │ $(OUTPUT_DIRS):
+ 106 │ ifeq ($(OS),Windows_NT)
+ 107 │ 	@if not exist "$(subst /,\,$@)" mkdir "$(subst /,\,$@)"
+ 108 │ else
+ 109 │ 	@mkdir -p "$@"
+ 110 │ endif
+ 112 │ server: dirs $(SERVER_BIN)
+ 114 │ client: dirs $(CLIENT_BIN)
+ 116 │ test_tui: server client
+ 117 │ ifeq ($(TUI_TEST),)
+ 118 │ 	$(error Choose TUI=1 or TUI=ansi for test_tui)
+ 119 │ else
+ 120 │ 	$(PYTHON) $(TUI_TEST)
+ 121 │ endif
+ 123 │ test_clock: server
+ 124 │ 	$(PYTHON) tests/test_clock.py
+ 126 │ test: dirs $(TEST_BIN) $(TEST_GAME_BIN) $(TEST_STORAGE_BIN) $(TEST_AUTH_BIN)
+ 127 │ 	@echo [TEST] Executing $(TEST_BIN)...
+ 128 │ 	@$(RUN_TEST)
+ 129 │ 	@echo [TEST] Executing $(TEST_GAME_BIN)...
+ 130 │ 	@$(RUN_TEST_GAME)
+ 131 │ 	@echo [TEST] Executing $(TEST_STORAGE_BIN)...
+ 132 │ 	@$(RUN_TEST_STORAGE)
+ 133 │ 	@echo [TEST] Executing $(TEST_AUTH_BIN)...
+ 134 │ 	@$(RUN_TEST_AUTH)
+ 136 │ test_game: dirs $(TEST_GAME_BIN)
+ 137 │ 	@echo [TEST] Executing $(TEST_GAME_BIN)...
+ 138 │ 	@$(RUN_TEST_GAME)
+ 140 │ test_storage: dirs $(TEST_STORAGE_BIN)
+ 141 │ 	@echo [TEST] Executing $(TEST_STORAGE_BIN)...
+ 142 │ 	@$(RUN_TEST_STORAGE)
+ 144 │ test_auth: dirs $(TEST_AUTH_BIN)
+ 145 │ 	@echo [TEST] Executing $(TEST_AUTH_BIN)...
+ 146 │ 	@$(RUN_TEST_AUTH)
+ 148 │ $(SERVER_BIN): $(SERVER_OBJS)
+ 149 │ 	@echo [LD] $@
+ 150 │ 	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS) -lsqlite3 -lpthread
+ 152 │ $(CLIENT_BIN): $(CLIENT_OBJS)
+ 153 │ 	@echo [LD] $@
+ 154 │ 	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS) $(CLIENT_LIBS)
+ 156 │ $(TEST_BIN): $(TEST_OBJS)
+ 157 │ 	@echo [LD] $@
+ 158 │ 	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS)
+ 160 │ $(TEST_GAME_BIN): $(TEST_GAME_OBJS)
+ 161 │ 	@echo [LD] $@
+ 162 │ 	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS)
+ 164 │ $(TEST_STORAGE_BIN): $(TEST_STORAGE_OBJS)
+ 165 │ 	@echo [LD] $@
+ 166 │ 	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS) -lsqlite3 -lpthread
+ 168 │ $(TEST_AUTH_BIN): $(TEST_AUTH_OBJS)
+ 169 │ 	@echo [LD] $@
+ 170 │ 	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS) -lsqlite3 -lpthread
+ 172 │ $(BUILD_DIR)/%.o: src/%.c Makefile | dirs
+ 173 │ 	@echo [CC] $<
+ 174 │ 	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+ 176 │ $(BUILD_DIR)/tests/%.o: tests/%.c Makefile | dirs
+ 177 │ 	@echo [CC] $<
+ 178 │ 	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+ 180 │ clean:
+ 181 │ 	@echo [CLEAN] Removing build and binary directories...
+ 182 │ 	$(DO_CLEAN)
+ 183 │ 	@echo [OK] Clean completed.
+ 185 │ build/storage/connection.o: build/schema_sql.h
+ 186 │ build/schema_sql.h: schema.sql tools/embed_schema.py | dirs
+ 187 │ 	$(PYTHON) tools/embed_schema.py
+ 189 │ # Chỉ đọc phụ thuộc của các module đang dùng, kể cả khi build/ có file .d cũ.
+ 190 │ -include $(ALL_OBJS:.o=.d)
 ```
 
 </details>
@@ -2681,6 +2730,10 @@ Tệp `.h` cho biết dữ liệu nào truyền vào, kết quả nào đi ra v�
 ```
 
 </details>
+
+### Khai báo của giao diện ANSI
+
+[`src/client/ansi/tui.h`](../src/client/ansi/tui.h) lưu tọa độ vùng bấm và chuỗi phím đang ghép. [`tui_draw.h`](../src/client/ansi/tui_draw.h) khai báo màu và hàm vẽ. Dùng `make clean && make TUI=ansi all` để biên dịch biến thể này trên Linux. Bản mặc định dùng ncursesw và hỗ trợ tra lịch sử trong sảnh.
 
 ### Tra cứu hàm trong bộ kiểm thử
 
@@ -2960,9 +3013,23 @@ Phần này là chỉ mục đi thẳng tới định nghĩa trong bộ unit, cl
 </details>
 
 <details>
-<summary>tests/test_tui.py · 15 hàm</summary>
+<summary>tests/test_clock.py · 5 hàm</summary>
 
-[`stop` · 21](../tests/test_tui.py#L21) · [`__init__` · 32](../tests/test_tui.py#L32) · [`read` · 52](../tests/test_tui.py#L52) · [`wait` · 61](../tests/test_tui.py#L61) · [`send` · 70](../tests/test_tui.py#L70) · [`click` · 73](../tests/test_tui.py#L73) · [`choose` · 76](../tests/test_tui.py#L76) · [`resize` · 80](../tests/test_tui.py#L80) · [`square` · 85](../tests/test_tui.py#L85) · [`login` · 89](../tests/test_tui.py#L89) · [`invite` · 98](../tests/test_tui.py#L98) · [`play` · 103](../tests/test_tui.py#L103) · [`close` · 109](../tests/test_tui.py#L109) · [`exercise` · 115](../tests/test_tui.py#L115) · [`main` · 233](../tests/test_tui.py#L233)
+[`local_server` · 14](../tests/test_clock.py#L14) · [`start` · 39](../tests/test_clock.py#L39) · [`verify` · 51](../tests/test_clock.py#L51) · [`disconnect_before_timeout` · 97](../tests/test_clock.py#L97) · [`concurrent_timeouts` · 117](../tests/test_clock.py#L117)
+
+</details>
+
+<details>
+<summary>tests/test_tui.py · 16 hàm</summary>
+
+[`stop` · 22](../tests/test_tui.py#L22) · [`__init__` · 33](../tests/test_tui.py#L33) · [`read` · 53](../tests/test_tui.py#L53) · [`wait` · 62](../tests/test_tui.py#L62) · [`send` · 71](../tests/test_tui.py#L71) · [`click` · 74](../tests/test_tui.py#L74) · [`choose` · 77](../tests/test_tui.py#L77) · [`resize` · 81](../tests/test_tui.py#L81) · [`square` · 86](../tests/test_tui.py#L86) · [`login` · 90](../tests/test_tui.py#L90) · [`invite` · 99](../tests/test_tui.py#L99) · [`play` · 104](../tests/test_tui.py#L104) · [`close` · 110](../tests/test_tui.py#L110) · [`exercise` · 116](../tests/test_tui.py#L116) · [`exercise_clock` · 234](../tests/test_tui.py#L234) · [`main` · 251](../tests/test_tui.py#L251)
+
+</details>
+
+<details>
+<summary>tests/test_tui_ansi.py · 10 hàm</summary>
+
+[`__init__` · 19](../tests/test_tui_ansi.py#L19) · [`drain` · 32](../tests/test_tui_ansi.py#L32) · [`resize` · 38](../tests/test_tui_ansi.py#L38) · [`read` · 43](../tests/test_tui_ansi.py#L43) · [`wait` · 56](../tests/test_tui_ansi.py#L56) · [`click` · 64](../tests/test_tui_ansi.py#L64) · [`sign_in` · 74](../tests/test_tui_ansi.py#L74) · [`close` · 86](../tests/test_tui_ansi.py#L86) · [`pair` · 101](../tests/test_tui_ansi.py#L101) · [`main` · 110](../tests/test_tui_ansi.py#L110)
 
 </details>
 
@@ -3116,8 +3183,8 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 | [M24](#caro-m24) | [`src/server/game/match_end.c`](../src/server/game/match_end.c) | Kết thúc, mất kết nối và thông báo điểm | 5 |
 | [M25](#caro-m25) | [`src/server/game/match_log.c`](../src/server/game/match_log.c) | Nhật ký văn bản của từng trận | 4 |
 | [M26](#caro-m26) | [`src/server/diagnostics.c`](../src/server/diagnostics.c) | Đồng hồ và quan sát tải | 7 |
-| [M27](#caro-m27) | [`src/client/tui/tui.c`](../src/client/tui/tui.c) | Chuột, bàn phím và sự kiện ncursesw | 12 |
-| [M28](#caro-m28) | [`src/client/tui/tui_draw.c`](../src/client/tui/tui_draw.c) | Từ trạng thái client đến vị trí bấm | 9 |
+| [M27](#caro-m27) | [`src/client/tui/tui.c`](../src/client/tui/tui.c) | Chuột, bàn phím và sự kiện ncursesw | 13 |
+| [M28](#caro-m28) | [`src/client/tui/tui_draw.c`](../src/client/tui/tui_draw.c) | Từ trạng thái client đến vị trí bấm | 10 |
 | [M29](#caro-m29) | [`src/client/commands/commands.c`](../src/client/commands/commands.c) | Đầu vào chung cho CLI và nút giao diện | 5 |
 | [M30](#caro-m30) | [`src/client/commands/match_commands.c`](../src/client/commands/match_commands.c) | Tạo yêu cầu đi quân và điều khiển ván | 2 |
 | [M31](#caro-m31) | [`src/client/commands/queries.c`](../src/client/commands/queries.c) | Tạo truy vấn xếp hạng và lịch sử | 4 |
@@ -3133,6 +3200,14 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 | [M41](#caro-m41) | [`src/storage/queries.c`](../src/storage/queries.c) | Phân trang và dựng lịch sử | 3 |
 | [M42](#caro-m42) | [`src/server/lobby/auth.c`](../src/server/lobby/auth.c) | Xác thực phía máy chủ | 3 |
 | [M43](#caro-m43) | [`src/common/sha256.c`](../src/common/sha256.c) | Thư viện băm dùng cho tài khoản | 7 |
+| [M44](#caro-m44) | [`src/server/game/match_clock.c`](../src/server/game/match_clock.c) | Quỹ giờ của từng ván và thời hạn poll | 9 |
+| [M45](#caro-m45) | [`src/client/clock.c`](../src/client/clock.c) | Nội suy quỹ giờ từ bản tin CLOCK | 4 |
+| [M46](#caro-m46) | [`src/client/ansi/tui_terminal.c`](../src/client/ansi/tui_terminal.c) | Cấu hình terminal ANSI và khôi phục khi thoát | 5 |
+| [M47](#caro-m47) | [`src/client/ansi/tui_input.c`](../src/client/ansi/tui_input.c) | Ghép các chuỗi phím và tọa độ SGR | 3 |
+| [M48](#caro-m48) | [`src/client/ansi/tui_actions.c`](../src/client/ansi/tui_actions.c) | Phím tắt và thao tác trên giao diện ANSI | 7 |
+| [M49](#caro-m49) | [`src/client/ansi/tui_events.c`](../src/client/ansi/tui_events.c) | Hiển thị sự kiện của server trên giao diện ANSI | 5 |
+| [M50](#caro-m50) | [`src/client/ansi/tui_board.c`](../src/client/ansi/tui_board.c) | Bàn cờ và đồng hồ ANSI | 5 |
+| [M51](#caro-m51) | [`src/client/ansi/tui_draw.c`](../src/client/ansi/tui_draw.c) | Màn hình sảnh, đăng nhập và xếp hạng ANSI | 9 |
 
 <a id="caro-m01" name="caro-m01"></a>
 
@@ -3166,8 +3241,8 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 <summary>Đọc mã và giải thích dòng 13–16</summary>
 
 ```c
-// L13–15 · SIGINT hoặc SIGTERM chuyển thành yêu cầu dừng để luồng chính ra khỏi vòng lặp.
   12 │ /* Yêu cầu dừng máy chủ khi nhận SIGINT hoặc SIGTERM. */
+// L13–15 · SIGINT hoặc SIGTERM chuyển thành yêu cầu dừng để luồng chính ra khỏi vòng lặp.
   13 │ static void handle_signal(int sig) {
   14 │     (void)sig;
   15 │     server_stop(&g_server);
@@ -3184,9 +3259,9 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 <summary>Đọc mã và giải thích dòng 20–23</summary>
 
 ```c
+  19 │ /* Yêu cầu in thống kê máy chủ khi nhận SIGUSR1. */
 // L20–22 · Khi hệ thống có SIGUSR1, handler đặt yêu cầu in chẩn đoán, tránh thực hiện toàn bộ
 //   việc in trong handler.
-  19 │ /* Yêu cầu in thống kê máy chủ khi nhận SIGUSR1. */
   20 │ static void handle_diag_signal(int sig) {
   21 │     (void)sig;
   22 │     server_request_diag(&g_server);
@@ -3197,75 +3272,84 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 
 #### M01.3 · `main()`
 
-[`src/server/main.c:27–80`](../src/server/main.c#L27-L80) · Khởi tạo tham số mặc định. g_server ở dòng 10 có thời gian sống tĩnh nên bảng phiên lớn không đặt trên ngăn xếp của main.
+[`src/server/main.c:27–89`](../src/server/main.c#L27-L89) · Khởi tạo tham số mặc định. g_server ở dòng 10 có thời gian sống tĩnh nên bảng phiên lớn không đặt trên ngăn xếp của main.
 
 <details>
-<summary>Đọc mã và giải thích dòng 27–80</summary>
+<summary>Đọc mã và giải thích dòng 27–89</summary>
 
 ```c
+  26 │ /* Đọc tham số, chạy vòng lặp mạng và dọn tài nguyên máy chủ. */
 // L27–32 · Khởi tạo tham số mặc định. g_server ở dòng 10 có thời gian sống tĩnh nên bảng
 //   phiên lớn không đặt trên ngăn xếp của main.
-  26 │ /* Đọc tham số, chạy vòng lặp mạng và dọn tài nguyên máy chủ. */
   27 │ int main(int argc, char *argv[]) {
   28 │     int port = DEFAULT_SERVER_PORT;
   29 │     const char *host = DEFAULT_SERVER_HOST;
   30 │     const char *db_path = NULL;
   31 │     bool test_mode = false;
   32 │     int diag_interval_sec = -1;
+  33 │     uint32_t seconds = DEFAULT_GAME_SECONDS;
 
-// L34–42 · Đọc lần lượt cổng, địa chỉ bind, đường dẫn SQLite và chu kỳ log.
-  34 │     for (int i = 1; i < argc; ++i) {
-  35 │         if (strcmp(argv[i], "-p") == 0 && i + 1 < argc) {
-  36 │             port = atoi(argv[++i]);
-  37 │         } else if (strcmp(argv[i], "-h") == 0 && i + 1 < argc) {
-  38 │             host = argv[++i];
-  39 │         } else if (strcmp(argv[i], "-d") == 0 && i + 1 < argc) {
-  40 │             db_path = argv[++i];
-  41 │         } else if (strcmp(argv[i], "--diag-interval") == 0 && i + 1 < argc) {
-  42 │             diag_interval_sec = atoi(argv[++i]);
+// L35–43 · Đọc lần lượt cổng, địa chỉ bind, đường dẫn SQLite và chu kỳ log.
+  35 │     for (int i = 1; i < argc; ++i) {
+  36 │         if (strcmp(argv[i], "-p") == 0 && i + 1 < argc) {
+  37 │             port = atoi(argv[++i]);
+  38 │         } else if (strcmp(argv[i], "-h") == 0 && i + 1 < argc) {
+  39 │             host = argv[++i];
+  40 │         } else if (strcmp(argv[i], "-d") == 0 && i + 1 < argc) {
+  41 │             db_path = argv[++i];
+  42 │         } else if (strcmp(argv[i], "--diag-interval") == 0 && i + 1 < argc) {
+  43 │             diag_interval_sec = atoi(argv[++i]);
+  44 │         } else if (strcmp(argv[i], "--time") == 0) {
+  45 │             if (++i == argc || !protocol_parse_uint32(argv[i], &seconds) ||
+  46 │                 seconds < 1 || seconds > 86400) {
+  47 │                 fputs("Expected --time <1..86400 seconds per player>\n", stderr);
+  48 │                 return 1;
+  49 │             }
 
-// L43–48 · Chế độ kiểm tra chỉ thử khởi tạo, còn --help in cú pháp rồi thoát.
-  43 │         } else if (strcmp(argv[i], "--test") == 0) {
-  44 │             test_mode = true;
-  45 │         } else if (strcmp(argv[i], "--help") == 0) {
-  46 │             printf("Caro Server (C/Linux)\n");
-  47 │             printf("Usage: %s [-h host] [-p port] [-d db_path] [--diag-interval sec] [--test]\n", argv[0]);
-  48 │             return 0;
-  49 │         }
-  50 │     }
+// L50–55 · Chế độ kiểm tra chỉ thử khởi tạo, còn --help in cú pháp rồi thoát.
+  50 │         } else if (strcmp(argv[i], "--test") == 0) {
+  51 │             test_mode = true;
+  52 │         } else if (strcmp(argv[i], "--help") == 0) {
+  53 │             printf("Caro Server (C/Linux)\n");
+  54 │             printf("Usage: %s [-h host] [-p port] [-d db_path] [--time seconds-per-player] [--diag-interval sec] [--test]\n", argv[0]);
+  55 │             return 0;
+  56 │         }
+  57 │     }
 
-// L52–60 · In thông báo và gắn handler cho các tín hiệu.
-  52 │     printf("====================================================\n");
-  53 │     printf("     CARO ONLINE TCP SERVER - EVENT LOOP & FRAMING  \n");
-  54 │     printf("====================================================\n");
-  56 │ #if defined(SIGUSR1)
-  57 │     signal(SIGUSR1, handle_diag_signal);
-  58 │ #endif
-  59 │     signal(SIGINT, handle_signal);
-  60 │     signal(SIGTERM, handle_signal);
+// L59–67 · In thông báo và gắn handler cho các tín hiệu.
+  59 │     printf("====================================================\n");
+  60 │     printf("     CARO ONLINE TCP SERVER - EVENT LOOP & FRAMING  \n");
+  61 │     printf("====================================================\n");
+  63 │ #if defined(SIGUSR1)
+  64 │     signal(SIGUSR1, handle_diag_signal);
+  65 │ #endif
+  66 │     signal(SIGINT, handle_signal);
+  67 │     signal(SIGTERM, handle_signal);
 
-// L62–67 · Khởi tạo thất bại trả mã lỗi cho shell. Tham số chẩn đoán dòng lệnh được áp dụng
+// L69–76 · Khởi tạo thất bại trả mã lỗi cho shell. Tham số chẩn đoán dòng lệnh được áp dụng
 //   sau cấu hình mặc định.
-  62 │     if (server_init(&g_server, host, port, db_path) != 0) {
-  63 │         fprintf(stderr, "[-] Failed to initialize server\n");
-  64 │         return 1;
-  65 │     }
-  66 │     if (diag_interval_sec >= 0) {
-  67 │         g_server.diag_interval_sec = diag_interval_sec;
-  68 │     }
+  69 │     if (server_init(&g_server, host, port, db_path) != 0) {
+  70 │         fprintf(stderr, "[-] Failed to initialize server\n");
+  71 │         return 1;
+  72 │     }
+  73 │     g_server.player_time_ms = seconds * 1000;
+  74 │     printf("[CLOCK] %u seconds per player per game\n", seconds);
+  75 │     if (diag_interval_sec >= 0) {
+  76 │         g_server.diag_interval_sec = diag_interval_sec;
+  77 │     }
 
-// L70–73 · --test dọn tài nguyên ngay sau khi bind thành công. Đây chưa phải chạy một trận.
-  70 │     if (test_mode) {
-  71 │         printf("[+] Test mode: Server initialized and bound successfully!\n");
-  72 │         server_cleanup(&g_server);
-  73 │         return 0;
-  74 │     }
+// L79–82 · --test dọn tài nguyên ngay sau khi bind thành công. Đây chưa phải chạy một trận.
+  79 │     if (test_mode) {
+  80 │         printf("[+] Test mode: Server initialized and bound successfully!\n");
+  81 │         server_cleanup(&g_server);
+  82 │         return 0;
+  83 │     }
 
-// L76–79 · Chạy vòng sự kiện, dọn tài nguyên khi kết thúc và trả thành công.
-  76 │     server_run(&g_server);
-  77 │     server_cleanup(&g_server);
-  79 │     return 0;
-  80 │ }
+// L85–88 · Chạy vòng sự kiện, dọn tài nguyên khi kết thúc và trả thành công.
+  85 │     server_run(&g_server);
+  86 │     server_cleanup(&g_server);
+  88 │     return 0;
+  89 │ }
 ```
 
 </details>
@@ -3292,14 +3376,14 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 
 #### M02.1 · `configure()`
 
-[`src/server/server.c:7–53`](../src/server/server.c#L7-L53) · Tạo trạng thái xuất phát có thể dọn an toàn. Descriptor chưa mở có giá trị −1.
+[`src/server/server.c:7–54`](../src/server/server.c#L7-L54) · Tạo trạng thái xuất phát có thể dọn an toàn. Descriptor chưa mở có giá trị −1.
 
 <details>
-<summary>Đọc mã và giải thích dòng 7–53</summary>
+<summary>Đọc mã và giải thích dòng 7–54</summary>
 
 ```c
-// L7–11 · Tạo trạng thái xuất phát có thể dọn an toàn. Descriptor chưa mở có giá trị −1.
    6 │ /* Thiết lập địa chỉ, cơ sở dữ liệu và trạng thái ban đầu của máy chủ. */
+// L7–11 · Tạo trạng thái xuất phát có thể dọn an toàn. Descriptor chưa mở có giá trị −1.
    7 │ static void configure(server_t *srv, const char *host, int port, const char *db_path) {
    8 │     memset(srv, 0, sizeof(*srv));
    9 │     srv->listen_fd = -1;
@@ -3323,316 +3407,317 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
   24 │         srv->clients[i].generation = 1;
   25 │     }
   27 │     /* Thời hạn phản hồi lời mời */
+  28 │     srv->player_time_ms = DEFAULT_GAME_SECONDS * 1000;
 
-// L28–30 · Khởi tạo bộ đếm lời mời và hạn mặc định theo cả giây lẫn mili giây.
-  28 │     srv->next_invite_id = 1;
-  29 │     srv->invite_timeout_sec = DEFAULT_INVITE_TIMEOUT_SEC;
-  30 │     srv->invite_timeout_ms = (int64_t)DEFAULT_INVITE_TIMEOUT_SEC * 1000;
+// L29–31 · Khởi tạo bộ đếm lời mời và hạn mặc định theo cả giây lẫn mili giây.
+  29 │     srv->next_invite_id = 1;
+  30 │     srv->invite_timeout_sec = DEFAULT_INVITE_TIMEOUT_SEC;
+  31 │     srv->invite_timeout_ms = (int64_t)DEFAULT_INVITE_TIMEOUT_SEC * 1000;
 
-// L31–36 · CARO_INVITE_TIMEOUT cho phép thử khoảng thời gian ngắn. Giá trị dương mới được
+// L32–37 · CARO_INVITE_TIMEOUT cho phép thử khoảng thời gian ngắn. Giá trị dương mới được
 //   dùng.
-  31 │     const char *env_to = getenv("CARO_INVITE_TIMEOUT");
-  32 │     if (env_to && *env_to) {
-  33 │         double val = atof(env_to);
-  34 │         if (val > 0.0) {
-  35 │             srv->invite_timeout_sec = (val < 1.0) ? 1 : (int)val;
-  36 │             srv->invite_timeout_ms = (int64_t)(val * 1000.0);
+  32 │     const char *env_to = getenv("CARO_INVITE_TIMEOUT");
+  33 │     if (env_to && *env_to) {
+  34 │         double val = atof(env_to);
+  35 │         if (val > 0.0) {
+  36 │             srv->invite_timeout_sec = (val < 1.0) ? 1 : (int)val;
+  37 │             srv->invite_timeout_ms = (int64_t)(val * 1000.0);
 
-// L37–43 · Cấu hình trên 200 đến 1000 ms bị trừ 100 ms ở đây. Lưu ý riêng khi kiểm tra mốc
+// L38–44 · Cấu hình trên 200 đến 1000 ms bị trừ 100 ms ở đây. Lưu ý riêng khi kiểm tra mốc
 //   thời gian.
-  37 │             if (srv->invite_timeout_ms <= 1000 && srv->invite_timeout_ms > 200) {
-  38 │                 srv->invite_timeout_ms -= 100;
-  39 │             }
-  40 │         }
-  41 │     }
-  43 │     /* Diagnostics configuration */
+  38 │             if (srv->invite_timeout_ms <= 1000 && srv->invite_timeout_ms > 200) {
+  39 │                 srv->invite_timeout_ms -= 100;
+  40 │             }
+  41 │         }
+  42 │     }
+  44 │     /* Diagnostics configuration */
 
-// L44–52 · Chẩn đoán định kỳ mặc định 10 giây. Có thể đổi qua biến môi trường, 0 tắt chu kỳ.
-  44 │     srv->diag_interval_sec = 10;
-  45 │     const char *env_diag = getenv("CARO_DIAG_INTERVAL");
-  46 │     if (env_diag && *env_diag) {
-  47 │         int val = atoi(env_diag);
-  48 │         if (val >= 0) {
-  49 │             srv->diag_interval_sec = val;
-  50 │         }
-  51 │     }
-  52 │     srv->last_diag_ms = server_current_time_ms();
-  53 │ }
+// L45–53 · Chẩn đoán định kỳ mặc định 10 giây. Có thể đổi qua biến môi trường, 0 tắt chu kỳ.
+  45 │     srv->diag_interval_sec = 10;
+  46 │     const char *env_diag = getenv("CARO_DIAG_INTERVAL");
+  47 │     if (env_diag && *env_diag) {
+  48 │         int val = atoi(env_diag);
+  49 │         if (val >= 0) {
+  50 │             srv->diag_interval_sec = val;
+  51 │         }
+  52 │     }
+  53 │     srv->last_diag_ms = server_current_time_ms();
+  54 │ }
 ```
 
 </details>
 
 #### M02.2 · `start_database()`
 
-[`src/server/server.c:56–85`](../src/server/server.c#L56-L85) · Khởi tạo tài nguyên cần để chuyển công việc SQLite ra khỏi luồng mạng.
+[`src/server/server.c:57–86`](../src/server/server.c#L57-L86) · Khởi tạo tài nguyên cần để chuyển công việc SQLite ra khỏi luồng mạng.
 
 <details>
-<summary>Đọc mã và giải thích dòng 56–85</summary>
+<summary>Đọc mã và giải thích dòng 57–86</summary>
 
 ```c
-// L56–57 · Khởi tạo tài nguyên cần để chuyển công việc SQLite ra khỏi luồng mạng.
-  55 │ /* Mở SQLite, xử lý ván dở và khởi động luồng cơ sở dữ liệu. */
-  56 │ static int start_database(server_t *srv) {
-  57 │     /* Synchronously initialize SQLite storage & recover crashed games */
+  56 │ /* Mở SQLite, xử lý ván dở và khởi động luồng cơ sở dữ liệu. */
+// L57–58 · Khởi tạo tài nguyên cần để chuyển công việc SQLite ra khỏi luồng mạng.
+  57 │ static int start_database(server_t *srv) {
+  58 │     /* Synchronously initialize SQLite storage & recover crashed games */
 
-// L58–64 · Mở DB và gọi phục hồi các ván dở. Mã hiện tại không kiểm tra giá trị trả về của
+// L59–65 · Mở DB và gọi phục hồi các ván dở. Mã hiện tại không kiểm tra giá trị trả về của
 //   bước phục hồi.
-  58 │     if (storage_init(srv->db_path) != STORAGE_OK) {
-  59 │         fprintf(stderr, "[-] Failed to initialize database: %s\n", srv->db_path);
-  60 │         return -1;
-  61 │     }
-  62 │     storage_recover_crashed_games();
-  64 │     /* Create DB worker self-pipe */
+  59 │     if (storage_init(srv->db_path) != STORAGE_OK) {
+  60 │         fprintf(stderr, "[-] Failed to initialize database: %s\n", srv->db_path);
+  61 │         return -1;
+  62 │     }
+  63 │     storage_recover_crashed_games();
+  65 │     /* Create DB worker self-pipe */
 
-// L65–71 · Tạo kênh đánh thức trước khi tạo luồng. Nếu không được thì đóng DB.
-  65 │     if (caro_pipe_create(srv->db_pipe) != 0) {
-  66 │         fprintf(stderr, "[-] Failed to create DB self-pipe\n");
-  67 │         storage_close();
-  68 │         return -1;
-  69 │     }
-  71 │     /* Initialize DB worker synchronization */
+// L66–72 · Tạo kênh đánh thức trước khi tạo luồng. Nếu không được thì đóng DB.
+  66 │     if (caro_pipe_create(srv->db_pipe) != 0) {
+  67 │         fprintf(stderr, "[-] Failed to create DB self-pipe\n");
+  68 │         storage_close();
+  69 │         return -1;
+  70 │     }
+  72 │     /* Initialize DB worker synchronization */
 
-// L72–73 · Tạo mutex để giữ nhất quán hàng đợi và condition variable để worker chờ việc.
-  72 │     pthread_mutex_init(&srv->db_queue_mutex, NULL);
-  73 │     pthread_cond_init(&srv->db_queue_cond, NULL);
+// L73–74 · Tạo mutex để giữ nhất quán hàng đợi và condition variable để worker chờ việc.
+  73 │     pthread_mutex_init(&srv->db_queue_mutex, NULL);
+  74 │     pthread_cond_init(&srv->db_queue_cond, NULL);
 
-// L75–81 · pthread_create truyền địa chỉ server cho worker. Lỗi khởi tạo phải thu hồi các tài
+// L76–82 · pthread_create truyền địa chỉ server cho worker. Lỗi khởi tạo phải thu hồi các tài
 //   nguyên đã tạo.
-  75 │     if (pthread_create(&srv->db_worker_thread, NULL, server_db_worker_thread, srv) != 0) {
-  76 │         fprintf(stderr, "[-] Failed to create DB worker thread\n");
-  77 │         pthread_mutex_destroy(&srv->db_queue_mutex);
-  78 │         pthread_cond_destroy(&srv->db_queue_cond);
-  79 │         caro_pipe_close(srv->db_pipe);
-  80 │         storage_close();
-  81 │         return -1;
-  82 │     }
+  76 │     if (pthread_create(&srv->db_worker_thread, NULL, server_db_worker_thread, srv) != 0) {
+  77 │         fprintf(stderr, "[-] Failed to create DB worker thread\n");
+  78 │         pthread_mutex_destroy(&srv->db_queue_mutex);
+  79 │         pthread_cond_destroy(&srv->db_queue_cond);
+  80 │         caro_pipe_close(srv->db_pipe);
+  81 │         storage_close();
+  82 │         return -1;
+  83 │     }
 
-// L83–84 · Đánh dấu có worker để lúc dọn biết có cần join hay không.
-  83 │     srv->db_worker_started = true;
-  84 │     return 0;
-  85 │ }
+// L84–85 · Đánh dấu có worker để lúc dọn biết có cần join hay không.
+  84 │     srv->db_worker_started = true;
+  85 │     return 0;
+  86 │ }
 ```
 
 </details>
 
 #### M02.3 · `start_listener()`
 
-[`src/server/server.c:88–131`](../src/server/server.c#L88-L131) · Tạo socket chuyên tiếp nhận kết nối tới server.
+[`src/server/server.c:89–132`](../src/server/server.c#L89-L132) · Tạo socket chuyên tiếp nhận kết nối tới server.
 
 <details>
-<summary>Đọc mã và giải thích dòng 88–131</summary>
+<summary>Đọc mã và giải thích dòng 89–132</summary>
 
 ```c
-// L88–89 · Tạo socket chuyên tiếp nhận kết nối tới server.
-  87 │ /* Tạo socket TCP không chặn để lắng nghe kết nối mới. */
-  88 │ static int start_listener(server_t *srv) {
-  89 │     /* Create TCP listener socket */
+  88 │ /* Tạo socket TCP không chặn để lắng nghe kết nối mới. */
+// L89–90 · Tạo socket chuyên tiếp nhận kết nối tới server.
+  89 │ static int start_listener(server_t *srv) {
+  90 │     /* Create TCP listener socket */
 
-// L90 · AF_INET chọn IPv4, SOCK_STREAM yêu cầu luồng tin cậy, protocol 0 dùng giao thức mặc
+// L91 · AF_INET chọn IPv4, SOCK_STREAM yêu cầu luồng tin cậy, protocol 0 dùng giao thức mặc
 //   định tương ứng là TCP.
-  90 │     int listen_fd = (int)socket(AF_INET, SOCK_STREAM, 0);
+  91 │     int listen_fd = (int)socket(AF_INET, SOCK_STREAM, 0);
 
-// L91–93 · Kiểm tra fd âm trước khi áp dụng bất kỳ tùy chọn socket nào.
-  91 │     if (listen_fd < 0) {
-  92 │         perror("[-] socket creation failed");
-  93 │         return -1;
-  94 │     }
+// L92–94 · Kiểm tra fd âm trước khi áp dụng bất kỳ tùy chọn socket nào.
+  92 │     if (listen_fd < 0) {
+  93 │         perror("[-] socket creation failed");
+  94 │         return -1;
+  95 │     }
 
-// L96–99 · Chuẩn bị giá trị bật SO_REUSEADDR. Tùy chọn hỗ trợ bind lại địa chỉ khi khởi động
+// L97–100 · Chuẩn bị giá trị bật SO_REUSEADDR. Tùy chọn hỗ trợ bind lại địa chỉ khi khởi động
 //   lại theo quy tắc hệ điều hành.
-  96 │     int opt = 1;
-  97 │ #if defined(_WIN32)
-  98 │     setsockopt((SOCKET)listen_fd, SOL_SOCKET, SO_REUSEADDR, (const char *)&opt, sizeof(opt));
-  99 │ #else
+  97 │     int opt = 1;
+  98 │ #if defined(_WIN32)
+  99 │     setsockopt((SOCKET)listen_fd, SOL_SOCKET, SO_REUSEADDR, (const char *)&opt, sizeof(opt));
+ 100 │ #else
 
-// L100–101 · Linux truyền con trỏ tới số nguyên. Hàm hiện không kiểm tra kết quả setsockopt.
- 100 │     setsockopt(listen_fd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
- 101 │ #endif
+// L101–102 · Linux truyền con trỏ tới số nguyên. Hàm hiện không kiểm tra kết quả setsockopt.
+ 101 │     setsockopt(listen_fd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
+ 102 │ #endif
 
-// L103–106 · Bật non-blocking để vòng accept không kẹt sau khi đã lấy hết kết nối chờ.
- 103 │     if (server_set_nonblocking(listen_fd) < 0) {
- 104 │         perror("[-] Failed to set listen socket non-blocking");
- 105 │         socket_close(listen_fd);
- 106 │         return -1;
- 107 │     }
+// L104–107 · Bật non-blocking để vòng accept không kẹt sau khi đã lấy hết kết nối chờ.
+ 104 │     if (server_set_nonblocking(listen_fd) < 0) {
+ 105 │         perror("[-] Failed to set listen socket non-blocking");
+ 106 │         socket_close(listen_fd);
+ 107 │         return -1;
+ 108 │     }
 
-// L109–110 · Tạo sockaddr_in và xóa byte chưa khởi tạo.
- 109 │     struct sockaddr_in srv_addr;
- 110 │     memset(&srv_addr, 0, sizeof(srv_addr));
+// L110–111 · Tạo sockaddr_in và xóa byte chưa khởi tạo.
+ 110 │     struct sockaddr_in srv_addr;
+ 111 │     memset(&srv_addr, 0, sizeof(srv_addr));
 
-// L111 · Đặt họ địa chỉ IPv4 trùng loại socket.
- 111 │     srv_addr.sin_family = AF_INET;
+// L112 · Đặt họ địa chỉ IPv4 trùng loại socket.
+ 112 │     srv_addr.sin_family = AF_INET;
 
-// L112 · Cổng là số 16 bit. htons đưa 8888 thành hai byte 22 B8 theo thứ tự mạng.
- 112 │     srv_addr.sin_port = htons((uint16_t)srv->port);
+// L113 · Cổng là số 16 bit. htons đưa 8888 thành hai byte 22 B8 theo thứ tự mạng.
+ 113 │     srv_addr.sin_port = htons((uint16_t)srv->port);
 
-// L113–114 · inet_pton đọc địa chỉ dạng chữ. Nếu sai, mã hiện chuyển sang INADDR_ANY, có thể
+// L114–115 · inet_pton đọc địa chỉ dạng chữ. Nếu sai, mã hiện chuyển sang INADDR_ANY, có thể
 //   lắng nghe rộng hơn dự định.
- 113 │     if (inet_pton(AF_INET, srv->host, &srv_addr.sin_addr) <= 0) {
- 114 │         srv_addr.sin_addr.s_addr = INADDR_ANY;
- 115 │     }
+ 114 │     if (inet_pton(AF_INET, srv->host, &srv_addr.sin_addr) <= 0) {
+ 115 │         srv_addr.sin_addr.s_addr = INADDR_ANY;
+ 116 │     }
 
-// L117–120 · bind gắn địa chỉ và cổng cục bộ. Nếu không bind được, đóng fd và trả lỗi.
- 117 │     if (bind(listen_fd, (struct sockaddr *)&srv_addr, sizeof(srv_addr)) < 0) {
- 118 │         perror("[-] bind failed");
- 119 │         socket_close(listen_fd);
- 120 │         return -1;
- 121 │     }
+// L118–121 · bind gắn địa chỉ và cổng cục bộ. Nếu không bind được, đóng fd và trả lỗi.
+ 118 │     if (bind(listen_fd, (struct sockaddr *)&srv_addr, sizeof(srv_addr)) < 0) {
+ 119 │         perror("[-] bind failed");
+ 120 │         socket_close(listen_fd);
+ 121 │         return -1;
+ 122 │     }
 
-// L123–126 · listen biến socket thành điểm nghe. Backlog 16 liên quan tới hàng chờ nhận, khác
+// L124–127 · listen biến socket thành điểm nghe. Backlog 16 liên quan tới hàng chờ nhận, khác
 //   giới hạn 64 slot của ứng dụng.
- 123 │     if (listen(listen_fd, SERVER_LISTEN_BACKLOG) < 0) {
- 124 │         perror("[-] listen failed");
- 125 │         socket_close(listen_fd);
- 126 │         return -1;
- 127 │     }
+ 124 │     if (listen(listen_fd, SERVER_LISTEN_BACKLOG) < 0) {
+ 125 │         perror("[-] listen failed");
+ 126 │         socket_close(listen_fd);
+ 127 │         return -1;
+ 128 │     }
 
-// L129–130 · Chỉ công bố fd vào server_t sau khi listen thành công.
- 129 │     srv->listen_fd = listen_fd;
- 130 │     return 0;
- 131 │ }
+// L130–131 · Chỉ công bố fd vào server_t sau khi listen thành công.
+ 130 │     srv->listen_fd = listen_fd;
+ 131 │     return 0;
+ 132 │ }
 ```
 
 </details>
 
 #### M02.4 · `server_init()`
 
-[`src/server/server.c:134–164`](../src/server/server.c#L134-L164) · Nối các bước cấu hình, khởi tạo môi trường, DB rồi listener.
+[`src/server/server.c:135–165`](../src/server/server.c#L135-L165) · Nối các bước cấu hình, khởi tạo môi trường, DB rồi listener.
 
 <details>
-<summary>Đọc mã và giải thích dòng 134–164</summary>
+<summary>Đọc mã và giải thích dòng 135–165</summary>
 
 ```c
-// L134–136 · Nối các bước cấu hình, khởi tạo môi trường, DB rồi listener.
- 133 │ /* Khởi tạo máy chủ, luồng SQLite và socket lắng nghe. */
- 134 │ int server_init(server_t *srv, const char *host, int port, const char *db_path) {
- 135 │     if (!srv) return -1;
- 136 │     configure(srv, host, port, db_path);
+ 134 │ /* Khởi tạo máy chủ, luồng SQLite và socket lắng nghe. */
+// L135–137 · Nối các bước cấu hình, khởi tạo môi trường, DB rồi listener.
+ 135 │ int server_init(server_t *srv, const char *host, int port, const char *db_path) {
+ 136 │     if (!srv) return -1;
+ 137 │     configure(srv, host, port, db_path);
 
-// L138–146 · Windows cần WSAStartup. Linux bỏ qua SIGPIPE để xử lý lỗi ghi qua giá trị trả
+// L139–147 · Windows cần WSAStartup. Linux bỏ qua SIGPIPE để xử lý lỗi ghi qua giá trị trả
 //   về.
- 138 │ #if defined(_WIN32)
- 139 │     WSADATA wsa;
- 140 │     if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) {
- 141 │         fprintf(stderr, "[-] WSAStartup failed\n");
- 142 │         return -1;
- 143 │     }
- 144 │ #else
- 145 │     signal(SIGPIPE, SIG_IGN);
- 146 │ #endif
+ 139 │ #if defined(_WIN32)
+ 140 │     WSADATA wsa;
+ 141 │     if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) {
+ 142 │         fprintf(stderr, "[-] WSAStartup failed\n");
+ 143 │         return -1;
+ 144 │     }
+ 145 │ #else
+ 146 │     signal(SIGPIPE, SIG_IGN);
+ 147 │ #endif
 
-// L148–156 · DB thất bại thì không mở listener. Listener thất bại sau DB thì gọi đường dọn
+// L149–157 · DB thất bại thì không mở listener. Listener thất bại sau DB thì gọi đường dọn
 //   chung.
- 148 │     if (start_database(srv) < 0) {
- 149 │ #ifdef _WIN32
- 150 │         WSACleanup();
- 151 │ #endif
- 152 │         return -1;
- 153 │     }
- 154 │     if (start_listener(srv) < 0) {
- 155 │         server_cleanup(srv);
- 156 │         return -1;
- 157 │     }
+ 149 │     if (start_database(srv) < 0) {
+ 150 │ #ifdef _WIN32
+ 151 │         WSACleanup();
+ 152 │ #endif
+ 153 │         return -1;
+ 154 │     }
+ 155 │     if (start_listener(srv) < 0) {
+ 156 │         server_cleanup(srv);
+ 157 │         return -1;
+ 158 │     }
 
-// L158–163 · Đặt cờ cho vòng chính và ghi thông số thực tế lúc khởi động.
- 158 │     srv->running = true;
- 160 │     server_log_event(stdout, "INIT", "host=%s port=%d listen_fd=%d db=%s diag_interval=%ds",
- 161 │                      srv->host, srv->port, srv->listen_fd, srv->db_path, srv->diag_interval_sec);
- 162 │     server_log_diagnostics(srv, "startup");
- 163 │     return 0;
- 164 │ }
+// L159–164 · Đặt cờ cho vòng chính và ghi thông số thực tế lúc khởi động.
+ 159 │     srv->running = true;
+ 161 │     server_log_event(stdout, "INIT", "host=%s port=%d listen_fd=%d db=%s diag_interval=%ds",
+ 162 │                      srv->host, srv->port, srv->listen_fd, srv->db_path, srv->diag_interval_sec);
+ 163 │     server_log_diagnostics(srv, "startup");
+ 164 │     return 0;
+ 165 │ }
 ```
 
 </details>
 
 #### M02.5 · `server_stop()`
 
-[`src/server/server.c:167–171`](../src/server/server.c#L167-L171) · Chỉ hạ cờ running. Vòng chính kiểm tra lại cờ rồi main mới gọi cleanup.
+[`src/server/server.c:168–172`](../src/server/server.c#L168-L172) · Chỉ hạ cờ running. Vòng chính kiểm tra lại cờ rồi main mới gọi cleanup.
 
 <details>
-<summary>Đọc mã và giải thích dòng 167–171</summary>
+<summary>Đọc mã và giải thích dòng 168–172</summary>
 
 ```c
-// L167–169 · Chỉ hạ cờ running. Vòng chính kiểm tra lại cờ rồi main mới gọi cleanup.
- 166 │ /* Hạ cờ chạy để máy chủ thoát vòng lặp sự kiện. */
- 167 │ void server_stop(server_t *srv) {
- 168 │     if (srv) {
- 169 │         srv->running = false;
- 170 │     }
- 171 │ }
+ 167 │ /* Hạ cờ chạy để máy chủ thoát vòng lặp sự kiện. */
+// L168–170 · Chỉ hạ cờ running. Vòng chính kiểm tra lại cờ rồi main mới gọi cleanup.
+ 168 │ void server_stop(server_t *srv) {
+ 169 │     if (srv) {
+ 170 │         srv->running = false;
+ 171 │     }
+ 172 │ }
 ```
 
 </details>
 
 #### M02.6 · `server_cleanup()`
 
-[`src/server/server.c:174–229`](../src/server/server.c#L174-L229) · Đóng có thứ tự để luồng nền không sử dụng vùng nhớ đã thu hồi.
+[`src/server/server.c:175–230`](../src/server/server.c#L175-L230) · Đóng có thứ tự để luồng nền không sử dụng vùng nhớ đã thu hồi.
 
 <details>
-<summary>Đọc mã và giải thích dòng 174–229</summary>
+<summary>Đọc mã và giải thích dòng 175–230</summary>
 
 ```c
-// L174–175 · Đóng có thứ tự để luồng nền không sử dụng vùng nhớ đã thu hồi.
- 173 │ /* Đóng các kết nối, đợi luồng SQLite và giải phóng tài nguyên. */
- 174 │ void server_cleanup(server_t *srv) {
- 175 │     if (!srv) return;
+ 174 │ /* Đóng các kết nối, đợi luồng SQLite và giải phóng tài nguyên. */
+// L175–176 · Đóng có thứ tự để luồng nền không sử dụng vùng nhớ đã thu hồi.
+ 175 │ void server_cleanup(server_t *srv) {
+ 176 │     if (!srv) return;
 
-// L177–186 · Ghi log và ngắt các phiên còn mở bằng đường dọn chung.
- 177 │     server_log_diagnostics(srv, "shutdown");
- 179 │     /* 1. Disconnect all clients */
- 180 │     for (int i = 0; i < SERVER_MAX_CLIENTS; ++i) {
- 181 │         if (srv->clients[i].fd >= 0) {
- 182 │             server_disconnect_client(srv, i, "Server shutting down");
- 183 │         }
- 184 │     }
- 186 │     /* 2. Close TCP listener */
+// L178–187 · Ghi log và ngắt các phiên còn mở bằng đường dọn chung.
+ 178 │     server_log_diagnostics(srv, "shutdown");
+ 180 │     /* 1. Disconnect all clients */
+ 181 │     for (int i = 0; i < SERVER_MAX_CLIENTS; ++i) {
+ 182 │         if (srv->clients[i].fd >= 0) {
+ 183 │             server_disconnect_client(srv, i, "Server shutting down");
+ 184 │         }
+ 185 │     }
+ 187 │     /* 2. Close TCP listener */
 
-// L187–192 · Đóng listener, đánh dấu descriptor không còn hợp lệ.
- 187 │     if (srv->listen_fd >= 0) {
- 188 │         socket_close(srv->listen_fd);
- 189 │         srv->listen_fd = -1;
- 190 │     }
- 192 │     /* 3. Stop DB worker thread cleanly */
+// L188–193 · Đóng listener, đánh dấu descriptor không còn hợp lệ.
+ 188 │     if (srv->listen_fd >= 0) {
+ 189 │         socket_close(srv->listen_fd);
+ 190 │         srv->listen_fd = -1;
+ 191 │     }
+ 193 │     /* 3. Stop DB worker thread cleanly */
 
-// L193–197 · Giữ mutex khi đặt cờ dừng và đánh thức worker có thể đang chờ. Nhả khóa trước
+// L194–198 · Giữ mutex khi đặt cờ dừng và đánh thức worker có thể đang chờ. Nhả khóa trước
 //   khi đợi nó.
- 193 │     if (srv->db_worker_started) {
- 194 │         pthread_mutex_lock(&srv->db_queue_mutex);
- 195 │         srv->db_worker_shutdown = true;
- 196 │         pthread_cond_broadcast(&srv->db_queue_cond);
- 197 │         pthread_mutex_unlock(&srv->db_queue_mutex);
+ 194 │     if (srv->db_worker_started) {
+ 195 │         pthread_mutex_lock(&srv->db_queue_mutex);
+ 196 │         srv->db_worker_shutdown = true;
+ 197 │         pthread_cond_broadcast(&srv->db_queue_cond);
+ 198 │         pthread_mutex_unlock(&srv->db_queue_mutex);
 
-// L199–203 · pthread_join bảo đảm worker đã thoát trước khi đóng kênh báo.
- 199 │         pthread_join(srv->db_worker_thread, NULL);
- 200 │         srv->db_worker_started = false;
- 201 │     }
- 203 │     /* 4. Close self-pipe */
+// L200–204 · pthread_join bảo đảm worker đã thoát trước khi đóng kênh báo.
+ 200 │         pthread_join(srv->db_worker_thread, NULL);
+ 201 │         srv->db_worker_started = false;
+ 202 │     }
+ 204 │     /* 4. Close self-pipe */
 
-// L204–213 · Đóng pipe và giải phóng các mảng kết quả chưa lấy ra khỏi hàng đợi vòng.
- 204 │     caro_pipe_close(srv->db_pipe);
- 206 │     /* 4b. Free any unread heap-allocated query results in db_resp_queue */
- 207 │     while (srv->db_resp_count > 0) {
- 208 │         server_free_db_response_mem(&srv->db_resp_queue[srv->db_resp_head]);
- 209 │         srv->db_resp_head = (srv->db_resp_head + 1) % DB_QUEUE_CAPACITY;
- 210 │         srv->db_resp_count--;
- 211 │     }
- 213 │     /* 5. Destroy mutex and condition variable */
+// L205–214 · Đóng pipe và giải phóng các mảng kết quả chưa lấy ra khỏi hàng đợi vòng.
+ 205 │     caro_pipe_close(srv->db_pipe);
+ 207 │     /* 4b. Free any unread heap-allocated query results in db_resp_queue */
+ 208 │     while (srv->db_resp_count > 0) {
+ 209 │         server_free_db_response_mem(&srv->db_resp_queue[srv->db_resp_head]);
+ 210 │         srv->db_resp_head = (srv->db_resp_head + 1) % DB_QUEUE_CAPACITY;
+ 211 │         srv->db_resp_count--;
+ 212 │     }
+ 214 │     /* 5. Destroy mutex and condition variable */
 
-// L214–218 · Hủy công cụ đồng bộ rồi đóng DB.
- 214 │     pthread_mutex_destroy(&srv->db_queue_mutex);
- 215 │     pthread_cond_destroy(&srv->db_queue_cond);
- 217 │     /* 6. Close SQLite storage (worker thread joined, serialized) */
- 218 │     storage_close();
+// L215–219 · Hủy công cụ đồng bộ rồi đóng DB.
+ 215 │     pthread_mutex_destroy(&srv->db_queue_mutex);
+ 216 │     pthread_cond_destroy(&srv->db_queue_cond);
+ 218 │     /* 6. Close SQLite storage (worker thread joined, serialized) */
+ 219 │     storage_close();
 
-// L220–228 · Xóa trạng thái hoạt động, in chẩn đoán cuối và dọn Winsock nếu dùng Windows.
- 220 │     srv->running = false;
- 221 │     srv->active_clients_count = 0;
- 223 │     server_log_diagnostics(srv, "cleanup_done");
- 225 │ #if defined(_WIN32)
- 226 │     WSACleanup();
- 227 │ #endif
- 228 │     server_log_event(stdout, "SHUTDOWN", "Server cleanup completed");
- 229 │ }
+// L221–229 · Xóa trạng thái hoạt động, in chẩn đoán cuối và dọn Winsock nếu dùng Windows.
+ 221 │     srv->running = false;
+ 222 │     srv->active_clients_count = 0;
+ 224 │     server_log_diagnostics(srv, "cleanup_done");
+ 226 │ #if defined(_WIN32)
+ 227 │     WSACleanup();
+ 228 │ #endif
+ 229 │     server_log_event(stdout, "SHUTDOWN", "Server cleanup completed");
+ 230 │ }
 ```
 
 </details>
@@ -3652,254 +3737,261 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
    1 │ /* Nhận kết nối và dọn phiên. generation phân biệt các lần dùng lại cùng một slot. */
    2 │ #include "server_internal.h"
    3 │ #include <string.h>
+   4 │ #ifndef _WIN32
+   5 │ #include <netinet/tcp.h>
+   6 │ #endif
 ```
 
 </details>
 
 #### M03.1 · `server_set_nonblocking()`
 
-[`src/server/network/connections.c:6–19`](../src/server/network/connections.c#L6-L19) · Chuyển một socket sang chế độ không chặn. Số âm không phải descriptor hợp lệ.
+[`src/server/network/connections.c:9–22`](../src/server/network/connections.c#L9-L22) · Chuyển một socket sang chế độ không chặn. Số âm không phải descriptor hợp lệ.
 
 <details>
-<summary>Đọc mã và giải thích dòng 6–19</summary>
+<summary>Đọc mã và giải thích dòng 9–22</summary>
 
 ```c
-// L6–7 · Chuyển một socket sang chế độ không chặn. Số âm không phải descriptor hợp lệ.
-   5 │ /* Chuyển socket sang chế độ không chặn. */
-   6 │ int server_set_nonblocking(int fd) {
-   7 │     if (fd < 0) return -1;
+   8 │ /* Chuyển socket sang chế độ không chặn. */
+// L9–10 · Chuyển một socket sang chế độ không chặn. Số âm không phải descriptor hợp lệ.
+   9 │ int server_set_nonblocking(int fd) {
+  10 │     if (fd < 0) return -1;
 
-// L8–13 · Windows bật FIONBIO với mode bằng 1.
-   8 │ #if defined(_WIN32)
-   9 │     u_long mode = 1;
-  10 │     if (ioctlsocket((SOCKET)fd, FIONBIO, &mode) != 0) {
-  11 │         return -1;
-  12 │     }
-  13 │ #else
+// L11–16 · Windows bật FIONBIO với mode bằng 1.
+  11 │ #if defined(_WIN32)
+  12 │     u_long mode = 1;
+  13 │     if (ioctlsocket((SOCKET)fd, FIONBIO, &mode) != 0) {
+  14 │         return -1;
+  15 │     }
+  16 │ #else
 
-// L14–15 · Linux lấy các cờ hiện tại bằng F_GETFL. Đọc cờ thất bại thì dừng.
-  14 │     int flags = fcntl(fd, F_GETFL, 0);
-  15 │     if (flags == -1) return -1;
+// L17–18 · Linux lấy các cờ hiện tại bằng F_GETFL. Đọc cờ thất bại thì dừng.
+  17 │     int flags = fcntl(fd, F_GETFL, 0);
+  18 │     if (flags == -1) return -1;
 
-// L16–17 · Dùng OR để bật O_NONBLOCK mà vẫn giữ các cờ khác. F_SETFL áp dụng cấu hình mới.
-  16 │     if (fcntl(fd, F_SETFL, flags | O_NONBLOCK) == -1) return -1;
-  17 │ #endif
+// L19–20 · Dùng OR để bật O_NONBLOCK mà vẫn giữ các cờ khác. F_SETFL áp dụng cấu hình mới.
+  19 │     if (fcntl(fd, F_SETFL, flags | O_NONBLOCK) == -1) return -1;
+  20 │ #endif
 
-// L18 · Trả 0 nếu hệ điều hành chấp nhận thay đổi.
-  18 │     return 0;
-  19 │ }
+// L21 · Trả 0 nếu hệ điều hành chấp nhận thay đổi.
+  21 │     return 0;
+  22 │ }
 ```
 
 </details>
 
 #### M03.2 · `server_client_alive()`
 
-[`src/server/network/connections.c:22–26`](../src/server/network/connections.c#L22-L26) · Kiểm tra một kết quả xử lý trễ có còn thuộc phiên ban đầu hay không.
+[`src/server/network/connections.c:25–29`](../src/server/network/connections.c#L25-L29) · Kiểm tra một kết quả xử lý trễ có còn thuộc phiên ban đầu hay không.
 
 <details>
-<summary>Đọc mã và giải thích dòng 22–26</summary>
+<summary>Đọc mã và giải thích dòng 25–29</summary>
 
 ```c
-// L22–23 · Kiểm tra một kết quả xử lý trễ có còn thuộc phiên ban đầu hay không.
-  21 │ /* Kiểm tra kết nối còn mở và đúng thế hệ của phiên. */
-  22 │ bool server_client_alive(const server_t *srv, int idx, uint32_t gen) {
-  23 │     if (!srv || idx < 0 || idx >= SERVER_MAX_CLIENTS) return false;
+  24 │ /* Kiểm tra kết nối còn mở và đúng thế hệ của phiên. */
+// L25–26 · Kiểm tra một kết quả xử lý trễ có còn thuộc phiên ban đầu hay không.
+  25 │ bool server_client_alive(const server_t *srv, int idx, uint32_t gen) {
+  26 │     if (!srv || idx < 0 || idx >= SERVER_MAX_CLIENTS) return false;
 
-// L24–25 · Cùng vị trí trong mảng chưa đủ. Cần fd còn mở, trạng thái còn sống và đúng thế hệ.
-  24 │     const client_conn_t *c = &srv->clients[idx];
-  25 │     return (c->fd >= 0 && c->state != STATE_DISCONNECTED && c->generation == gen);
-  26 │ }
+// L27–28 · Cùng vị trí trong mảng chưa đủ. Cần fd còn mở, trạng thái còn sống và đúng thế hệ.
+  27 │     const client_conn_t *c = &srv->clients[idx];
+  28 │     return (c->fd >= 0 && c->state != STATE_DISCONNECTED && c->generation == gen);
+  29 │ }
 ```
 
 </details>
 
 #### M03.3 · `server_accept_new_client()`
 
-[`src/server/network/connections.c:29–100`](../src/server/network/connections.c#L29-L100) · Nhận các kết nối đang chờ và trả số phiên đã tiếp nhận thành công.
+[`src/server/network/connections.c:32–107`](../src/server/network/connections.c#L32-L107) · Nhận các kết nối đang chờ và trả số phiên đã tiếp nhận thành công.
 
 <details>
-<summary>Đọc mã và giải thích dòng 29–100</summary>
+<summary>Đọc mã và giải thích dòng 32–107</summary>
 
 ```c
-// L29–30 · Nhận các kết nối đang chờ và trả số phiên đã tiếp nhận thành công.
-  28 │ /* Nhận các kết nối TCP đang chờ và cấp phiên cho từng máy khách. */
-  29 │ int server_accept_new_client(server_t *srv) {
-  30 │     if (!srv || srv->listen_fd < 0) return -1;
+  31 │ /* Nhận các kết nối TCP đang chờ và cấp phiên cho từng máy khách. */
+// L32–33 · Nhận các kết nối đang chờ và trả số phiên đã tiếp nhận thành công.
+  32 │ int server_accept_new_client(server_t *srv) {
+  33 │     if (!srv || srv->listen_fd < 0) return -1;
 
-// L32–33 · Lặp đến khi hàng chờ hết kết nối sẵn sàng.
-  32 │     int accepted_count = 0;
-  33 │     while (1) {
+// L35–36 · Lặp đến khi hàng chờ hết kết nối sẵn sàng.
+  35 │     int accepted_count = 0;
+  36 │     while (1) {
 
-// L34–35 · Khai báo địa chỉ phía đối diện và kích thước vùng ghi. accept có thể cập nhật kích
+// L37–38 · Khai báo địa chỉ phía đối diện và kích thước vùng ghi. accept có thể cập nhật kích
 //   thước.
-  34 │         struct sockaddr_in client_addr;
-  35 │         socklen_t client_len = sizeof(client_addr);
+  37 │         struct sockaddr_in client_addr;
+  38 │         socklen_t client_len = sizeof(client_addr);
 
-// L36–40 · Cùng thao tác cho Winsock và Linux. Descriptor trả về dùng để trao đổi riêng,
+// L39–43 · Cùng thao tác cho Winsock và Linux. Descriptor trả về dùng để trao đổi riêng,
 //   listener tiếp tục lắng nghe.
-  36 │         #if defined(_WIN32)
-  37 │         int client_fd = (int)accept((SOCKET)srv->listen_fd, (struct sockaddr *)&client_addr, &client_len);
-  38 │         #else
-  39 │         int client_fd = accept(srv->listen_fd, (struct sockaddr *)&client_addr, &client_len);
-  40 │         #endif
+  39 │         #if defined(_WIN32)
+  40 │         int client_fd = (int)accept((SOCKET)srv->listen_fd, (struct sockaddr *)&client_addr, &client_len);
+  41 │         #else
+  42 │         int client_fd = accept(srv->listen_fd, (struct sockaddr *)&client_addr, &client_len);
+  43 │         #endif
 
-// L42–47 · Kết quả âm cần phân loại. Winsock có bộ mã lỗi riêng.
-  42 │         if (client_fd < 0) {
-  43 │             #if defined(_WIN32)
-  44 │             int err = WSAGetLastError();
-  45 │             if (err == WSAEWOULDBLOCK) break;
-  46 │             if (err == WSAEINTR) continue;
-  47 │             #else
+// L45–50 · Kết quả âm cần phân loại. Winsock có bộ mã lỗi riêng.
+  45 │         if (client_fd < 0) {
+  46 │             #if defined(_WIN32)
+  47 │             int err = WSAGetLastError();
+  48 │             if (err == WSAEWOULDBLOCK) break;
+  49 │             if (err == WSAEINTR) continue;
+  50 │             #else
 
-// L48–50 · EAGAIN hoặc EWOULDBLOCK kết thúc lượt nhận. EINTR quay lại thử.
-  48 │             if (errno == EAGAIN || errno == EWOULDBLOCK) break;
-  49 │             if (errno == EINTR) continue;
-  50 │             #endif
+// L51–53 · EAGAIN hoặc EWOULDBLOCK kết thúc lượt nhận. EINTR quay lại thử.
+  51 │             if (errno == EAGAIN || errno == EWOULDBLOCK) break;
+  52 │             if (errno == EINTR) continue;
+  53 │             #endif
 
-// L51–52 · Lỗi khác được ghi nhận trước khi thoát vòng lặp.
-  51 │             perror("[-] accept error");
-  52 │             break;
-  53 │         }
+// L54–55 · Lỗi khác được ghi nhận trước khi thoát vòng lặp.
+  54 │             perror("[-] accept error");
+  55 │             break;
+  56 │         }
 
-// L55–58 · Thiết lập non-blocking riêng cho socket vừa nhận. Nếu không đặt được thì đóng
+// L58–61 · Thiết lập non-blocking riêng cho socket vừa nhận. Nếu không đặt được thì đóng
 //   socket này và tiếp tục.
-  55 │         if (server_set_nonblocking(client_fd) < 0) {
-  56 │             perror("[-] failed to set client non-blocking");
-  57 │             socket_close(client_fd);
-  58 │             continue;
-  59 │         }
+  58 │         if (server_set_nonblocking(client_fd) < 0) {
+  59 │             perror("[-] failed to set client non-blocking");
+  60 │             socket_close(client_fd);
+  61 │             continue;
+  62 │         }
 
-// L61–65 · Tìm phần tử đầu tiên có fd âm. Chỉ số mảng khác số fd của hệ điều hành.
-  61 │         int slot = -1;
-  62 │         for (int i = 0; i < SERVER_MAX_CLIENTS; ++i) {
-  63 │             if (srv->clients[i].fd < 0) {
-  64 │                 slot = i;
-  65 │                 break;
-  66 │             }
-  67 │         }
+// L64–68 · Tìm phần tử đầu tiên có fd âm. Chỉ số mảng khác số fd của hệ điều hành.
+  64 │         int slot = -1;
+  65 │         for (int i = 0; i < SERVER_MAX_CLIENTS; ++i) {
+  66 │             if (srv->clients[i].fd < 0) {
+  67 │                 slot = i;
+  68 │                 break;
+  69 │             }
+  70 │         }
 
-// L69–70 · Lấy địa chỉ slot đã chọn.
-  69 │         if (slot >= 0) {
-  70 │             client_conn_t *c = &srv->clients[slot];
+// L72–77 · Lấy địa chỉ slot đã chọn.
+  72 │         if (slot >= 0) {
+  73 │             /* CLOCK và MOVE_ACK là các khung nhỏ liên tiếp. Không chờ ACK TCP
+  74 │                của khung trước mới gửi thông báo đổi lượt. */
+  75 │             int on = 1;
+  76 │             setsockopt(client_fd, IPPROTO_TCP, TCP_NODELAY, (const char *)&on, sizeof(on));
+  77 │             client_conn_t *c = &srv->clients[slot];
 
-// L71–72 · Lưu thế hệ tăng thêm trước khi memset xóa dữ liệu cũ.
-  71 │             uint32_t saved_generation = c->generation + 1;
-  72 │             memset(c, 0, sizeof(*c));
+// L78–79 · Lưu thế hệ tăng thêm trước khi memset xóa dữ liệu cũ.
+  78 │             uint32_t saved_generation = c->generation + 1;
+  79 │             memset(c, 0, sizeof(*c));
 
-// L73–74 · Gắn fd và khôi phục thế hệ mới.
-  73 │             c->fd = client_fd;
-  74 │             c->generation = saved_generation;
+// L80–81 · Gắn fd và khôi phục thế hệ mới.
+  80 │             c->fd = client_fd;
+  81 │             c->generation = saved_generation;
 
-// L75–77 · Khởi đầu ở trạng thái chưa xác thực, ID bằng 0 và tên tạm. Có TCP chưa có nghĩa
+// L82–84 · Khởi đầu ở trạng thái chưa xác thực, ID bằng 0 và tên tạm. Có TCP chưa có nghĩa
 //   được chơi.
-  75 │             c->state = STATE_UNAUTHENTICATED;
-  76 │             c->user_id = 0;
-  77 │             snprintf(c->username, sizeof(c->username), "Guest_%d", slot);
+  82 │             c->state = STATE_UNAUTHENTICATED;
+  83 │             c->user_id = 0;
+  84 │             snprintf(c->username, sizeof(c->username), "Guest_%d", slot);
 
-// L78–81 · Chưa ở trận nào, chưa nhận và chưa gửi byte ứng dụng nào.
-  78 │             c->current_game_id = 0;
-  79 │             c->rx_len = 0;
-  80 │             c->tx_len = 0;
-  81 │             c->tx_offset = 0;
+// L85–88 · Chưa ở trận nào, chưa nhận và chưa gửi byte ứng dụng nào.
+  85 │             c->current_game_id = 0;
+  86 │             c->rx_len = 0;
+  87 │             c->tx_len = 0;
+  88 │             c->tx_offset = 0;
 
-// L82–84 · Ghi thời điểm tạo, chuyển địa chỉ IP sang chữ bằng inet_ntop và cổng từ thứ tự
+// L89–91 · Ghi thời điểm tạo, chuyển địa chỉ IP sang chữ bằng inet_ntop và cổng từ thứ tự
 //   mạng về số cục bộ bằng ntohs.
-  82 │             c->last_active_ts = time(NULL);
-  83 │             inet_ntop(AF_INET, &client_addr.sin_addr, c->ip_str, sizeof(c->ip_str));
-  84 │             c->port = ntohs(client_addr.sin_port);
+  89 │             c->last_active_ts = time(NULL);
+  90 │             inet_ntop(AF_INET, &client_addr.sin_addr, c->ip_str, sizeof(c->ip_str));
+  91 │             c->port = ntohs(client_addr.sin_port);
 
-// L85–90 · Tăng số kết nối hiện tại, số đã nhận trong lượt và ghi log.
-  85 │             srv->active_clients_count++;
-  86 │             accepted_count++;
-  87 │             server_log_event(stdout, "ACCEPT", "client=%d fd=%d gen=%u addr=%s:%u name=%s",
-  88 │                              slot, client_fd, c->generation, c->ip_str, c->port, c->username);
-  90 │             /* Broadcast updated presence list to lobby */
+// L92–97 · Tăng số kết nối hiện tại, số đã nhận trong lượt và ghi log.
+  92 │             srv->active_clients_count++;
+  93 │             accepted_count++;
+  94 │             server_log_event(stdout, "ACCEPT", "client=%d fd=%d gen=%u addr=%s:%u name=%s",
+  95 │                              slot, client_fd, c->generation, c->ip_str, c->port, c->username);
+  97 │             /* Broadcast updated presence list to lobby */
 
-// L91–95 · Cập nhật danh sách trực tuyến. Nhánh else khi hết slot ghi OVERLOAD và đóng socket
+// L98–102 · Cập nhật danh sách trực tuyến. Nhánh else khi hết slot ghi OVERLOAD và đóng socket
 //   vừa nhận.
-  91 │             server_broadcast_online_list(srv);
-  92 │         } else {
-  93 │             server_log_event(stderr, "OVERLOAD", "server_full max_clients=%d rejected_fd=%d",
-  94 │                              SERVER_MAX_CLIENTS, client_fd);
-  95 │             socket_close(client_fd);
-  96 │         }
-  97 │     }
+  98 │             server_broadcast_online_list(srv);
+  99 │         } else {
+ 100 │             server_log_event(stderr, "OVERLOAD", "server_full max_clients=%d rejected_fd=%d",
+ 101 │                              SERVER_MAX_CLIENTS, client_fd);
+ 102 │             socket_close(client_fd);
+ 103 │         }
+ 104 │     }
 
-// L99 · Kết quả đếm chỉ gồm các socket được gắn vào bảng.
-  99 │     return accepted_count;
- 100 │ }
+// L106 · Kết quả đếm chỉ gồm các socket được gắn vào bảng.
+ 106 │     return accepted_count;
+ 107 │ }
 ```
 
 </details>
 
 #### M03.4 · `server_disconnect_client()`
 
-[`src/server/network/connections.c:103–146`](../src/server/network/connections.c#L103-L146) · Dọn một kết nối từ cùng một điểm dù nguyên nhân là EOF, lỗi khung hay tràn hàng gửi.
+[`src/server/network/connections.c:110–153`](../src/server/network/connections.c#L110-L153) · Dọn một kết nối từ cùng một điểm dù nguyên nhân là EOF, lỗi khung hay tràn hàng gửi.
 
 <details>
-<summary>Đọc mã và giải thích dòng 103–146</summary>
+<summary>Đọc mã và giải thích dòng 110–153</summary>
 
 ```c
-// L103 · Dọn một kết nối từ cùng một điểm dù nguyên nhân là EOF, lỗi khung hay tràn hàng gửi.
- 102 │ /* Đóng kết nối, xử lý lời mời hoặc ván dở và thu hồi phiên. */
- 103 │ void server_disconnect_client(server_t *srv, int idx, const char *reason) {
+ 109 │ /* Đóng kết nối, xử lý lời mời hoặc ván dở và thu hồi phiên. */
+// L110 · Dọn một kết nối từ cùng một điểm dù nguyên nhân là EOF, lỗi khung hay tràn hàng gửi.
+ 110 │ void server_disconnect_client(server_t *srv, int idx, const char *reason) {
 
-// L104–106 · Chặn chỉ số sai và thao tác đóng lần hai trên slot đã bỏ trống.
- 104 │     if (!srv || idx < 0 || idx >= SERVER_MAX_CLIENTS) return;
- 105 │     client_conn_t *c = &srv->clients[idx];
- 106 │     if (c->fd < 0) return;
+// L111–113 · Chặn chỉ số sai và thao tác đóng lần hai trên slot đã bỏ trống.
+ 111 │     if (!srv || idx < 0 || idx >= SERVER_MAX_CLIENTS) return;
+ 112 │     client_conn_t *c = &srv->clients[idx];
+ 113 │     if (c->fd < 0) return;
 
-// L108–110 · Giữ fd, thế hệ và mã ván cũ cho log và xử lý hậu quả.
- 108 │     int old_fd = c->fd;
- 109 │     uint32_t old_gen = c->generation;
- 110 │     uint32_t gid = c->current_game_id;
+// L115–117 · Giữ fd, thế hệ và mã ván cũ cho log và xử lý hậu quả.
+ 115 │     int old_fd = c->fd;
+ 116 │     uint32_t old_gen = c->generation;
+ 117 │     uint32_t gid = c->current_game_id;
 
-// L112–116 · Ghi rõ địa chỉ, lý do và ván đang liên quan trước khi xóa thông tin.
- 112 │     server_log_event(stdout, "DISCONNECT", "client=%d fd=%d gen=%u addr=%s:%u game=%u reason=%s",
- 113 │                      idx, old_fd, old_gen, c->ip_str, c->port, gid,
- 114 │                      reason ? reason : "Unknown reason");
- 116 │     /* Close socket and mark disconnected early to prevent re-entrant broadcasts/sends */
+// L119–123 · Ghi rõ địa chỉ, lý do và ván đang liên quan trước khi xóa thông tin.
+ 119 │     server_log_event(stdout, "DISCONNECT", "client=%d fd=%d gen=%u addr=%s:%u game=%u reason=%s",
+ 120 │                      idx, old_fd, old_gen, c->ip_str, c->port, gid,
+ 121 │                      reason ? reason : "Unknown reason");
+ 123 │     /* Close socket and mark disconnected early to prevent re-entrant broadcasts/sends */
 
-// L117–119 · Đóng socket. Đánh dấu slot đã mất kết nối trước khi gửi thông báo cho người
+// L124–126 · Đóng socket. Đánh dấu slot đã mất kết nối trước khi gửi thông báo cho người
 //   khác.
- 117 │     socket_close(old_fd);
- 118 │     c->fd = -1;
- 119 │     c->state = STATE_DISCONNECTED;
+ 124 │     socket_close(old_fd);
+ 125 │     c->fd = -1;
+ 126 │     c->state = STATE_DISCONNECTED;
 
-// L120–127 · Đặt số byte tồn về 0 và giảm tổng đang hoạt động có kiểm tra.
- 120 │     c->rx_len = 0;
- 121 │     c->tx_len = 0;
- 122 │     c->tx_offset = 0;
- 123 │     if (srv->active_clients_count > 0) {
- 124 │         srv->active_clients_count--;
- 125 │     }
- 127 │     /* Handle challenge disconnect cleanup */
+// L127–134 · Đặt số byte tồn về 0 và giảm tổng đang hoạt động có kiểm tra.
+ 127 │     c->rx_len = 0;
+ 128 │     c->tx_len = 0;
+ 129 │     c->tx_offset = 0;
+ 130 │     if (srv->active_clients_count > 0) {
+ 131 │         srv->active_clients_count--;
+ 132 │     }
+ 134 │     /* Handle challenge disconnect cleanup */
 
-// L128–130 · Hủy lời mời liên quan, thông báo bên còn lại.
- 128 │     challenge_handle_disconnect(srv, idx);
- 130 │     /* If client was in an active game, forfeit cleanly and notify opponent via GAME_OVER */
+// L135–137 · Hủy lời mời liên quan, thông báo bên còn lại.
+ 135 │     challenge_handle_disconnect(srv, idx);
+ 137 │     /* If client was in an active game, forfeit cleanly and notify opponent via GAME_OVER */
 
-// L131–132 · Nếu có mã ván thì chuyển sang chính sách ngắt kết nối của trận.
- 131 │     if (gid > 0) {
- 132 │         game_manager_handle_disconnect(srv, idx);
- 133 │     }
+// L138–139 · Nếu có mã ván thì chuyển sang chính sách ngắt kết nối của trận.
+ 138 │     if (gid > 0) {
+ 139 │         game_manager_handle_disconnect(srv, idx);
+ 140 │     }
 
-// L135–140 · Đổi thế hệ để kết quả DB cũ mất hiệu lực và xóa nhận dạng, trạng thái chờ.
- 135 │     c->generation++; /* Monotonically increment generation counter to discard stale results */
- 136 │     c->last_active_ts = 0;
- 137 │     c->user_id = 0;
- 138 │     c->username[0] = '\0';
- 139 │     c->current_game_id = 0;
- 140 │     c->pending_invite_id = 0;
+// L142–147 · Đổi thế hệ để kết quả DB cũ mất hiệu lực và xóa nhận dạng, trạng thái chờ.
+ 142 │     c->generation++; /* Monotonically increment generation counter to discard stale results */
+ 143 │     c->last_active_ts = 0;
+ 144 │     c->user_id = 0;
+ 145 │     c->username[0] = '\0';
+ 146 │     c->current_game_id = 0;
+ 147 │     c->pending_invite_id = 0;
 
-// L141–144 · Xóa nội dung hai bộ đệm trước khi tái sử dụng.
- 141 │     memset(c->rx_buf, 0, sizeof(c->rx_buf));
- 142 │     memset(c->tx_buf, 0, sizeof(c->tx_buf));
- 144 │     /* Broadcast updated presence list to lobby */
+// L148–151 · Xóa nội dung hai bộ đệm trước khi tái sử dụng.
+ 148 │     memset(c->rx_buf, 0, sizeof(c->rx_buf));
+ 149 │     memset(c->tx_buf, 0, sizeof(c->tx_buf));
+ 151 │     /* Broadcast updated presence list to lobby */
 
-// L145 · Báo lại danh sách cho các phiên còn sống.
- 145 │     server_broadcast_online_list(srv);
- 146 │ }
+// L152 · Báo lại danh sách cho các phiên còn sống.
+ 152 │     server_broadcast_online_list(srv);
+ 153 │ }
 ```
 
 </details>
@@ -3931,9 +4023,9 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 <summary>Đọc mã và giải thích dòng 6–17</summary>
 
 ```c
+   5 │ /* Kiểm tra bộ đệm đã đủ dữ liệu để bóc khung hoặc báo lỗi chưa. */
 // L6 · Hỏi xem RX đã có việc có thể làm ngay hay chưa. Không gọi recv và không thay đổi dữ
 //   liệu.
-   5 │ /* Kiểm tra bộ đệm đã đủ dữ liệu để bóc khung hoặc báo lỗi chưa. */
    6 │ static bool server_client_has_pending_frame(const client_conn_t *c) {
 
 // L7–8 · Thiếu cả header hoặc phiên không còn sống thì chưa có khung để xử lý.
@@ -3967,8 +4059,8 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 <summary>Đọc mã và giải thích dòng 20–58</summary>
 
 ```c
-// L20–21 · Dựng lại mảng mô tả sự kiện theo những phiên đang còn sống ở đầu lượt.
   19 │ /* Lập danh sách cần theo dõi và chọn thời gian chờ cho poll. */
+// L20–21 · Dựng lại mảng mô tả sự kiện theo những phiên đang còn sống ở đầu lượt.
   20 │ static int prepare_poll(server_t *srv) {
   21 │     /* Rebuild poll array: Index 0 = listen_fd, Index 1 = db_pipe[0] */
 
@@ -4029,7 +4121,7 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
   55 │     }
 
 // L57 · Trả số mili giây cho server_run.
-  57 │     return poll_timeout;
+  57 │     return clock_poll_timeout(srv, poll_timeout);
   58 │ }
 ```
 
@@ -4043,8 +4135,8 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 <summary>Đọc mã và giải thích dòng 61–91</summary>
 
 ```c
-// L61–62 · Quản lý thời hạn khung dở, log chẩn đoán và lời mời hết hạn.
   60 │ /* Kiểm tra khung dở, lời mời hết hạn và yêu cầu in thống kê. */
+// L61–62 · Quản lý thời hạn khung dở, log chẩn đoán và lời mời hết hạn.
   61 │ static void check_timeouts_and_diagnostics(server_t *srv) {
   62 │     /* Slowloris attack mitigation: check only clients holding an incomplete frame */
 
@@ -4104,8 +4196,8 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 <summary>Đọc mã và giải thích dòng 94–133</summary>
 
 ```c
-// L94–95 · Phân phối sự kiện đến từng phiên và tiếp tục xử lý phần dữ liệu còn trong RAM.
   93 │ /* Xử lý sự kiện đọc, ghi và các khung còn trong bộ đệm. */
+// L94–95 · Phân phối sự kiện đến từng phiên và tiếp tục xử lý phần dữ liệu còn trong RAM.
   94 │ static void process_client_events(server_t *srv, int ret) {
   95 │     /* 3. Handle I/O events on active client sockets (indices 2 .. poll_count - 1) */
 
@@ -4167,14 +4259,14 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 
 #### M04.5 · `server_run()`
 
-[`src/server/network/event_loop.c:136–171`](../src/server/network/event_loop.c#L136-L171) · Vòng điều phối của luồng chính. Trước khi chạy cần có listener hợp lệ.
+[`src/server/network/event_loop.c:136–172`](../src/server/network/event_loop.c#L136-L172) · Vòng điều phối của luồng chính. Trước khi chạy cần có listener hợp lệ.
 
 <details>
-<summary>Đọc mã và giải thích dòng 136–171</summary>
+<summary>Đọc mã và giải thích dòng 136–172</summary>
 
 ```c
-// L136–137 · Vòng điều phối của luồng chính. Trước khi chạy cần có listener hợp lệ.
  135 │ /* Dùng poll để điều phối kết nối, dữ liệu mạng và kết quả SQLite. */
+// L136–137 · Vòng điều phối của luồng chính. Trước khi chạy cần có listener hợp lệ.
  136 │ int server_run(server_t *srv) {
  137 │     if (!srv || srv->listen_fd < 0) return -1;
 
@@ -4200,32 +4292,33 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
  151 │             perror("[-] poll error");
  152 │             break;
  153 │         }
+ 155 │         clock_check_all(srv);
 
-// L155–156 · Xét timeout dù ret bằng 0.
- 155 │         check_timeouts_and_diagnostics(srv);
- 156 │         /* 1. Handle incoming connections on listener */
+// L156–157 · Xét timeout dù ret bằng 0.
+ 156 │         check_timeouts_and_diagnostics(srv);
+ 157 │         /* 1. Handle incoming connections on listener */
 
-// L157–161 · Có kết nối chờ thì gọi accept đến khi hết.
- 157 │         if (ret > 0 && (srv->poll_fds[0].revents & POLLIN)) {
- 158 │             server_accept_new_client(srv);
- 159 │         }
- 161 │         /* 2. Handle DB worker responses on self-pipe */
+// L158–162 · Có kết nối chờ thì gọi accept đến khi hết.
+ 158 │         if (ret > 0 && (srv->poll_fds[0].revents & POLLIN)) {
+ 159 │             server_accept_new_client(srv);
+ 160 │         }
+ 162 │         /* 2. Handle DB worker responses on self-pipe */
 
-// L162–163 · Nếu pipe có tín hiệu, lấy kết quả DB trước khi xử lý lệnh client trong lượt này.
- 162 │         if (ret > 0 && (srv->poll_fds[1].revents & POLLIN)) {
- 163 │             server_handle_db_responses(srv);
- 164 │         }
+// L163–164 · Nếu pipe có tín hiệu, lấy kết quả DB trước khi xử lý lệnh client trong lượt này.
+ 163 │         if (ret > 0 && (srv->poll_fds[1].revents & POLLIN)) {
+ 164 │             server_handle_db_responses(srv);
+ 165 │         }
 
-// L166 · Đọc, điều phối và ghi các phiên.
- 166 │         process_client_events(srv, ret);
+// L167 · Đọc, điều phối và ghi các phiên.
+ 167 │         process_client_events(srv, ret);
 
-// L167 · Chốt các ván đã hết thời gian chờ ngắt kết nối.
- 167 │         game_check_disconnects(srv);
- 168 │     }
+// L168 · Chốt các ván đã hết thời gian chờ ngắt kết nối.
+ 168 │         game_check_disconnects(srv);
+ 169 │     }
 
-// L170 · Thoát vòng trả 0, kể cả đường break sau lỗi poll. Khi chẩn đoán cần xem log.
- 170 │     return 0;
- 171 │ }
+// L171 · Thoát vòng trả 0, kể cả đường break sau lỗi poll. Khi chẩn đoán cần xem log.
+ 171 │     return 0;
+ 172 │ }
 ```
 
 </details>
@@ -4611,88 +4704,95 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 
 #### M06.1 · `print_usage()`
 
-[`src/client/main.c:10–18`](../src/client/main.c#L10-L18) · In cú pháp. --tui mở ncursesw, mặc định dùng CLI, --ping gửi một phép thử, --test gọi các kiểm tra cục bộ.
+[`src/client/main.c:10–19`](../src/client/main.c#L10-L19) · In cú pháp. --tui mở giao diện, --cli mở dòng lệnh, --ping gửi một phép thử, --test gọi các kiểm tra cục bộ.
 
 <details>
-<summary>Đọc mã và giải thích dòng 10–18</summary>
+<summary>Đọc mã và giải thích dòng 10–19</summary>
 
 ```c
-// L10–17 · In cú pháp. --tui mở ncursesw, mặc định dùng CLI, --ping gửi một phép thử, --test
-//   gọi các kiểm tra cục bộ.
    9 │ /* In các tùy chọn khởi chạy máy khách. */
+// L10–18 · In cú pháp. --tui mở giao diện, --cli mở dòng lệnh, --ping gửi một phép thử, --test
+//   gọi các kiểm tra cục bộ.
   10 │ static void print_usage(const char *prog_name) {
-  11 │     printf("Caro CLI Client (C11 / Linux)\n");
+  11 │     printf("Caro Online Client (C11 / Linux)\n");
   12 │     printf("Usage:\n");
-  13 │     printf("  %s [-h host] [-p port] --tui           : Mouse and keyboard (ncursesw)\n", prog_name);
-  14 │     printf("  %s [-h host] [-p port]                 : Run interactive CLI client with poll()\n", prog_name);
-  15 │     printf("  %s [-h host] [-p port] --ping <msg>    : Batch mode: send PING <msg> and wait for PONG\n", prog_name);
-  16 │     printf("  %s --test                              : Run client internal self-tests and exit\n", prog_name);
-  17 │     printf("  %s --help                              : Display this usage help\n", prog_name);
-  18 │ }
+  13 │     printf("  %s [-h host] [-p port] --tui           : Mouse and keyboard on Linux/WSL\n", prog_name);
+  14 │     printf("  %s [-h host] [-p port] --cli           : Plain CLI (default for pipes)\n", prog_name);
+  15 │     printf("  %s [-h host] [-p port]                 : Auto-detect terminal\n", prog_name);
+  16 │     printf("  %s [-h host] [-p port] --ping <msg>    : Batch mode: send PING <msg> and wait for PONG\n", prog_name);
+  17 │     printf("  %s --test                              : Run client internal self-tests and exit\n", prog_name);
+  18 │     printf("  %s --help                              : Display this usage help\n", prog_name);
+  19 │ }
 ```
 
 </details>
 
 #### M06.2 · `main()`
 
-[`src/client/main.c:21–63`](../src/client/main.c#L21-L63) · Mặc định kết nối IPv4 loopback cổng 8888. Ban đầu chưa chọn chế độ đặc biệt.
+[`src/client/main.c:22–70`](../src/client/main.c#L22-L70) · Mặc định kết nối IPv4 loopback cổng 8888. Ban đầu chưa chọn chế độ đặc biệt.
 
 <details>
-<summary>Đọc mã và giải thích dòng 21–63</summary>
+<summary>Đọc mã và giải thích dòng 22–70</summary>
 
 ```c
-// L21–26 · Mặc định kết nối IPv4 loopback cổng 8888. Ban đầu chưa chọn chế độ đặc biệt.
-  20 │ /* Chọn chế độ tự kiểm tra, thử kết nối hoặc chơi tương tác. */
-  21 │ int main(int argc, char *argv[]) {
-  22 │     const char *host = "127.0.0.1";
-  23 │     int port = 8888;
-  24 │     bool self_test = false;
-  25 │     bool use_tui = false;
-  26 │     const char *batch_ping_msg = NULL;
+  21 │ /* Chọn chế độ tự kiểm tra, thử kết nối hoặc chơi tương tác. */
+// L22–31 · Mặc định kết nối IPv4 loopback cổng 8888. Ban đầu chưa chọn chế độ đặc biệt.
+  22 │ int main(int argc, char *argv[]) {
+  23 │     const char *host = "127.0.0.1";
+  24 │     int port = 8888;
+  25 │     bool self_test = false;
+  26 │     bool use_tui = false;
+  27 │ #ifdef CARO_TUI
+  28 │     const char *term = getenv("TERM");
+  29 │     use_tui = isatty(STDIN_FILENO) && isatty(STDOUT_FILENO) && term && strcmp(term, "dumb");
+  30 │ #endif
+  31 │     const char *batch_ping_msg = NULL;
 
-// L28–29 · Gắn SIGINT và SIGTERM vào hàm đặt cờ dừng.
-  28 │     signal(SIGINT, client_request_stop);
-  29 │     signal(SIGTERM, client_request_stop);
+// L33–34 · Gắn SIGINT và SIGTERM vào hàm đặt cờ dừng.
+  33 │     signal(SIGINT, client_request_stop);
+  34 │     signal(SIGTERM, client_request_stop);
 
-// L31–37 · Duyệt argv. Các cờ -h, -p, --ping lấy thêm đối số kế tiếp.
-  31 │     for (int i = 1; i < argc; ++i) {
-  32 │         if (strcmp(argv[i], "-h") == 0 && i + 1 < argc) {
-  33 │             host = argv[++i];
-  34 │         } else if (strcmp(argv[i], "-p") == 0 && i + 1 < argc) {
-  35 │             port = atoi(argv[++i]);
-  36 │         } else if (strcmp(argv[i], "--ping") == 0 && i + 1 < argc) {
-  37 │             batch_ping_msg = argv[++i];
+// L36–42 · Duyệt argv. Các cờ -h, -p, --ping lấy thêm đối số kế tiếp.
+  36 │     for (int i = 1; i < argc; ++i) {
+  37 │         if (strcmp(argv[i], "-h") == 0 && i + 1 < argc) {
+  38 │             host = argv[++i];
+  39 │         } else if (strcmp(argv[i], "-p") == 0 && i + 1 < argc) {
+  40 │             port = atoi(argv[++i]);
+  41 │         } else if (strcmp(argv[i], "--ping") == 0 && i + 1 < argc) {
+  42 │             batch_ping_msg = argv[++i];
 
-// L38–44 · Chọn giao diện, tự kiểm thử hoặc in trợ giúp rồi ra ngay.
-  38 │         } else if (strcmp(argv[i], "--tui") == 0) {
-  39 │             use_tui = true;
-  40 │         } else if (strcmp(argv[i], "--test") == 0) {
-  41 │             self_test = true;
-  42 │         } else if (strcmp(argv[i], "--help") == 0) {
-  43 │             print_usage(argv[0]);
-  44 │             return 0;
-  45 │         }
-  46 │     }
+// L43–51 · Chọn giao diện, tự kiểm thử hoặc in trợ giúp rồi ra ngay.
+  43 │         } else if (strcmp(argv[i], "--tui") == 0) {
+  44 │             use_tui = true;
+  45 │         } else if (strcmp(argv[i], "--cli") == 0) {
+  46 │             use_tui = false;
+  47 │         } else if (strcmp(argv[i], "--test") == 0) {
+  48 │             self_test = true;
+  49 │         } else if (strcmp(argv[i], "--help") == 0) {
+  50 │             print_usage(argv[0]);
+  51 │             return 0;
+  52 │         }
+  53 │     }
 
-// L48–49 · Chuẩn bị thư viện socket theo nền tảng. Lỗi trả 1.
-  48 │     if (client_net_init() < 0) {
-  49 │         return 1;
-  50 │     }
+// L55–56 · Chuẩn bị thư viện socket theo nền tảng. Lỗi trả 1.
+  55 │     if (client_net_init() < 0) {
+  56 │         return 1;
+  57 │     }
 
-// L52–58 · Ưu tiên tự kiểm thử, sau đó ping với thời gian poll 5000 ms, cuối cùng tương tác.
-  52 │     int ret = 0;
-  53 │     if (self_test) {
-  54 │         ret = client_run_self_test();
-  55 │     } else if (batch_ping_msg != NULL) {
-  56 │         ret = client_run_batch_ping(host, port, batch_ping_msg, 5000);
-  57 │     } else {
-  58 │         ret = client_run_interactive_loop(host, port, use_tui);
-  59 │     }
+// L59–65 · Ưu tiên tự kiểm thử, sau đó ping với thời gian poll 5000 ms, cuối cùng tương tác.
+  59 │     int ret = 0;
+  60 │     if (self_test) {
+  61 │         ret = client_run_self_test();
+  62 │     } else if (batch_ping_msg != NULL) {
+  63 │         ret = client_run_batch_ping(host, port, batch_ping_msg, 5000);
+  64 │     } else {
+  65 │         ret = client_run_interactive_loop(host, port, use_tui);
+  66 │     }
 
-// L61–62 · Dọn môi trường mạng và chuyển trạng thái trả về cho shell.
-  61 │     client_net_cleanup();
-  62 │     return ret;
-  63 │ }
+// L68–69 · Dọn môi trường mạng và chuyển trạng thái trả về cho shell.
+  68 │     client_net_cleanup();
+  69 │     return ret;
+  70 │ }
 ```
 
 </details>
@@ -5030,25 +5130,25 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
    6 │ #include <signal.h>
    7 │ #include <errno.h>
    8 │ #include <stdarg.h>
-  24 │ static volatile sig_atomic_t g_stop_requested = 0;
-  32 │ typedef struct {
-  33 │     uint8_t data[PROTO_MAX_FRAME_BUFFER];
-  34 │     size_t len;
-  35 │ } input_buffer_t;
+  28 │ static volatile sig_atomic_t g_stop_requested = 0;
+  36 │ typedef struct {
+  37 │     uint8_t data[PROTO_MAX_FRAME_BUFFER];
+  38 │     size_t len;
+  39 │ } input_buffer_t;
 ```
 
 </details>
 
 #### M08.1 · `client_notice()`
 
-[`src/client/interactive.c:11–22`](../src/client/interactive.c#L11-L22) · Gom thông báo của CLI và TUI qua cùng một hàm có số đối số thay đổi.
+[`src/client/interactive.c:11–26`](../src/client/interactive.c#L11-L26) · Gom thông báo của CLI và TUI qua cùng một hàm có số đối số thay đổi.
 
 <details>
-<summary>Đọc mã và giải thích dòng 11–22</summary>
+<summary>Đọc mã và giải thích dòng 11–26</summary>
 
 ```c
-// L11–13 · Gom thông báo của CLI và TUI qua cùng một hàm có số đối số thay đổi.
   10 │ /* Hiện thông báo trên giao diện ncursesw hoặc dòng lệnh. */
+// L11–13 · Gom thông báo của CLI và TUI qua cùng một hàm có số đối số thay đổi.
   11 │ void client_notice(client_ctx_t *ctx, const char *fmt, ...) {
   12 │     va_list args;
   13 │     va_start(args, fmt);
@@ -5056,315 +5156,318 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 // L14–17 · TUI bỏ dòng trống đầu, định dạng có giới hạn rồi lấy một dòng cho thanh thông báo.
   14 │     if (ctx->ui) {
   15 │         while (*fmt == '\n') ++fmt;
-  16 │         vsnprintf(ctx->notice, sizeof(ctx->notice), fmt, args);
-  17 │         ctx->notice[strcspn(ctx->notice, "\r\n")] = '\0';
+  16 │         char text[sizeof(ctx->notice)];
+  17 │         vsnprintf(text, sizeof(text), fmt, args);
+  18 │         text[strcspn(text, "\r\n")] = '\0';
+  19 │ #ifdef CARO_TUI
+  20 │         tui_notice(ctx, text);
+  21 │ #endif
 
-// L18–21 · CLI in trực tiếp. va_end kết thúc việc dùng danh sách đối số ở cả hai chế độ.
-  18 │     } else {
-  19 │         vprintf(fmt, args);
-  20 │     }
-  21 │     va_end(args);
-  22 │ }
+// L22–25 · CLI in trực tiếp. va_end kết thúc việc dùng danh sách đối số ở cả hai chế độ.
+  22 │     } else {
+  23 │         vprintf(fmt, args);
+  24 │     }
+  25 │     va_end(args);
+  26 │ }
 ```
 
 </details>
 
 #### M08.2 · `client_request_stop()`
 
-[`src/client/interactive.c:27–30`](../src/client/interactive.c#L27-L30) · Handler chỉ đặt cờ g_stop_requested để ra khỏi vòng tương tác sau đó.
+[`src/client/interactive.c:31–34`](../src/client/interactive.c#L31-L34) · Handler chỉ đặt cờ g_stop_requested để ra khỏi vòng tương tác sau đó.
 
 <details>
-<summary>Đọc mã và giải thích dòng 27–30</summary>
+<summary>Đọc mã và giải thích dòng 31–34</summary>
 
 ```c
-// L27–29 · Handler chỉ đặt cờ g_stop_requested để ra khỏi vòng tương tác sau đó.
-  26 │ /* Đặt cờ thoát khi máy khách nhận tín hiệu dừng. */
-  27 │ void client_request_stop(int sig) {
-  28 │     (void)sig;
-  29 │     g_stop_requested = 1;
-  30 │ }
+  30 │ /* Đặt cờ thoát khi máy khách nhận tín hiệu dừng. */
+// L31–33 · Handler chỉ đặt cờ g_stop_requested để ra khỏi vòng tương tác sau đó.
+  31 │ void client_request_stop(int sig) {
+  32 │     (void)sig;
+  33 │     g_stop_requested = 1;
+  34 │ }
 ```
 
 </details>
 
 #### M08.3 · `read_server()`
 
-[`src/client/interactive.c:38–73`](../src/client/interactive.c#L38-L73) · Đọc nối vào buf có tuổi thọ qua nhiều lượt poll. Giá trị false yêu cầu vòng ngoài ngừng kết nối.
+[`src/client/interactive.c:42–77`](../src/client/interactive.c#L42-L77) · Đọc nối vào buf có tuổi thọ qua nhiều lượt poll. Giá trị false yêu cầu vòng ngoài ngừng kết nối.
 
 <details>
-<summary>Đọc mã và giải thích dòng 38–73</summary>
+<summary>Đọc mã và giải thích dòng 42–77</summary>
 
 ```c
-// L38 · Đọc nối vào buf có tuổi thọ qua nhiều lượt poll. Giá trị false yêu cầu vòng ngoài
+  41 │ /* Đọc dữ liệu máy chủ, xử lý khung đủ và giữ phần khung dở. */
+// L42 · Đọc nối vào buf có tuổi thọ qua nhiều lượt poll. Giá trị false yêu cầu vòng ngoài
 //   ngừng kết nối.
-  37 │ /* Đọc dữ liệu máy chủ, xử lý khung đủ và giữ phần khung dở. */
-  38 │ static bool read_server(client_ctx_t *ctx, input_buffer_t *buf) {
+  42 │ static bool read_server(client_ctx_t *ctx, input_buffer_t *buf) {
 
-// L39–40 · Địa chỉ bắt đầu nằm ngay sau phần còn lại từ lần trước. Độ dài đọc tối đa bằng
+// L43–44 · Địa chỉ bắt đầu nằm ngay sau phần còn lại từ lần trước. Độ dài đọc tối đa bằng
 //   phần trống.
-  39 │     int n = (int)recv(ctx->sock_fd, (char *)buf->data + buf->len,
-  40 │                       (int)(sizeof(buf->data) - buf->len), 0);
+  43 │     int n = (int)recv(ctx->sock_fd, (char *)buf->data + buf->len,
+  44 │                       (int)(sizeof(buf->data) - buf->len), 0);
 
-// L41–47 · Phân biệt lỗi có thể thử lại trên Winsock và Linux. Trả true để tiếp tục vòng
+// L45–51 · Phân biệt lỗi có thể thử lại trên Winsock và Linux. Trả true để tiếp tục vòng
 //   ngoài.
-  41 │     if (n < 0) {
-  42 │ #ifdef _WIN32
-  43 │         int err = WSAGetLastError();
-  44 │         if (err == WSAEWOULDBLOCK || err == WSAEINTR) return true;
-  45 │ #else
-  46 │         if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) return true;
-  47 │ #endif
-  48 │     }
+  45 │     if (n < 0) {
+  46 │ #ifdef _WIN32
+  47 │         int err = WSAGetLastError();
+  48 │         if (err == WSAEWOULDBLOCK || err == WSAEINTR) return true;
+  49 │ #else
+  50 │         if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) return true;
+  51 │ #endif
+  52 │     }
 
-// L49–50 · EOF hoặc lỗi không phục hồi được báo bằng false.
-  49 │     if (n <= 0) {
-  50 │         return false;
-  51 │     }
+// L53–54 · EOF hoặc lỗi không phục hồi được báo bằng false.
+  53 │     if (n <= 0) {
+  54 │         return false;
+  55 │     }
 
-// L52–53 · Cộng byte mới. offset là số byte đã tiêu thụ trong lượt này.
-  52 │     buf->len += (size_t)n;
-  53 │     size_t offset = 0;
+// L56–57 · Cộng byte mới. offset là số byte đã tiêu thụ trong lượt này.
+  56 │     buf->len += (size_t)n;
+  57 │     size_t offset = 0;
 
-// L54–56 · Lặp vì cùng một lần đọc có thể chứa nhiều thông điệp.
-  54 │     while (offset < buf->len) {
-  55 │         char payload[PROTO_MAX_PAYLOAD_SIZE + 1];
-  56 │         size_t len = 0, consumed = 0;
+// L58–60 · Lặp vì cùng một lần đọc có thể chứa nhiều thông điệp.
+  58 │     while (offset < buf->len) {
+  59 │         char payload[PROTO_MAX_PAYLOAD_SIZE + 1];
+  60 │         size_t len = 0, consumed = 0;
 
-// L57–58 · Chỉ đưa phần chưa bóc vào parser khung.
-  57 │         int rc = protocol_unpack_frame(buf->data + offset, buf->len - offset, payload,
-  58 │                                        sizeof(payload), &len, &consumed);
+// L61–62 · Chỉ đưa phần chưa bóc vào parser khung.
+  61 │         int rc = protocol_unpack_frame(buf->data + offset, buf->len - offset, payload,
+  62 │                                        sizeof(payload), &len, &consumed);
 
-// L59 · Thiếu dữ liệu thì dừng tạm, giữ lại phần dư.
-  59 │         if (rc == PROTO_NEED_MORE_DATA) break;
+// L63 · Thiếu dữ liệu thì dừng tạm, giữ lại phần dư.
+  63 │         if (rc == PROTO_NEED_MORE_DATA) break;
 
-// L60–62 · Lỗi khung thật sự khiến client chấm dứt kết nối.
-  60 │         if (rc != PROTO_OK) {
-  61 │             fprintf(stderr, "\n[-] Protocol frame error from server: %d\n", rc);
-  62 │             return false;
-  63 │         }
+// L64–66 · Lỗi khung thật sự khiến client chấm dứt kết nối.
+  64 │         if (rc != PROTO_OK) {
+  65 │             fprintf(stderr, "\n[-] Protocol frame error from server: %d\n", rc);
+  66 │             return false;
+  67 │         }
 
-// L64–65 · Cập nhật giao diện và trạng thái qua bộ xử lý sự kiện, tăng offset theo chiều dài
+// L68–69 · Cập nhật giao diện và trạng thái qua bộ xử lý sự kiện, tăng offset theo chiều dài
 //   cả khung.
-  64 │         client_display_server_message(ctx, payload, len);
-  65 │         offset += consumed;
-  66 │     }
+  68 │         client_display_server_message(ctx, payload, len);
+  69 │         offset += consumed;
+  70 │     }
 
-// L67–70 · Dồn đuôi về đầu một lần sau vòng lặp. CLI chỉ in prompt khi không nhận chuỗi dữ
+// L71–74 · Dồn đuôi về đầu một lần sau vòng lặp. CLI chỉ in prompt khi không nhận chuỗi dữ
 //   liệu nhiều khung.
-  67 │     if (offset) {
-  68 │         buf->len -= offset;
-  69 │         memmove(buf->data, buf->data + offset, buf->len);
-  70 │         if (!ctx->ui && !ctx->lb_active && !ctx->glog_active) client_print_prompt(ctx);
-  71 │     }
+  71 │     if (offset) {
+  72 │         buf->len -= offset;
+  73 │         memmove(buf->data, buf->data + offset, buf->len);
+  74 │         if (!ctx->ui && !ctx->lb_active && !ctx->glog_active) client_print_prompt(ctx);
+  75 │     }
 
-// L72 · Báo kết nối có thể tiếp tục.
-  72 │     return true;
-  73 │ }
+// L76 · Báo kết nối có thể tiếp tục.
+  76 │     return true;
+  77 │ }
 ```
 
 </details>
 
 #### M08.4 · `client_run_interactive_loop()`
 
-[`src/client/interactive.c:76–231`](../src/client/interactive.c#L76-L231) · Vòng lặp tương tác dùng chung cho chế độ gõ lệnh và chuột.
+[`src/client/interactive.c:80–234`](../src/client/interactive.c#L80-L234) · Vòng lặp tương tác dùng chung cho chế độ gõ lệnh và chuột.
 
 <details>
-<summary>Đọc mã và giải thích dòng 76–231</summary>
+<summary>Đọc mã và giải thích dòng 80–234</summary>
 
 ```c
-// L76 · Vòng lặp tương tác dùng chung cho chế độ gõ lệnh và chuột.
-  75 │ /* Theo dõi đồng thời socket và thao tác của người chơi trên terminal. */
-  76 │ int client_run_interactive_loop(const char *host, int port, bool use_tui) {
+  79 │ /* Theo dõi đồng thời socket và thao tác của người chơi trên terminal. */
+// L80 · Vòng lặp tương tác dùng chung cho chế độ gõ lệnh và chuột.
+  80 │ int client_run_interactive_loop(const char *host, int port, bool use_tui) {
 
-// L77–82 · Nếu biên dịch thiếu CARO_TUI mà người dùng chọn --tui thì giải thích cách build.
-  77 │ #ifndef CARO_TUI
-  78 │     if (use_tui) {
-  79 │         fputs("Rebuild on Linux with libncurses-dev and make clean && make TUI=1 client.\n", stderr);
-  80 │         return 1;
-  81 │     }
-  82 │ #endif
+// L81–86 · Nếu biên dịch thiếu CARO_TUI mà người dùng chọn --tui thì giải thích cách build.
+  81 │ #ifndef CARO_TUI
+  82 │     if (use_tui) {
+  83 │         fputs("Rebuild on Linux with libncurses-dev and make clean && make TUI=1 client.\n", stderr);
+  84 │         return 1;
+  85 │     }
+  86 │ #endif
 
-// L83–90 · In địa chỉ đích rồi kết nối. Không tạo giao diện khi không có socket.
-  83 │     printf("======================================================================\n");
-  84 │     printf("                CARO ONLINE CLI CLIENT (C11 / Linux)                  \n");
-  85 │     printf("======================================================================\n");
-  86 │     printf("[*] Connecting to server at %s:%d...\n", host, port);
-  88 │     int sock_fd = client_connect_tcp(host, port);
-  89 │     if (sock_fd < 0) {
-  90 │         return 1;
-  91 │     }
+// L87–94 · In địa chỉ đích rồi kết nối. Không tạo giao diện khi không có socket.
+  87 │     printf("======================================================================\n");
+  88 │     printf("                CARO ONLINE CLI CLIENT (C11 / Linux)                  \n");
+  89 │     printf("======================================================================\n");
+  90 │     printf("[*] Connecting to server at %s:%d...\n", host, port);
+  92 │     int sock_fd = client_connect_tcp(host, port);
+  93 │     if (sock_fd < 0) {
+  94 │         return 1;
+  95 │     }
 
-// L93–101 · Gắn fd vào trạng thái client. Khởi tạo ncursesw khi được yêu cầu, thất bại thì
+// L97–105 · Gắn fd vào trạng thái client. Khởi tạo ncursesw khi được yêu cầu, thất bại thì
 //   đóng fd.
-  93 │     client_ctx_t ctx;
-  94 │     client_ctx_init(&ctx, sock_fd);
-  96 │ #ifdef CARO_TUI
-  97 │     if (use_tui && !tui_start(&ctx)) {
-  98 │         socket_close(sock_fd);
-  99 │         return 1;
- 100 │     }
- 101 │ #endif
+  97 │     client_ctx_t ctx;
+  98 │     client_ctx_init(&ctx, sock_fd);
+ 100 │ #ifdef CARO_TUI
+ 101 │     if (use_tui && !tui_start(&ctx)) {
+ 102 │         socket_close(sock_fd);
+ 103 │         return 1;
+ 104 │     }
+ 105 │ #endif
 
-// L102–105 · CLI in lời chào và dấu nhắc. TUI đã tự vẽ khi khởi động.
- 102 │     if (!use_tui) {
- 103 │         printf("[+] Connected successfully to server!\n");
- 104 │         printf("[*] Type 'help' for available commands, 'quit' to exit.\n\n");
- 105 │         client_print_prompt(&ctx);
- 106 │     }
+// L106–109 · CLI in lời chào và dấu nhắc. TUI đã tự vẽ khi khởi động.
+ 106 │     if (!use_tui) {
+ 107 │         printf("[+] Connected successfully to server!\n");
+ 108 │         printf("[*] Type 'help' for available commands, 'quit' to exit.\n\n");
+ 109 │         client_print_prompt(&ctx);
+ 110 │     }
 
-// L108–110 · RX phải nằm ngoài vòng lặp để phần thiếu được giữ lại qua nhiều lần poll.
- 108 │     input_buffer_t rx = {0};
- 109 │     bool running = true;
- 110 │     bool connection_lost = false;
+// L112–114 · RX phải nằm ngoài vòng lặp để phần thiếu được giữ lại qua nhiều lần poll.
+ 112 │     input_buffer_t rx = {0};
+ 113 │     bool running = true;
+ 114 │     bool connection_lost = false;
 
-// L112–115 · POSIX có thêm bộ đệm riêng cho stdin. Dữ liệu nhập bàn phím và byte mạng có quy
+// L116–119 · POSIX có thêm bộ đệm riêng cho stdin. Dữ liệu nhập bàn phím và byte mạng có quy
 //   tắc tách khác nhau.
- 112 │ #if !defined(_WIN32)
- 113 │     char stdin_buf[2048];
- 114 │     size_t stdin_len = 0;
- 115 │ #endif
+ 116 │ #if !defined(_WIN32)
+ 117 │     char stdin_buf[2048];
+ 118 │     size_t stdin_len = 0;
+ 119 │ #endif
 
-// L117–119 · Cờ chạy thông thường và cờ do tín hiệu đều có thể kết thúc vòng lặp.
- 117 │     while (running && !g_stop_requested) {
- 118 │ #if !defined(_WIN32)
- 119 │         /* Check if stdin_buf already has a complete line from a previous read */
+// L121–123 · Cờ chạy thông thường và cờ do tín hiệu đều có thể kết thúc vòng lặp.
+ 121 │     while (running && !g_stop_requested) {
+ 122 │ #if !defined(_WIN32)
+ 123 │         /* Check if stdin_buf already has a complete line from a previous read */
 
-// L120 · Tìm LF trong phần lệnh CLI đang có trước khi ngủ chờ fd.
- 120 │         char *newline_pos = memchr(stdin_buf, '\n', stdin_len);
+// L124 · Tìm LF trong phần lệnh CLI đang có trước khi ngủ chờ fd.
+ 124 │         char *newline_pos = memchr(stdin_buf, '\n', stdin_len);
 
-// L122–127 · Giới hạn số ký tự sao chép và luôn thêm NUL.
- 122 │         if (newline_pos != NULL) {
- 123 │             size_t line_len = (size_t)(newline_pos - stdin_buf);
- 124 │             char line[1024];
- 125 │             size_t copy_len = (line_len < sizeof(line) - 1) ? line_len : sizeof(line) - 1;
- 126 │             memcpy(line, stdin_buf, copy_len);
- 127 │             line[copy_len] = '\0';
+// L126–131 · Giới hạn số ký tự sao chép và luôn thêm NUL.
+ 126 │         if (newline_pos != NULL) {
+ 127 │             size_t line_len = (size_t)(newline_pos - stdin_buf);
+ 128 │             char line[1024];
+ 129 │             size_t copy_len = (line_len < sizeof(line) - 1) ? line_len : sizeof(line) - 1;
+ 130 │             memcpy(line, stdin_buf, copy_len);
+ 131 │             line[copy_len] = '\0';
 
-// L129–133 · Dồn phần dòng sau về đầu rồi điều phối lệnh đã tách.
- 129 │             size_t consumed = line_len + 1;
- 130 │             memmove(stdin_buf, stdin_buf + consumed, stdin_len - consumed);
- 131 │             stdin_len -= consumed;
- 133 │             client_dispatch_user_input(&ctx, line, &running);
+// L133–137 · Dồn phần dòng sau về đầu rồi điều phối lệnh đã tách.
+ 133 │             size_t consumed = line_len + 1;
+ 134 │             memmove(stdin_buf, stdin_buf + consumed, stdin_len - consumed);
+ 135 │             stdin_len -= consumed;
+ 137 │             client_dispatch_user_input(&ctx, line, &running);
 
-// L134–140 · Nếu còn chạy thì in prompt và lặp lại để xử lý dòng tiếp.
- 134 │             if (running) {
- 135 │                 client_print_prompt(&ctx);
- 136 │             }
- 137 │             continue;
- 138 │         }
- 140 │         /* POSIX: poll() monitors both stdin (fd 0) and socket_fd */
+// L138–144 · Nếu còn chạy thì in prompt và lặp lại để xử lý dòng tiếp.
+ 138 │             if (running) {
+ 139 │                 client_print_prompt(&ctx);
+ 140 │             }
+ 141 │             continue;
+ 142 │         }
+ 144 │         /* POSIX: poll() monitors both stdin (fd 0) and socket_fd */
 
-// L141–144 · pfds[0] theo dõi đầu vào chuẩn của terminal.
- 141 │         client_pollfd_t pfds[2];
- 142 │         pfds[0].fd = STDIN_FILENO;
- 143 │         pfds[0].events = POLLIN;
- 144 │         pfds[0].revents = 0;
+// L145–148 · pfds[0] theo dõi đầu vào chuẩn của terminal.
+ 145 │         client_pollfd_t pfds[2];
+ 146 │         pfds[0].fd = STDIN_FILENO;
+ 147 │         pfds[0].events = POLLIN;
+ 148 │         pfds[0].revents = 0;
 
-// L146–148 · pfds[1] theo dõi socket của server.
- 146 │         pfds[1].fd = sock_fd;
- 147 │         pfds[1].events = POLLIN;
- 148 │         pfds[1].revents = 0;
+// L150–152 · pfds[1] theo dõi socket của server.
+ 150 │         pfds[1].fd = sock_fd;
+ 151 │         pfds[1].events = POLLIN;
+ 152 │         pfds[1].revents = 0;
 
-// L150 · Chờ tối đa 40 ms cho TUI hoặc 100 ms cho CLI. Đây là thời gian chờ sự kiện, không
+// L154 · Chờ tối đa 40 ms cho TUI hoặc 100 ms cho CLI. Đây là thời gian chờ sự kiện, không
 //   phải thời hạn đi quân.
- 150 │         int poll_res = client_poll(pfds, 2, use_tui ? 40 : 100);
+ 154 │         int poll_res = client_poll(pfds, 2, use_tui ? 40 : 100);
 
-// L151–157 · EINTR thử lại. Lỗi khác ngừng vòng.
- 151 │         if (poll_res < 0) {
- 152 │             if (errno == EINTR) continue;
- 153 │             perror("[-] poll error");
- 154 │             break;
- 155 │         }
- 157 │         /* 1. Check data from server */
+// L155–161 · EINTR thử lại. Lỗi khác ngừng vòng.
+ 155 │         if (poll_res < 0) {
+ 156 │             if (errno == EINTR) continue;
+ 157 │             perror("[-] poll error");
+ 158 │             break;
+ 159 │         }
+ 161 │         /* 1. Check data from server */
 
-// L158–161 · Xét socket trước nhánh phím. Có thể nhận lời mời khi người dùng chưa gõ Enter.
- 158 │         if (pfds[1].revents & (POLLIN | POLLHUP | POLLERR)) {
- 159 │             if (!read_server(&ctx, &rx)) {
- 160 │                 connection_lost = true;
- 161 │                 break;
- 162 │             }
- 163 │         }
+// L162–165 · Xét socket trước nhánh phím. Có thể nhận lời mời khi người dùng chưa gõ Enter.
+ 162 │         if (pfds[1].revents & (POLLIN | POLLHUP | POLLERR)) {
+ 163 │             if (!read_server(&ctx, &rx)) {
+ 164 │                 connection_lost = true;
+ 165 │                 break;
+ 166 │             }
+ 167 │         }
 
-// L165–170 · TUI dừng nếu stdin lỗi, vẽ lại sau sự kiện mạng rồi xử lý phím hoặc chuột đã có.
- 165 │ #ifdef CARO_TUI
- 166 │         if (use_tui) {
- 167 │             if (pfds[0].revents & (POLLERR | POLLHUP | POLLNVAL)) break;
- 168 │             /* wgetch also drains buffered keys and delivers KEY_RESIZE. */
- 169 │             if (pfds[1].revents) tui_draw(&ctx);
- 170 │             tui_input(&ctx, &running);
+// L169–173 · TUI dừng nếu stdin lỗi, vẽ lại sau sự kiện mạng rồi xử lý phím hoặc chuột đã có.
+ 169 │ #ifdef CARO_TUI
+ 170 │         if (use_tui) {
+ 171 │             if (pfds[0].revents & (POLLERR | POLLHUP | POLLNVAL)) break;
+ 172 │             /* wgetch also drains buffered keys and delivers KEY_RESIZE. */
+ 173 │             tui_step(&ctx, (pfds[0].revents & POLLIN) != 0, pfds[1].revents != 0, &running);
 
-// L171–174 · continue giữ byte của terminal cho ncursesw, tránh đọc lại bằng CLI.
- 171 │             continue;
- 172 │         }
- 173 │ #endif
- 174 │         /* 2. Check user input from stdin */
+// L174–177 · continue giữ byte của terminal cho ncursesw, tránh đọc lại bằng CLI.
+ 174 │             continue;
+ 175 │         }
+ 176 │ #endif
+ 177 │         /* 2. Check user input from stdin */
 
-// L175–179 · CLI dùng read nối vào bộ đệm dòng, chừa một byte NUL.
- 175 │         if (running && (pfds[0].revents & (POLLIN | POLLHUP))) {
- 176 │             ssize_t n = read(STDIN_FILENO, stdin_buf + stdin_len, sizeof(stdin_buf) - stdin_len - 1);
- 177 │             if (n > 0) {
- 178 │                 stdin_len += (size_t)n;
- 179 │                 stdin_buf[stdin_len] = '\0';
+// L178–182 · CLI dùng read nối vào bộ đệm dòng, chừa một byte NUL.
+ 178 │         if (running && (pfds[0].revents & (POLLIN | POLLHUP))) {
+ 179 │             ssize_t n = read(STDIN_FILENO, stdin_buf + stdin_len, sizeof(stdin_buf) - stdin_len - 1);
+ 180 │             if (n > 0) {
+ 181 │                 stdin_len += (size_t)n;
+ 182 │                 stdin_buf[stdin_len] = '\0';
 
-// L180–191 · EOF vẫn cho cơ hội xử lý đoạn cuối chưa có LF rồi thoát.
- 180 │             } else if (n == 0) {
- 181 │                 if (stdin_len > 0) {
- 182 │                     char line[1024];
- 183 │                     size_t copy_len = (stdin_len < sizeof(line) - 1) ? stdin_len : sizeof(line) - 1;
- 184 │                     memcpy(line, stdin_buf, copy_len);
- 185 │                     line[copy_len] = '\0';
- 186 │                     stdin_len = 0;
- 187 │                     client_dispatch_user_input(&ctx, line, &running);
- 188 │                 }
- 189 │                 printf("\n[*] Stdin EOF detected. Exiting...\n");
- 190 │                 running = false;
- 191 │                 break;
- 192 │             }
- 193 │         }
+// L183–194 · EOF vẫn cho cơ hội xử lý đoạn cuối chưa có LF rồi thoát.
+ 183 │             } else if (n == 0) {
+ 184 │                 if (stdin_len > 0) {
+ 185 │                     char line[1024];
+ 186 │                     size_t copy_len = (stdin_len < sizeof(line) - 1) ? stdin_len : sizeof(line) - 1;
+ 187 │                     memcpy(line, stdin_buf, copy_len);
+ 188 │                     line[copy_len] = '\0';
+ 189 │                     stdin_len = 0;
+ 190 │                     client_dispatch_user_input(&ctx, line, &running);
+ 191 │                 }
+ 192 │                 printf("\n[*] Stdin EOF detected. Exiting...\n");
+ 193 │                 running = false;
+ 194 │                 break;
+ 195 │             }
+ 196 │         }
 
-// L194–205 · Windows dùng một poll trên socket với khoảng đợi 50 ms.
- 194 │ #else
- 195 │         /* Windows fallback */
- 196 │         client_pollfd_t pfd;
- 197 │         pfd.fd = sock_fd;
- 198 │         pfd.events = POLLIN;
- 199 │         pfd.revents = 0;
- 201 │         int poll_res = client_poll(&pfd, 1, 50);
- 202 │         if (poll_res > 0 && (pfd.revents & (POLLIN | POLLHUP | POLLERR))) {
- 203 │             if (!read_server(&ctx, &rx)) {
- 204 │                 connection_lost = true;
- 205 │                 break;
- 206 │             }
- 207 │         }
+// L197–208 · Windows dùng một poll trên socket với khoảng đợi 50 ms.
+ 197 │ #else
+ 198 │         /* Windows fallback */
+ 199 │         client_pollfd_t pfd;
+ 200 │         pfd.fd = sock_fd;
+ 201 │         pfd.events = POLLIN;
+ 202 │         pfd.revents = 0;
+ 204 │         int poll_res = client_poll(&pfd, 1, 50);
+ 205 │         if (poll_res > 0 && (pfd.revents & (POLLIN | POLLHUP | POLLERR))) {
+ 206 │             if (!read_server(&ctx, &rx)) {
+ 207 │                 connection_lost = true;
+ 208 │                 break;
+ 209 │             }
+ 210 │         }
 
-// L209–218 · Nhánh Windows hỏi bàn phím qua _kbhit và lấy dòng. Cơ chế này khác bản Linux
+// L212–221 · Nhánh Windows hỏi bàn phím qua _kbhit và lấy dòng. Cơ chế này khác bản Linux
 //   chạy trong Docker.
- 209 │         if (_kbhit()) {
- 210 │             char line[1024];
- 211 │             if (fgets(line, sizeof(line), stdin) != NULL) {
- 212 │                 client_dispatch_user_input(&ctx, line, &running);
- 213 │                 if (running) {
- 214 │                     client_print_prompt(&ctx);
- 215 │                 }
- 216 │             }
- 217 │         }
- 218 │ #endif
- 219 │     }
+ 212 │         if (_kbhit()) {
+ 213 │             char line[1024];
+ 214 │             if (fgets(line, sizeof(line), stdin) != NULL) {
+ 215 │                 client_dispatch_user_input(&ctx, line, &running);
+ 216 │                 if (running) {
+ 217 │                     client_print_prompt(&ctx);
+ 218 │                 }
+ 219 │             }
+ 220 │         }
+ 221 │ #endif
+ 222 │     }
 
-// L221–223 · Khôi phục terminal trước khi in thông báo kết thúc.
- 221 │ #ifdef CARO_TUI
- 222 │     if (ctx.ui) tui_end(&ctx);
- 223 │ #endif
+// L224–226 · Khôi phục terminal trước khi in thông báo kết thúc.
+ 224 │ #ifdef CARO_TUI
+ 225 │     if (ctx.ui) tui_end(&ctx);
+ 226 │ #endif
 
-// L224–230 · Đóng socket và phân biệt mất kết nối với thoát thông thường bằng mã trả về.
- 224 │     if (connection_lost) printf("\n[CONNECTION LOST] Server disconnected or connection lost.\n");
- 225 │     printf("[*] Closing client socket...\n");
- 226 │     socket_close(sock_fd);
- 227 │     if (!connection_lost) {
- 228 │         printf("[+] Client exited cleanly.\n");
- 229 │     }
- 230 │     return connection_lost ? 1 : 0;
- 231 │ }
+// L227–233 · Đóng socket và phân biệt mất kết nối với thoát thông thường bằng mã trả về.
+ 227 │     if (connection_lost) printf("\n[CONNECTION LOST] Server disconnected or connection lost.\n");
+ 228 │     printf("[*] Closing client socket...\n");
+ 229 │     socket_close(sock_fd);
+ 230 │     if (!connection_lost) {
+ 231 │         printf("[+] Client exited cleanly.\n");
+ 232 │     }
+ 233 │     return connection_lost ? 1 : 0;
+ 234 │ }
 ```
 
 </details>
@@ -5602,248 +5705,249 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
   41 │     { CMD_GAME_LOG_MOVE,    "GAME_LOG_MOVE" },
   42 │     { CMD_GAME_LOG_END,     "GAME_LOG_END" },
   43 │     { CMD_STATS_UPDATE,     "STATS_UPDATE" },
-  44 │     { CMD_UNKNOWN,          NULL }
-  45 │ };
+  44 │     { CMD_CLOCK,            "CLOCK" },
+  45 │     { CMD_UNKNOWN,          NULL }
+  46 │ };
 ```
 
 </details>
 
 #### M10.1 · `protocol_cmd_from_str()`
 
-[`src/common/protocol.c:48–56`](../src/common/protocol.c#L48-L56) · Tra tên lệnh trên dây trong CMD_TABLE ở dòng 14–45. Chuỗi NULL được xếp vào nhóm chưa biết.
+[`src/common/protocol.c:49–57`](../src/common/protocol.c#L49-L57) · Tra tên lệnh trên dây trong CMD_TABLE ở dòng 14–45. Chuỗi NULL được xếp vào nhóm chưa biết.
 
 <details>
-<summary>Đọc mã và giải thích dòng 48–56</summary>
+<summary>Đọc mã và giải thích dòng 49–57</summary>
 
 ```c
-// L48–49 · Tra tên lệnh trên dây trong CMD_TABLE ở dòng 14–45. Chuỗi NULL được xếp vào nhóm
+  48 │ /* Tra mã lệnh theo tên nhận trên mạng. */
+// L49–50 · Tra tên lệnh trên dây trong CMD_TABLE ở dòng 14–45. Chuỗi NULL được xếp vào nhóm
 //   chưa biết.
-  47 │ /* Tra mã lệnh theo tên nhận trên mạng. */
-  48 │ proto_cmd_t protocol_cmd_from_str(const char *cmd_str) {
-  49 │     if (!cmd_str) return CMD_UNKNOWN;
+  49 │ proto_cmd_t protocol_cmd_from_str(const char *cmd_str) {
+  50 │     if (!cmd_str) return CMD_UNKNOWN;
 
-// L50–52 · strcmp so khớp phân biệt chữ hoa thường. Mục có str bằng NULL đánh dấu hết bảng.
-  50 │     for (size_t i = 0; CMD_TABLE[i].str != NULL; ++i) {
-  51 │         if (strcmp(cmd_str, CMD_TABLE[i].str) == 0) {
-  52 │             return CMD_TABLE[i].cmd;
-  53 │         }
-  54 │     }
+// L51–53 · strcmp so khớp phân biệt chữ hoa thường. Mục có str bằng NULL đánh dấu hết bảng.
+  51 │     for (size_t i = 0; CMD_TABLE[i].str != NULL; ++i) {
+  52 │         if (strcmp(cmd_str, CMD_TABLE[i].str) == 0) {
+  53 │             return CMD_TABLE[i].cmd;
+  54 │         }
+  55 │     }
 
-// L55 · Tên không khớp trả CMD_UNKNOWN để tầng trên xử lý.
-  55 │     return CMD_UNKNOWN;
-  56 │ }
+// L56 · Tên không khớp trả CMD_UNKNOWN để tầng trên xử lý.
+  56 │     return CMD_UNKNOWN;
+  57 │ }
 ```
 
 </details>
 
 #### M10.2 · `protocol_cmd_to_str()`
 
-[`src/common/protocol.c:59–66`](../src/common/protocol.c#L59-L66) · Ánh xạ ngược enum nội bộ sang tên giao thức cho việc tạo lệnh và in thông báo.
+[`src/common/protocol.c:60–67`](../src/common/protocol.c#L60-L67) · Ánh xạ ngược enum nội bộ sang tên giao thức cho việc tạo lệnh và in thông báo.
 
 <details>
-<summary>Đọc mã và giải thích dòng 59–66</summary>
+<summary>Đọc mã và giải thích dòng 60–67</summary>
 
 ```c
-// L59–62 · Ánh xạ ngược enum nội bộ sang tên giao thức cho việc tạo lệnh và in thông báo.
-  58 │ /* Đổi mã lệnh nội bộ thành tên dùng trong giao thức. */
-  59 │ const char *protocol_cmd_to_str(proto_cmd_t cmd) {
-  60 │     for (size_t i = 0; CMD_TABLE[i].str != NULL; ++i) {
-  61 │         if (CMD_TABLE[i].cmd == cmd) {
-  62 │             return CMD_TABLE[i].str;
-  63 │         }
-  64 │     }
+  59 │ /* Đổi mã lệnh nội bộ thành tên dùng trong giao thức. */
+// L60–63 · Ánh xạ ngược enum nội bộ sang tên giao thức cho việc tạo lệnh và in thông báo.
+  60 │ const char *protocol_cmd_to_str(proto_cmd_t cmd) {
+  61 │     for (size_t i = 0; CMD_TABLE[i].str != NULL; ++i) {
+  62 │         if (CMD_TABLE[i].cmd == cmd) {
+  63 │             return CMD_TABLE[i].str;
+  64 │         }
+  65 │     }
 
-// L65 · Giá trị không có trong bảng nhận chuỗi dự phòng.
-  65 │     return "UNKNOWN";
-  66 │ }
+// L66 · Giá trị không có trong bảng nhận chuỗi dự phòng.
+  66 │     return "UNKNOWN";
+  67 │ }
 ```
 
 </details>
 
 #### M10.3 · `protocol_err_str()`
 
-[`src/common/protocol.c:69–93`](../src/common/protocol.c#L69-L93) · Chuyển mã lỗi ứng dụng thành lời mô tả dùng chung. Việc khai báo mã riêng không đảm bảo mọi lỗi đều gửi được một khung ERR.
+[`src/common/protocol.c:70–94`](../src/common/protocol.c#L70-L94) · Chuyển mã lỗi ứng dụng thành lời mô tả dùng chung. Việc khai báo mã riêng không đảm bảo mọi lỗi đều gửi được một khung ERR.
 
 <details>
-<summary>Đọc mã và giải thích dòng 69–93</summary>
+<summary>Đọc mã và giải thích dòng 70–94</summary>
 
 ```c
-// L69–70 · Chuyển mã lỗi ứng dụng thành lời mô tả dùng chung. Việc khai báo mã riêng không
+  69 │ /* Tra thông báo mặc định theo mã lỗi Caro. */
+// L70–71 · Chuyển mã lỗi ứng dụng thành lời mô tả dùng chung. Việc khai báo mã riêng không
 //   đảm bảo mọi lỗi đều gửi được một khung ERR.
-  68 │ /* Tra thông báo mặc định theo mã lỗi Caro. */
-  69 │ const char *protocol_err_str(int err_code) {
-  70 │     switch (err_code) {
+  70 │ const char *protocol_err_str(int err_code) {
+  71 │     switch (err_code) {
 
-// L71–75 · Nhóm thành công, định dạng, tên lệnh và đối số.
-  71 │         case ERR_OK:                  return "OK";
-  72 │         case ERR_BAD_FRAME:           return "Bad frame format or invalid framing header";
-  73 │         case ERR_UNKNOWN_CMD:         return "Unknown command";
-  74 │         case ERR_INVALID_PARAM:       return "Invalid parameter(s)";
-  75 │         case ERR_PAYLOAD_TOO_LARGE:   return "Payload exceeds maximum allowed size";
+// L72–76 · Nhóm thành công, định dạng, tên lệnh và đối số.
+  72 │         case ERR_OK:                  return "OK";
+  73 │         case ERR_BAD_FRAME:           return "Bad frame format or invalid framing header";
+  74 │         case ERR_UNKNOWN_CMD:         return "Unknown command";
+  75 │         case ERR_INVALID_PARAM:       return "Invalid parameter(s)";
+  76 │         case ERR_PAYLOAD_TOO_LARGE:   return "Payload exceeds maximum allowed size";
 
-// L76–79 · Nhóm tài khoản và đăng nhập.
-  76 │         case ERR_UNAUTHORIZED:        return "Unauthorized action; login required";
-  77 │         case ERR_AUTH_FAILED:         return "Authentication failed; invalid username or password";
-  78 │         case ERR_USER_EXISTS:         return "Username already exists";
-  79 │         case ERR_ALREADY_LOGGED_IN:   return "Account is already logged in elsewhere";
+// L77–80 · Nhóm tài khoản và đăng nhập.
+  77 │         case ERR_UNAUTHORIZED:        return "Unauthorized action; login required";
+  78 │         case ERR_AUTH_FAILED:         return "Authentication failed; invalid username or password";
+  79 │         case ERR_USER_EXISTS:         return "Username already exists";
+  80 │         case ERR_ALREADY_LOGGED_IN:   return "Account is already logged in elsewhere";
 
-// L80–83 · Nhóm người chơi, lời mời và hết hạn.
-  80 │         case ERR_USER_NOT_FOUND:      return "Target user not found";
-  81 │         case ERR_USER_BUSY:           return "Target user is currently busy or in a match";
-  82 │         case ERR_INVITE_EXPIRED:      return "Challenge invitation expired (30s timeout)";
-  83 │         case ERR_INVITE_INVALID:      return "Invalid or non-existent challenge invitation";
+// L81–84 · Nhóm người chơi, lời mời và hết hạn.
+  81 │         case ERR_USER_NOT_FOUND:      return "Target user not found";
+  82 │         case ERR_USER_BUSY:           return "Target user is currently busy or in a match";
+  83 │         case ERR_INVITE_EXPIRED:      return "Challenge invitation expired (30s timeout)";
+  84 │         case ERR_INVITE_INVALID:      return "Invalid or non-existent challenge invitation";
 
-// L84–88 · Nhóm ván đấu. 401 là sai lượt, 403 là sai số thứ tự nước đi trong Caro.
-  84 │         case ERR_NOT_IN_GAME:         return "User is not currently in an active game";
-  85 │         case ERR_NOT_YOUR_TURN:       return "Not your turn to make a move";
-  86 │         case ERR_INVALID_MOVE:        return "Invalid move: coordinate out of bounds or cell occupied";
-  87 │         case ERR_SEQ_MISMATCH:        return "Sequence number mismatch; out of sync";
-  88 │         case ERR_GAME_NOT_FOUND:      return "Game ID not found";
+// L85–89 · Nhóm ván đấu. 401 là sai lượt, 403 là sai số thứ tự nước đi trong Caro.
+  85 │         case ERR_NOT_IN_GAME:         return "User is not currently in an active game";
+  86 │         case ERR_NOT_YOUR_TURN:       return "Not your turn to make a move";
+  87 │         case ERR_INVALID_MOVE:        return "Invalid move: coordinate out of bounds or cell occupied";
+  88 │         case ERR_SEQ_MISMATCH:        return "Sequence number mismatch; out of sync";
+  89 │         case ERR_GAME_NOT_FOUND:      return "Game ID not found";
 
-// L89–91 · Nhóm lỗi nội bộ và SQLite. Nhánh default giữ hàm dùng được với mã chưa biết.
-  89 │         case ERR_INTERNAL_SERVER:     return "Internal server error";
-  90 │         case ERR_DATABASE:            return "Database operation failed";
-  91 │         default:                      return "Unknown error";
-  92 │     }
-  93 │ }
+// L90–92 · Nhóm lỗi nội bộ và SQLite. Nhánh default giữ hàm dùng được với mã chưa biết.
+  90 │         case ERR_INTERNAL_SERVER:     return "Internal server error";
+  91 │         case ERR_DATABASE:            return "Database operation failed";
+  92 │         default:                      return "Unknown error";
+  93 │     }
+  94 │ }
 ```
 
 </details>
 
 #### M10.4 · `protocol_tokenize()`
 
-[`src/common/protocol.c:96–154`](../src/common/protocol.c#L96-L154) · Tách một payload đã bỏ header thành mảng trường có giới hạn cố định. Hàm trả trạng thái, còn số trường đi qua token_count.
+[`src/common/protocol.c:97–155`](../src/common/protocol.c#L97-L155) · Tách một payload đã bỏ header thành mảng trường có giới hạn cố định. Hàm trả trạng thái, còn số trường đi qua token_count.
 
 <details>
-<summary>Đọc mã và giải thích dòng 96–154</summary>
+<summary>Đọc mã và giải thích dòng 97–155</summary>
 
 ```c
-// L96–98 · Tách một payload đã bỏ header thành mảng trường có giới hạn cố định. Hàm trả trạng
+  96 │ /* Tách nội dung thông điệp thành các trường ngăn bởi ký tự TAB. */
+// L97–99 · Tách một payload đã bỏ header thành mảng trường có giới hạn cố định. Hàm trả trạng
 //   thái, còn số trường đi qua token_count.
-  95 │ /* Tách nội dung thông điệp thành các trường ngăn bởi ký tự TAB. */
-  96 │ int protocol_tokenize(const char *payload, size_t payload_len,
-  97 │                       char tokens[PROTO_MAX_TOKENS][PROTO_MAX_TOKEN_LEN],
-  98 │                       int *token_count) {
+  97 │ int protocol_tokenize(const char *payload, size_t payload_len,
+  98 │                       char tokens[PROTO_MAX_TOKENS][PROTO_MAX_TOKEN_LEN],
+  99 │                       int *token_count) {
 
-// L99–103 · Kiểm tra địa chỉ, khởi tạo số trường về 0.
-  99 │     if (!payload || !tokens || !token_count) {
- 100 │         return PROTO_ERR_INVALID_PARAM;
- 101 │     }
- 103 │     *token_count = 0;
+// L100–104 · Kiểm tra địa chỉ, khởi tạo số trường về 0.
+ 100 │     if (!payload || !tokens || !token_count) {
+ 101 │         return PROTO_ERR_INVALID_PARAM;
+ 102 │     }
+ 104 │     *token_count = 0;
 
-// L105–113 · Nếu không truyền độ dài thì đếm chuỗi C. Từ chối đầu vào trống.
- 105 │     if (payload_len == 0) {
- 106 │         payload_len = strlen(payload);
- 107 │     }
- 109 │     if (payload_len == 0) {
- 110 │         return PROTO_ERR_INVALID_FRAME;
- 111 │     }
- 113 │     /* Strip trailing '\r' and '\n' */
+// L106–114 · Nếu không truyền độ dài thì đếm chuỗi C. Từ chối đầu vào trống.
+ 106 │     if (payload_len == 0) {
+ 107 │         payload_len = strlen(payload);
+ 108 │     }
+ 110 │     if (payload_len == 0) {
+ 111 │         return PROTO_ERR_INVALID_FRAME;
+ 112 │     }
+ 114 │     /* Strip trailing '\r' and '\n' */
 
-// L114–116 · Lùi qua toàn bộ CR và LF cuối. Việc kiểm tra LF cuối khung đã làm ở frame.c.
- 114 │     size_t clean_len = payload_len;
- 115 │     while (clean_len > 0 && (payload[clean_len - 1] == '\n' || payload[clean_len - 1] == '\r')) {
- 116 │         clean_len--;
- 117 │     }
+// L115–117 · Lùi qua toàn bộ CR và LF cuối. Việc kiểm tra LF cuối khung đã làm ở frame.c.
+ 115 │     size_t clean_len = payload_len;
+ 116 │     while (clean_len > 0 && (payload[clean_len - 1] == '\n' || payload[clean_len - 1] == '\r')) {
+ 117 │         clean_len--;
+ 118 │     }
 
-// L119–120 · Dòng chỉ gồm ký tự xuống dòng không có tên lệnh.
- 119 │     if (clean_len == 0) {
- 120 │         return PROTO_ERR_INVALID_FRAME;
- 121 │     }
+// L120–121 · Dòng chỉ gồm ký tự xuống dòng không có tên lệnh.
+ 120 │     if (clean_len == 0) {
+ 121 │         return PROTO_ERR_INVALID_FRAME;
+ 122 │     }
 
-// L123–124 · token_idx là số thứ tự trường, char_idx là vị trí byte trong trường hiện tại.
- 123 │     size_t token_idx = 0;
- 124 │     size_t char_idx = 0;
+// L124–125 · token_idx là số thứ tự trường, char_idx là vị trí byte trong trường hiện tại.
+ 124 │     size_t token_idx = 0;
+ 125 │     size_t char_idx = 0;
 
-// L126–127 · Duyệt từng byte phần còn lại. Khoảng trắng thông thường chưa phải dấu tách.
- 126 │     for (size_t i = 0; i < clean_len; ++i) {
- 127 │         char c = payload[i];
+// L127–128 · Duyệt từng byte phần còn lại. Khoảng trắng thông thường chưa phải dấu tách.
+ 127 │     for (size_t i = 0; i < clean_len; ++i) {
+ 128 │         char c = payload[i];
 
-// L129–133 · Gặp TAB thì kết thúc chuỗi, chuyển sang trường tiếp và đặt lại vị trí. Hai TAB
+// L130–134 · Gặp TAB thì kết thúc chuỗi, chuyển sang trường tiếp và đặt lại vị trí. Hai TAB
 //   liền nhau tạo một trường trống.
- 129 │         if (c == '\t') {
- 130 │             /* Terminate current token */
- 131 │             tokens[token_idx][char_idx] = '\0';
- 132 │             token_idx++;
- 133 │             char_idx = 0;
+ 130 │         if (c == '\t') {
+ 131 │             /* Terminate current token */
+ 132 │             tokens[token_idx][char_idx] = '\0';
+ 133 │             token_idx++;
+ 134 │             char_idx = 0;
 
-// L135–136 · Đủ 80 trường thì dừng. Đây là hành vi cắt bớt, cần nhớ khi nhận xét mức kiểm tra
+// L136–137 · Đủ 80 trường thì dừng. Đây là hành vi cắt bớt, cần nhớ khi nhận xét mức kiểm tra
 //   đầu vào.
- 135 │             if (token_idx >= PROTO_MAX_TOKENS) {
- 136 │                 break;
- 137 │             }
+ 136 │             if (token_idx >= PROTO_MAX_TOKENS) {
+ 137 │                 break;
+ 138 │             }
 
-// L138–146 · Mỗi trường chỉ giữ tối đa 255 byte và chừa chỗ cho NUL. Byte dư bị bỏ qua.
- 138 │         } else {
- 139 │             if (char_idx < PROTO_MAX_TOKEN_LEN - 1) {
- 140 │                 tokens[token_idx][char_idx++] = c;
- 141 │             }
- 142 │             /* Silently truncate token if exceeding MAX_TOKEN_LEN */
- 143 │         }
- 144 │     }
- 146 │     /* Terminate final token */
+// L139–147 · Mỗi trường chỉ giữ tối đa 255 byte và chừa chỗ cho NUL. Byte dư bị bỏ qua.
+ 139 │         } else {
+ 140 │             if (char_idx < PROTO_MAX_TOKEN_LEN - 1) {
+ 141 │                 tokens[token_idx][char_idx++] = c;
+ 142 │             }
+ 143 │             /* Silently truncate token if exceeding MAX_TOKEN_LEN */
+ 144 │         }
+ 145 │     }
+ 147 │     /* Terminate final token */
 
-// L147–149 · Đóng trường cuối nếu mảng còn chỗ, kể cả trường rỗng cuối.
- 147 │     if (token_idx < PROTO_MAX_TOKENS) {
- 148 │         tokens[token_idx][char_idx] = '\0';
- 149 │         token_idx++;
- 150 │     }
+// L148–150 · Đóng trường cuối nếu mảng còn chỗ, kể cả trường rỗng cuối.
+ 148 │     if (token_idx < PROTO_MAX_TOKENS) {
+ 149 │         tokens[token_idx][char_idx] = '\0';
+ 150 │         token_idx++;
+ 151 │     }
 
-// L152–153 · Trả số trường đã giữ. Sau đó từng parser mới kiểm tra số lượng theo lệnh.
- 152 │     *token_count = (int)token_idx;
- 153 │     return PROTO_OK;
- 154 │ }
+// L153–154 · Trả số trường đã giữ. Sau đó từng parser mới kiểm tra số lượng theo lệnh.
+ 153 │     *token_count = (int)token_idx;
+ 154 │     return PROTO_OK;
+ 155 │ }
 ```
 
 </details>
 
 #### M10.5 · `protocol_parse_uint32()`
 
-[`src/common/protocol.c:157–179`](../src/common/protocol.c#L157-L179) · Xác thực một số nguyên không dấu ở dạng chữ. Có thể truyền out_val rỗng khi chỉ muốn kiểm tra.
+[`src/common/protocol.c:158–180`](../src/common/protocol.c#L158-L180) · Xác thực một số nguyên không dấu ở dạng chữ. Có thể truyền out_val rỗng khi chỉ muốn kiểm tra.
 
 <details>
-<summary>Đọc mã và giải thích dòng 157–179</summary>
+<summary>Đọc mã và giải thích dòng 158–180</summary>
 
 ```c
-// L157 · Xác thực một số nguyên không dấu ở dạng chữ. Có thể truyền out_val rỗng khi chỉ muốn
+ 157 │ /* Kiểm tra chuỗi chữ số và chuyển thành số nguyên 32 bit không dấu. */
+// L158 · Xác thực một số nguyên không dấu ở dạng chữ. Có thể truyền out_val rỗng khi chỉ muốn
 //   kiểm tra.
- 156 │ /* Kiểm tra chuỗi chữ số và chuyển thành số nguyên 32 bit không dấu. */
- 157 │ bool protocol_parse_uint32(const char *str, uint32_t *out_val) {
+ 158 │ bool protocol_parse_uint32(const char *str, uint32_t *out_val) {
 
-// L158–159 · Bác con trỏ rỗng và chuỗi rỗng.
- 158 │     if (!str || *str == '\0') {
- 159 │         return false;
- 160 │     }
+// L159–160 · Bác con trỏ rỗng và chuỗi rỗng.
+ 159 │     if (!str || *str == '\0') {
+ 160 │         return false;
+ 161 │     }
 
-// L161–163 · Từng byte phải là chữ số. Ép unsigned char trước isdigit để dùng đúng miền đầu
+// L162–164 · Từng byte phải là chữ số. Ép unsigned char trước isdigit để dùng đúng miền đầu
 //   vào.
- 161 │     for (const char *p = str; *p != '\0'; p++) {
- 162 │         if (!isdigit((unsigned char)*p)) {
- 163 │             return false;
- 164 │         }
- 165 │     }
+ 162 │     for (const char *p = str; *p != '\0'; p++) {
+ 163 │         if (!isdigit((unsigned char)*p)) {
+ 164 │             return false;
+ 165 │         }
+ 166 │     }
 
-// L166–168 · Xóa errno từ lần gọi cũ, khởi tạo con trỏ cuối rồi chuyển cơ số 10.
- 166 │     errno = 0;
- 167 │     char *endptr = NULL;
- 168 │     unsigned long long val = strtoull(str, &endptr, 10);
+// L167–169 · Xóa errno từ lần gọi cũ, khởi tạo con trỏ cuối rồi chuyển cơ số 10.
+ 167 │     errno = 0;
+ 168 │     char *endptr = NULL;
+ 169 │     unsigned long long val = strtoull(str, &endptr, 10);
 
-// L169–170 · Bác tràn miền chuyển đổi, không đọc được chữ số hoặc còn ký tự thừa.
- 169 │     if (errno == ERANGE || endptr == str || *endptr != '\0') {
- 170 │         return false;
- 171 │     }
+// L170–171 · Bác tràn miền chuyển đổi, không đọc được chữ số hoặc còn ký tự thừa.
+ 170 │     if (errno == ERANGE || endptr == str || *endptr != '\0') {
+ 171 │         return false;
+ 172 │     }
 
-// L172–173 · Khớp miền uint32_t kể cả khi unsigned long long lớn hơn 32 bit.
- 172 │     if (val > (unsigned long long)UINT32_MAX) {
- 173 │         return false;
- 174 │     }
+// L173–174 · Khớp miền uint32_t kể cả khi unsigned long long lớn hơn 32 bit.
+ 173 │     if (val > (unsigned long long)UINT32_MAX) {
+ 174 │         return false;
+ 175 │     }
 
-// L175–178 · Chỉ ghi kết quả đã kiểm tra rồi báo true.
- 175 │     if (out_val) {
- 176 │         *out_val = (uint32_t)val;
- 177 │     }
- 178 │     return true;
- 179 │ }
+// L176–179 · Chỉ ghi kết quả đã kiểm tra rồi báo true.
+ 176 │     if (out_val) {
+ 177 │         *out_val = (uint32_t)val;
+ 178 │     }
+ 179 │     return true;
+ 180 │ }
 ```
 
 </details>
@@ -5875,9 +5979,9 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 <summary>Đọc mã và giải thích dòng 6–20</summary>
 
 ```c
+   5 │ /* Chép trường văn bản theo sức chứa của vùng đích và thêm ký tự kết thúc. */
 // L6–12 · Sao chép trường sang bộ đệm có kích thước biết trước. Thiếu nguồn thì lưu chuỗi
 //   rỗng.
-   5 │ /* Chép trường văn bản theo sức chứa của vùng đích và thêm ký tự kết thúc. */
    6 │ static void copy_str_field(char *dst, size_t dst_sz, const char *src) {
    7 │     if (!dst || dst_sz == 0) {
    8 │         return;
@@ -5907,9 +6011,9 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 <summary>Đọc mã và giải thích dòng 23–43</summary>
 
 ```c
+  22 │ /* Đọc mã ván, thứ tự nước đi và tọa độ từ thông điệp đi quân. */
 // L23–25 · Ba lệnh MOVE, MOVE_ACK, MOVE_BROADCAST cùng bố cục. Yêu cầu ít nhất năm trường, kể
 //   cả tên lệnh.
-  22 │ /* Đọc mã ván, thứ tự nước đi và tọa độ từ thông điệp đi quân. */
   23 │ static int parse_move(protocol_msg_t *msg) {
   24 │     if (msg->token_count < 5) {
   25 │         return PROTO_ERR_INVALID_PARAM;
@@ -5950,8 +6054,8 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 <summary>Đọc mã và giải thích dòng 46–68</summary>
 
 ```c
-// L46–51 · Kiểm tra ERR ở dạng ngắn hoặc có mã tham chiếu. Nội dung mô tả vẫn ở tokens.
   45 │ /* Đọc lỗi có hoặc không có mã tham chiếu. */
+// L46–51 · Kiểm tra ERR ở dạng ngắn hoặc có mã tham chiếu. Nội dung mô tả vẫn ở tokens.
   46 │ static int parse_err(protocol_msg_t *msg) {
   47 │     if (msg->token_count < 3) {
   48 │         return PROTO_ERR_INVALID_PARAM;
@@ -5991,8 +6095,8 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 <summary>Đọc mã và giải thích dòng 71–91</summary>
 
 ```c
-// L71–76 · Xếp hạng yêu cầu mã truy vấn ở trường 1.
   70 │ /* Đọc mã yêu cầu và tham số phân trang bảng xếp hạng. */
+// L71–76 · Xếp hạng yêu cầu mã truy vấn ở trường 1.
   71 │ static int parse_ranking_request(protocol_msg_t *msg) {
   72 │     if (msg->token_count < 2) {
   73 │         return PROTO_ERR_INVALID_PARAM;
@@ -6030,8 +6134,8 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 <summary>Đọc mã và giải thích dòng 94–112</summary>
 
 ```c
-// L94–96 · Một dòng xếp hạng phải có ít nhất 8 trường tính cả tên.
   93 │ /* Đọc thứ hạng, tên và thành tích của một người chơi. */
+// L94–96 · Một dòng xếp hạng phải có ít nhất 8 trường tính cả tên.
   94 │ static int parse_ranking_row(protocol_msg_t *msg) {
   95 │     if (msg->token_count < 8) {
   96 │         return PROTO_ERR_INVALID_PARAM;
@@ -6067,8 +6171,8 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 <summary>Đọc mã và giải thích dòng 115–141</summary>
 
 ```c
-// L115–117 · Kiểm tra tiêu đề lịch sử có đủ 10 trường.
  114 │ /* Đọc thông tin chung của ván từ phần đầu lịch sử. */
+// L115–117 · Kiểm tra tiêu đề lịch sử có đủ 10 trường.
  115 │ static int parse_log_header(protocol_msg_t *msg) {
  116 │     if (msg->token_count < 10) {
  117 │         return PROTO_ERR_INVALID_PARAM;
@@ -6114,8 +6218,8 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 <summary>Đọc mã và giải thích dòng 144–170</summary>
 
 ```c
-// L144–146 · Đọc một nước lịch sử. Cần đủ thông tin để dựng lại ván theo thứ tự.
  143 │ /* Kiểm tra và đọc một nước trong lịch sử ván đấu. */
+// L144–146 · Đọc một nước lịch sử. Cần đủ thông tin để dựng lại ván theo thứ tự.
  144 │ static int parse_log_move(protocol_msg_t *msg) {
  145 │     if (msg->token_count < 9) {
  146 │         return PROTO_ERR_INVALID_PARAM;
@@ -6155,15 +6259,15 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 
 #### M11.8 · `protocol_parse_msg()`
 
-[`src/common/decode.c:173–360`](../src/common/decode.c#L173-L360) · Biến một payload đã mở khung thành protocol_msg_t. Dữ liệu nhận từ socket luôn đi qua bước phân loại này trên đường xử lý thông thường.
+[`src/common/decode.c:173–369`](../src/common/decode.c#L173-L369) · Biến một payload đã mở khung thành protocol_msg_t. Dữ liệu nhận từ socket luôn đi qua bước phân loại này trên đường xử lý thông thường.
 
 <details>
-<summary>Đọc mã và giải thích dòng 173–360</summary>
+<summary>Đọc mã và giải thích dòng 173–369</summary>
 
 ```c
+ 172 │ /* Tách trường, nhận diện lệnh và phân tích nội dung theo loại thông điệp. */
 // L173–175 · Biến một payload đã mở khung thành protocol_msg_t. Dữ liệu nhận từ socket luôn
 //   đi qua bước phân loại này trên đường xử lý thông thường.
- 172 │ /* Tách trường, nhận diện lệnh và phân tích nội dung theo loại thông điệp. */
  173 │ int protocol_parse_msg(const char *payload, size_t payload_len, protocol_msg_t *msg) {
  174 │     if (!payload || !msg) {
  175 │         return PROTO_ERR_INVALID_PARAM;
@@ -6210,175 +6314,184 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
  211 │     msg->cmd = protocol_cmd_from_str(msg->cmd_str);
  213 │     /* Command-specific parsing and strict validation of extended fields */
 
-// L214–220 · Nhóm MOVE và hai phản hồi dùng chung parse_move. ERR có hai bố cục riêng.
+// L214–229 · Nhóm MOVE và hai phản hồi dùng chung parse_move. ERR có hai bố cục riêng.
  214 │     switch (msg->cmd) {
- 215 │         case CMD_MOVE:
- 216 │         case CMD_MOVE_ACK:
- 217 │         case CMD_MOVE_BROADCAST:
- 218 │             return parse_move(msg);
- 219 │         case CMD_ERR:
- 220 │             return parse_err(msg);
+ 215 │         case CMD_CLOCK:
+ 216 │             if (msg->token_count != 5 ||
+ 217 │                 !protocol_parse_uint32(msg->tokens[1], &msg->game_id) || !msg->game_id ||
+ 218 │                 !protocol_parse_uint32(msg->tokens[2], &msg->data.clock.x_ms) ||
+ 219 │                 !protocol_parse_uint32(msg->tokens[3], &msg->data.clock.o_ms) ||
+ 220 │                 strlen(msg->tokens[4]) != 1 || !strchr("XO-", msg->tokens[4][0]))
+ 221 │                 return PROTO_ERR_INVALID_PARAM;
+ 222 │             msg->data.clock.active = msg->tokens[4][0];
+ 223 │             return PROTO_OK;
+ 224 │         case CMD_MOVE:
+ 225 │         case CMD_MOVE_ACK:
+ 226 │         case CMD_MOVE_BROADCAST:
+ 227 │             return parse_move(msg);
+ 228 │         case CMD_ERR:
+ 229 │             return parse_err(msg);
 
-// L221–228 · Chuyển các dạng truy vấn và bản ghi phức tạp cho những hàm phân tích chuyên
+// L230–237 · Chuyển các dạng truy vấn và bản ghi phức tạp cho những hàm phân tích chuyên
 //   biệt.
- 221 │         case CMD_GET_LEADERBOARD:
- 222 │             return parse_ranking_request(msg);
- 223 │         case CMD_LEADERBOARD_ROW:
- 224 │             return parse_ranking_row(msg);
- 225 │         case CMD_GAME_LOG_HDR:
- 226 │             return parse_log_header(msg);
- 227 │         case CMD_GAME_LOG_MOVE:
- 228 │             return parse_log_move(msg);
+ 230 │         case CMD_GET_LEADERBOARD:
+ 231 │             return parse_ranking_request(msg);
+ 232 │         case CMD_LEADERBOARD_ROW:
+ 233 │             return parse_ranking_row(msg);
+ 234 │         case CMD_GAME_LOG_HDR:
+ 235 │             return parse_log_header(msg);
+ 236 │         case CMD_GAME_LOG_MOVE:
+ 237 │             return parse_log_move(msg);
 
-// L229–237 · LOGIN và REGISTER cần ít nhất bốn trường và một request_id dạng số.
- 229 │         case CMD_LOGIN:
- 230 │         case CMD_REGISTER: {
- 231 │             if (msg->token_count < 4) {
- 232 │                 return PROTO_ERR_INVALID_PARAM;
- 233 │             }
- 234 │             if (!protocol_parse_uint32(msg->tokens[1], &msg->request_id)) {
- 235 │                 return PROTO_ERR_INVALID_PARAM;
- 236 │             }
- 237 │             break;
- 238 │         }
+// L238–246 · LOGIN và REGISTER cần ít nhất bốn trường và một request_id dạng số.
+ 238 │         case CMD_LOGIN:
+ 239 │         case CMD_REGISTER: {
+ 240 │             if (msg->token_count < 4) {
+ 241 │                 return PROTO_ERR_INVALID_PARAM;
+ 242 │             }
+ 243 │             if (!protocol_parse_uint32(msg->tokens[1], &msg->request_id)) {
+ 244 │                 return PROTO_ERR_INVALID_PARAM;
+ 245 │             }
+ 246 │             break;
+ 247 │         }
 
-// L240–247 · CHALLENGE cần tên đối phương ở trường 2 và mã tham chiếu ở trường 1.
- 240 │         case CMD_CHALLENGE: {
- 241 │             if (msg->token_count < 3) {
- 242 │                 return PROTO_ERR_INVALID_PARAM;
- 243 │             }
- 244 │             if (!protocol_parse_uint32(msg->tokens[1], &msg->request_id)) {
- 245 │                 return PROTO_ERR_INVALID_PARAM;
- 246 │             }
- 247 │             break;
- 248 │         }
+// L249–256 · CHALLENGE cần tên đối phương ở trường 2 và mã tham chiếu ở trường 1.
+ 249 │         case CMD_CHALLENGE: {
+ 250 │             if (msg->token_count < 3) {
+ 251 │                 return PROTO_ERR_INVALID_PARAM;
+ 252 │             }
+ 253 │             if (!protocol_parse_uint32(msg->tokens[1], &msg->request_id)) {
+ 254 │                 return PROTO_ERR_INVALID_PARAM;
+ 255 │             }
+ 256 │             break;
+ 257 │         }
 
-// L250–258 · OK, GET_ONLINE, ONLINE_LIST cùng đọc trường số thứ hai nếu có.
- 250 │         case CMD_OK:
- 251 │         case CMD_GET_ONLINE:
- 252 │         case CMD_ONLINE_LIST: {
- 253 │             if (msg->token_count >= 2) {
- 254 │                 if (!protocol_parse_uint32(msg->tokens[1], &msg->request_id)) {
- 255 │                     return PROTO_ERR_INVALID_PARAM;
- 256 │                 }
- 257 │             }
- 258 │             break;
- 259 │         }
+// L259–267 · OK, GET_ONLINE, ONLINE_LIST cùng đọc trường số thứ hai nếu có.
+ 259 │         case CMD_OK:
+ 260 │         case CMD_GET_ONLINE:
+ 261 │         case CMD_ONLINE_LIST: {
+ 262 │             if (msg->token_count >= 2) {
+ 263 │                 if (!protocol_parse_uint32(msg->tokens[1], &msg->request_id)) {
+ 264 │                     return PROTO_ERR_INVALID_PARAM;
+ 265 │                 }
+ 266 │             }
+ 267 │             break;
+ 268 │         }
 
-// L261–271 · GET_GAME_LOG yêu cầu ba trường và game_id khác 0.
- 261 │         case CMD_GET_GAME_LOG: {
- 262 │             if (msg->token_count < 3) {
- 263 │                 return PROTO_ERR_INVALID_PARAM;
- 264 │             }
- 265 │             if (!protocol_parse_uint32(msg->tokens[1], &msg->request_id)) {
- 266 │                 return PROTO_ERR_INVALID_PARAM;
- 267 │             }
- 268 │             if (!protocol_parse_uint32(msg->tokens[2], &msg->game_id) || msg->game_id == 0) {
- 269 │                 return PROTO_ERR_INVALID_PARAM;
- 270 │             }
- 271 │             break;
- 272 │         }
+// L270–280 · GET_GAME_LOG yêu cầu ba trường và game_id khác 0.
+ 270 │         case CMD_GET_GAME_LOG: {
+ 271 │             if (msg->token_count < 3) {
+ 272 │                 return PROTO_ERR_INVALID_PARAM;
+ 273 │             }
+ 274 │             if (!protocol_parse_uint32(msg->tokens[1], &msg->request_id)) {
+ 275 │                 return PROTO_ERR_INVALID_PARAM;
+ 276 │             }
+ 277 │             if (!protocol_parse_uint32(msg->tokens[2], &msg->game_id) || msg->game_id == 0) {
+ 278 │                 return PROTO_ERR_INVALID_PARAM;
+ 279 │             }
+ 280 │             break;
+ 281 │         }
 
-// L274–284 · LEADERBOARD_HDR chứa ID, tổng người, vị trí trang và số dòng trong trang.
- 274 │         case CMD_LEADERBOARD_HDR: {
- 275 │             if (msg->token_count < 5) {
- 276 │                 return PROTO_ERR_INVALID_PARAM;
- 277 │             }
- 278 │             if (!protocol_parse_uint32(msg->tokens[1], &msg->request_id) ||
- 279 │                 !protocol_parse_uint32(msg->tokens[2], &msg->data.leaderboard_hdr.total) ||
- 280 │                 !protocol_parse_uint32(msg->tokens[3], &msg->data.leaderboard_hdr.offset) ||
- 281 │                 !protocol_parse_uint32(msg->tokens[4], &msg->data.leaderboard_hdr.count)) {
- 282 │                 return PROTO_ERR_INVALID_PARAM;
- 283 │             }
- 284 │             break;
- 285 │         }
+// L283–293 · LEADERBOARD_HDR chứa ID, tổng người, vị trí trang và số dòng trong trang.
+ 283 │         case CMD_LEADERBOARD_HDR: {
+ 284 │             if (msg->token_count < 5) {
+ 285 │                 return PROTO_ERR_INVALID_PARAM;
+ 286 │             }
+ 287 │             if (!protocol_parse_uint32(msg->tokens[1], &msg->request_id) ||
+ 288 │                 !protocol_parse_uint32(msg->tokens[2], &msg->data.leaderboard_hdr.total) ||
+ 289 │                 !protocol_parse_uint32(msg->tokens[3], &msg->data.leaderboard_hdr.offset) ||
+ 290 │                 !protocol_parse_uint32(msg->tokens[4], &msg->data.leaderboard_hdr.count)) {
+ 291 │                 return PROTO_ERR_INVALID_PARAM;
+ 292 │             }
+ 293 │             break;
+ 294 │         }
 
-// L287–295 · LEADERBOARD_END mang ID và số dòng để đối chiếu.
- 287 │         case CMD_LEADERBOARD_END: {
- 288 │             if (msg->token_count < 3) {
- 289 │                 return PROTO_ERR_INVALID_PARAM;
- 290 │             }
- 291 │             if (!protocol_parse_uint32(msg->tokens[1], &msg->request_id) ||
- 292 │                 !protocol_parse_uint32(msg->tokens[2], &msg->data.leaderboard_end.count)) {
- 293 │                 return PROTO_ERR_INVALID_PARAM;
- 294 │             }
- 295 │             break;
- 296 │         }
+// L296–304 · LEADERBOARD_END mang ID và số dòng để đối chiếu.
+ 296 │         case CMD_LEADERBOARD_END: {
+ 297 │             if (msg->token_count < 3) {
+ 298 │                 return PROTO_ERR_INVALID_PARAM;
+ 299 │             }
+ 300 │             if (!protocol_parse_uint32(msg->tokens[1], &msg->request_id) ||
+ 301 │                 !protocol_parse_uint32(msg->tokens[2], &msg->data.leaderboard_end.count)) {
+ 302 │                 return PROTO_ERR_INVALID_PARAM;
+ 303 │             }
+ 304 │             break;
+ 305 │         }
 
-// L298–308 · GAME_LOG_END còn phải xác định đúng ván.
- 298 │         case CMD_GAME_LOG_END: {
- 299 │             if (msg->token_count < 4) {
- 300 │                 return PROTO_ERR_INVALID_PARAM;
- 301 │             }
- 302 │             if (!protocol_parse_uint32(msg->tokens[1], &msg->request_id) ||
- 303 │                 !protocol_parse_uint32(msg->tokens[2], &msg->game_id) ||
- 304 │                 msg->game_id == 0 ||
- 305 │                 !protocol_parse_uint32(msg->tokens[3], &msg->data.game_log_end.total_moves)) {
- 306 │                 return PROTO_ERR_INVALID_PARAM;
- 307 │             }
- 308 │             break;
- 309 │         }
+// L307–317 · GAME_LOG_END còn phải xác định đúng ván.
+ 307 │         case CMD_GAME_LOG_END: {
+ 308 │             if (msg->token_count < 4) {
+ 309 │                 return PROTO_ERR_INVALID_PARAM;
+ 310 │             }
+ 311 │             if (!protocol_parse_uint32(msg->tokens[1], &msg->request_id) ||
+ 312 │                 !protocol_parse_uint32(msg->tokens[2], &msg->game_id) ||
+ 313 │                 msg->game_id == 0 ||
+ 314 │                 !protocol_parse_uint32(msg->tokens[3], &msg->data.game_log_end.total_moves)) {
+ 315 │                 return PROTO_ERR_INVALID_PARAM;
+ 316 │             }
+ 317 │             break;
+ 318 │         }
 
-// L311–323 · STATS_UPDATE là thông báo theo user_id, sau đó là điểm, thắng, hòa và thua.
- 311 │         case CMD_STATS_UPDATE: {
- 312 │             if (msg->token_count < 6) {
- 313 │                 return PROTO_ERR_INVALID_PARAM;
- 314 │             }
- 315 │             if (!protocol_parse_uint32(msg->tokens[1], &msg->data.stats_update.user_id) ||
- 316 │                 msg->data.stats_update.user_id == 0 ||
- 317 │                 !protocol_parse_uint32(msg->tokens[2], &msg->data.stats_update.points) ||
- 318 │                 !protocol_parse_uint32(msg->tokens[3], &msg->data.stats_update.wins) ||
- 319 │                 !protocol_parse_uint32(msg->tokens[4], &msg->data.stats_update.draws) ||
- 320 │                 !protocol_parse_uint32(msg->tokens[5], &msg->data.stats_update.losses)) {
- 321 │                 return PROTO_ERR_INVALID_PARAM;
- 322 │             }
- 323 │             break;
- 324 │         }
-
-// L326–331 · CHALLENGE_END đòi đúng ba trường, ID lời mời dương, lý do EXPIRED hoặc
-//   CANCELLED.
- 326 │         case CMD_CHALLENGE_END:
- 327 │             if (msg->token_count != 3 ||
- 328 │                 !protocol_parse_uint32(msg->tokens[1], &msg->request_id) || !msg->request_id ||
- 329 │                 (strcmp(msg->tokens[2], "EXPIRED") && strcmp(msg->tokens[2], "CANCELLED")))
+// L320–332 · STATS_UPDATE là thông báo theo user_id, sau đó là điểm, thắng, hòa và thua.
+ 320 │         case CMD_STATS_UPDATE: {
+ 321 │             if (msg->token_count < 6) {
+ 322 │                 return PROTO_ERR_INVALID_PARAM;
+ 323 │             }
+ 324 │             if (!protocol_parse_uint32(msg->tokens[1], &msg->data.stats_update.user_id) ||
+ 325 │                 msg->data.stats_update.user_id == 0 ||
+ 326 │                 !protocol_parse_uint32(msg->tokens[2], &msg->data.stats_update.points) ||
+ 327 │                 !protocol_parse_uint32(msg->tokens[3], &msg->data.stats_update.wins) ||
+ 328 │                 !protocol_parse_uint32(msg->tokens[4], &msg->data.stats_update.draws) ||
+ 329 │                 !protocol_parse_uint32(msg->tokens[5], &msg->data.stats_update.losses)) {
  330 │                 return PROTO_ERR_INVALID_PARAM;
- 331 │             break;
+ 331 │             }
+ 332 │             break;
+ 333 │         }
 
-// L332–339 · Với yêu cầu và trả lời lời mời, trường request_id trong cấu trúc được dùng để
+// L335–340 · CHALLENGE_END đòi đúng ba trường, ID lời mời dương, lý do EXPIRED hoặc
+//   CANCELLED.
+ 335 │         case CMD_CHALLENGE_END:
+ 336 │             if (msg->token_count != 3 ||
+ 337 │                 !protocol_parse_uint32(msg->tokens[1], &msg->request_id) || !msg->request_id ||
+ 338 │                 (strcmp(msg->tokens[2], "EXPIRED") && strcmp(msg->tokens[2], "CANCELLED")))
+ 339 │                 return PROTO_ERR_INVALID_PARAM;
+ 340 │             break;
+
+// L341–348 · Với yêu cầu và trả lời lời mời, trường request_id trong cấu trúc được dùng để
 //   chứa invite_id.
- 332 │         case CMD_CHALLENGE_REQ:
- 333 │         case CMD_CHALLENGE_RESP: {
- 334 │             if (msg->token_count >= 2) {
- 335 │                 if (!protocol_parse_uint32(msg->tokens[1], &msg->request_id)) {
- 336 │                     return PROTO_ERR_INVALID_PARAM;
- 337 │                 }
- 338 │             }
- 339 │             break;
- 340 │         }
+ 341 │         case CMD_CHALLENGE_REQ:
+ 342 │         case CMD_CHALLENGE_RESP: {
+ 343 │             if (msg->token_count >= 2) {
+ 344 │                 if (!protocol_parse_uint32(msg->tokens[1], &msg->request_id)) {
+ 345 │                     return PROTO_ERR_INVALID_PARAM;
+ 346 │                 }
+ 347 │             }
+ 348 │             break;
+ 349 │         }
 
-// L342–352 · Với điều khiển ván, lấy game_id nếu có. Bên xử lý lệnh còn kiểm tra bối cảnh.
- 342 │         case CMD_GAME_START:
- 343 │         case CMD_RESIGN:
- 344 │         case CMD_OFFER_DRAW:
- 345 │         case CMD_DRAW_RESP:
- 346 │         case CMD_GAME_OVER: {
- 347 │             if (msg->token_count >= 2) {
- 348 │                 if (!protocol_parse_uint32(msg->tokens[1], &msg->game_id)) {
- 349 │                     return PROTO_ERR_INVALID_PARAM;
- 350 │                 }
- 351 │             }
- 352 │             break;
- 353 │         }
+// L351–361 · Với điều khiển ván, lấy game_id nếu có. Bên xử lý lệnh còn kiểm tra bối cảnh.
+ 351 │         case CMD_GAME_START:
+ 352 │         case CMD_RESIGN:
+ 353 │         case CMD_OFFER_DRAW:
+ 354 │         case CMD_DRAW_RESP:
+ 355 │         case CMD_GAME_OVER: {
+ 356 │             if (msg->token_count >= 2) {
+ 357 │                 if (!protocol_parse_uint32(msg->tokens[1], &msg->game_id)) {
+ 358 │                     return PROTO_ERR_INVALID_PARAM;
+ 359 │                 }
+ 360 │             }
+ 361 │             break;
+ 362 │         }
 
-// L355–356 · Chuỗi lệnh lạ vẫn có thể đi qua parser với CMD_UNKNOWN. Server xử lý ở nhánh
+// L364–365 · Chuỗi lệnh lạ vẫn có thể đi qua parser với CMD_UNKNOWN. Server xử lý ở nhánh
 //   default của switch lệnh.
- 355 │         default:
- 356 │             break;
- 357 │     }
+ 364 │         default:
+ 365 │             break;
+ 366 │     }
 
-// L359 · Thành công cú pháp chưa đồng nghĩa với hợp lệ về lượt chơi.
- 359 │     return PROTO_OK;
- 360 │ }
+// L368 · Thành công cú pháp chưa đồng nghĩa với hợp lệ về lượt chơi.
+ 368 │     return PROTO_OK;
+ 369 │ }
 ```
 
 </details>
@@ -6786,9 +6899,9 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 <summary>Đọc mã và giải thích dòng 8–35</summary>
 
 ```c
+   7 │ /* Kiểm tra thông tin đăng ký hoặc đăng nhập trước khi chuyển sang SQLite. */
 // L8–14 · Tách tên và mật khẩu của REGISTER hoặc LOGIN. Công việc DB mang cả mã yêu cầu và
 //   danh tính phiên.
-   7 │ /* Kiểm tra thông tin đăng ký hoặc đăng nhập trước khi chuyển sang SQLite. */
    8 │ static int account_request(server_t *srv, int idx, const protocol_msg_t *msg) {
    9 │     const char *username = msg->tokens[2];
   10 │     const char *password = msg->tokens[3];
@@ -6830,14 +6943,14 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 
 #### M13.2 · `match_control()`
 
-[`src/server/commands.c:38–87`](../src/server/commands.c#L38-L87) · Xử lý đầu hàng và hòa. Kiểm tra trạng thái đang chơi và mã ván hiện tại.
+[`src/server/commands.c:38–89`](../src/server/commands.c#L38-L89) · Xử lý đầu hàng và hòa. Kiểm tra trạng thái đang chơi và mã ván hiện tại.
 
 <details>
-<summary>Đọc mã và giải thích dòng 38–87</summary>
+<summary>Đọc mã và giải thích dòng 38–89</summary>
 
 ```c
-// L38–41 · Xử lý đầu hàng và hòa. Kiểm tra trạng thái đang chơi và mã ván hiện tại.
   37 │ /* Xử lý đầu hàng, đề nghị hòa và trả lời đề nghị hòa. */
+// L38–41 · Xử lý đầu hàng và hòa. Kiểm tra trạng thái đang chơi và mã ván hiện tại.
   38 │ static int match_control(server_t *srv, int idx, const protocol_msg_t *msg) {
   39 │     client_conn_t *c = &srv->clients[idx];
   40 │     if (c->state != STATE_IN_GAME || c->current_game_id == 0) {
@@ -6854,200 +6967,201 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
   48 │     game_slot_t *slot = server_find_game(srv, gid);
   49 │     if (slot && slot->pending_disconnect_idx >= 0)
   50 │         return server_send_err_ref(srv, idx, gid, ERR_NOT_IN_GAME, "Opponent disconnected, awaiting result");
+  52 │     if (clock_expired(srv, slot, server_current_time_ms())) return 0;
 
-// L52–57 · Đầu hàng phải gặp ván đã tạo và chưa chốt. Không bắt đầu một giao dịch kết thúc
+// L54–59 · Đầu hàng phải gặp ván đã tạo và chưa chốt. Không bắt đầu một giao dịch kết thúc
 //   thứ hai.
-  52 │     if (msg->cmd == CMD_RESIGN) {
-  53 │         if (!slot || slot->pending_create || slot->settled) {
-  54 │             return server_send_err_ref(srv, idx, gid, ERR_GAME_NOT_FOUND, "Game not active or already concluded");
-  55 │         }
-  56 │         if (slot->pending_settle) {
-  57 │             return server_send_err_ref(srv, idx, gid, ERR_DATABASE, "Match operation pending DB commit");
-  58 │         }
+  54 │     if (msg->cmd == CMD_RESIGN) {
+  55 │         if (!slot || slot->pending_create || slot->settled) {
+  56 │             return server_send_err_ref(srv, idx, gid, ERR_GAME_NOT_FOUND, "Game not active or already concluded");
+  57 │         }
+  58 │         if (slot->pending_settle) {
+  59 │             return server_send_err_ref(srv, idx, gid, ERR_DATABASE, "Match operation pending DB commit");
+  60 │         }
 
-// L59–65 · Có nước đang chờ DB thì ghi nhớ người xin thua. Nếu rảnh, xác định người còn lại
+// L61–67 · Có nước đang chờ DB thì ghi nhớ người xin thua. Nếu rảnh, xác định người còn lại
 //   là người thắng.
-  59 │         if (slot->pending_move) {
-  60 │             slot->pending_resign_idx = idx;
-  61 │             return 0;
-  62 │         }
-  64 │         int winner_idx = (idx == slot->player_x_idx) ? slot->player_o_idx : slot->player_x_idx;
-  65 │         return game_manager_conclude(srv, gid, "RESIGN", "RESIGNATION", winner_idx, idx, false);
-  67 │     }
+  61 │         if (slot->pending_move) {
+  62 │             slot->pending_resign_idx = idx;
+  63 │             return 0;
+  64 │         }
+  66 │         int winner_idx = (idx == slot->player_x_idx) ? slot->player_o_idx : slot->player_x_idx;
+  67 │         return game_manager_conclude(srv, gid, "RESIGN", "RESIGNATION", winner_idx, idx, false);
+  69 │     }
 
-// L69–75 · Lời xin hòa và trả lời cần ván còn hoạt động. Lấy đúng slot cùng thế hệ đối thủ.
-  69 │     if (!slot || slot->pending_create || slot->settled || slot->pending_settle)
-  70 │         return server_send_err_ref(srv, idx, gid, ERR_GAME_NOT_FOUND, "Game not active");
-  72 │     bool is_x = idx == slot->player_x_idx;
-  73 │     int opponent = is_x ? slot->player_o_idx : slot->player_x_idx;
-  74 │     uint32_t generation = is_x ? slot->player_o_gen : slot->player_x_gen;
-  75 │     char payload[64];
+// L71–77 · Lời xin hòa và trả lời cần ván còn hoạt động. Lấy đúng slot cùng thế hệ đối thủ.
+  71 │     if (!slot || slot->pending_create || slot->settled || slot->pending_settle)
+  72 │         return server_send_err_ref(srv, idx, gid, ERR_GAME_NOT_FOUND, "Game not active");
+  74 │     bool is_x = idx == slot->player_x_idx;
+  75 │     int opponent = is_x ? slot->player_o_idx : slot->player_x_idx;
+  76 │     uint32_t generation = is_x ? slot->player_o_gen : slot->player_x_gen;
+  77 │     char payload[64];
 
-// L76–81 · Chuyển lời xin hòa. Khi nhận 1 hoặc ACCEPT thì gọi kết thúc hòa. Bản này chưa lưu
+// L78–83 · Chuyển lời xin hòa. Khi nhận 1 hoặc ACCEPT thì gọi kết thúc hòa. Bản này chưa lưu
 //   chủ sở hữu đề nghị hòa ở server để xác nhận lại.
-  76 │     if (msg->cmd == CMD_OFFER_DRAW) {
-  77 │         snprintf(payload, sizeof(payload), "OFFER_DRAW\t%u\n", gid);
-  78 │     } else {
-  79 │         const char *answer = msg->token_count > 2 ? msg->tokens[2] : "";
-  80 │         if (!strcmp(answer, "1") || !strcasecmp(answer, "ACCEPT"))
-  81 │             return game_manager_conclude(srv, gid, "DRAW", "MUTUAL_AGREEMENT", -1, -1, true);
+  78 │     if (msg->cmd == CMD_OFFER_DRAW) {
+  79 │         snprintf(payload, sizeof(payload), "OFFER_DRAW\t%u\n", gid);
+  80 │     } else {
+  81 │         const char *answer = msg->token_count > 2 ? msg->tokens[2] : "";
+  82 │         if (!strcmp(answer, "1") || !strcasecmp(answer, "ACCEPT"))
+  83 │             return game_manager_conclude(srv, gid, "DRAW", "MUTUAL_AGREEMENT", -1, -1, true);
 
-// L82–86 · Phản hồi khác được coi là từ chối. Chỉ gửi cho đúng phiên đối thủ.
-  82 │         snprintf(payload, sizeof(payload), "DRAW_RESP\t%u\t0\n", gid);
-  83 │     }
-  84 │     if (server_client_alive(srv, opponent, generation))
-  85 │         server_send_payload_str(srv, opponent, payload);
-  86 │     return 0;
-  87 │ }
+// L84–88 · Phản hồi khác được coi là từ chối. Chỉ gửi cho đúng phiên đối thủ.
+  84 │         snprintf(payload, sizeof(payload), "DRAW_RESP\t%u\t0\n", gid);
+  85 │     }
+  86 │     if (server_client_alive(srv, opponent, generation))
+  87 │         server_send_payload_str(srv, opponent, payload);
+  88 │     return 0;
+  89 │ }
 ```
 
 </details>
 
 #### M13.3 · `server_handle_client_payload()`
 
-[`src/server/commands.c:90–200`](../src/server/commands.c#L90-L200) · Điểm vào cho từng payload TCP hợp lệ về khung. Kiểm tra slot trước khi lấy con trỏ.
+[`src/server/commands.c:92–202`](../src/server/commands.c#L92-L202) · Điểm vào cho từng payload TCP hợp lệ về khung. Kiểm tra slot trước khi lấy con trỏ.
 
 <details>
-<summary>Đọc mã và giải thích dòng 90–200</summary>
+<summary>Đọc mã và giải thích dòng 92–202</summary>
 
 ```c
-// L90–93 · Điểm vào cho từng payload TCP hợp lệ về khung. Kiểm tra slot trước khi lấy con
+  91 │ /* Phân tích thông điệp nhận được và gọi hàm xử lý lệnh tương ứng. */
+// L92–95 · Điểm vào cho từng payload TCP hợp lệ về khung. Kiểm tra slot trước khi lấy con
 //   trỏ.
-  89 │ /* Phân tích thông điệp nhận được và gọi hàm xử lý lệnh tương ứng. */
-  90 │ int server_handle_client_payload(server_t *srv, int idx, const char *payload, size_t len) {
-  91 │     if (!srv || idx < 0 || idx >= SERVER_MAX_CLIENTS || !payload) return -1;
-  92 │     client_conn_t *c = &srv->clients[idx];
-  93 │     if (c->fd < 0) return -1;
+  92 │ int server_handle_client_payload(server_t *srv, int idx, const char *payload, size_t len) {
+  93 │     if (!srv || idx < 0 || idx >= SERVER_MAX_CLIENTS || !payload) return -1;
+  94 │     client_conn_t *c = &srv->clients[idx];
+  95 │     if (c->fd < 0) return -1;
 
-// L95–101 · Parse vào cấu trúc cục bộ. Khi lỗi, thử lấy lại token để trả tham chiếu phù hợp.
-  95 │     protocol_msg_t msg;
-  96 │     int parse_res = protocol_parse_msg(payload, len, &msg);
-  97 │     if (parse_res != PROTO_OK) {
-  98 │         /* Check if this was an invalid MOVE command (e.g. coordinates out of bounds >14) */
-  99 │         char temp_tokens[PROTO_MAX_TOKENS][PROTO_MAX_TOKEN_LEN];
- 100 │         int tok_count = 0;
- 101 │         if (protocol_tokenize(payload, len, temp_tokens, &tok_count) == PROTO_OK && tok_count >= 2) {
+// L97–103 · Parse vào cấu trúc cục bộ. Khi lỗi, thử lấy lại token để trả tham chiếu phù hợp.
+  97 │     protocol_msg_t msg;
+  98 │     int parse_res = protocol_parse_msg(payload, len, &msg);
+  99 │     if (parse_res != PROTO_OK) {
+ 100 │         /* Check if this was an invalid MOVE command (e.g. coordinates out of bounds >14) */
+ 101 │         char temp_tokens[PROTO_MAX_TOKENS][PROTO_MAX_TOKEN_LEN];
+ 102 │         int tok_count = 0;
+ 103 │         if (protocol_tokenize(payload, len, temp_tokens, &tok_count) == PROTO_OK && tok_count >= 2) {
 
-// L102–108 · MOVE lỗi dùng mã ván, hai truy vấn lỗi dùng mã yêu cầu. Việc lấy mã ở đường lỗi
+// L104–110 · MOVE lỗi dùng mã ván, hai truy vấn lỗi dùng mã yêu cầu. Việc lấy mã ở đường lỗi
 //   ít nghiêm ngặt hơn parser chính.
- 102 │             if (strcmp(temp_tokens[0], "MOVE") == 0) {
- 103 │                 uint32_t gid = (uint32_t)strtoul(temp_tokens[1], NULL, 10);
- 104 │                 return server_send_err_ref(srv, idx, gid, ERR_INVALID_PARAM, "Invalid move parameters");
- 105 │             }
- 106 │             if (strcmp(temp_tokens[0], "GET_LEADERBOARD") == 0 || strcmp(temp_tokens[0], "GET_GAME_LOG") == 0) {
- 107 │                 uint32_t rid = (uint32_t)strtoul(temp_tokens[1], NULL, 10);
- 108 │                 return server_send_err_ref(srv, idx, rid, ERR_INVALID_PARAM, "Invalid query parameters");
- 109 │             }
- 110 │         }
+ 104 │             if (strcmp(temp_tokens[0], "MOVE") == 0) {
+ 105 │                 uint32_t gid = (uint32_t)strtoul(temp_tokens[1], NULL, 10);
+ 106 │                 return server_send_err_ref(srv, idx, gid, ERR_INVALID_PARAM, "Invalid move parameters");
+ 107 │             }
+ 108 │             if (strcmp(temp_tokens[0], "GET_LEADERBOARD") == 0 || strcmp(temp_tokens[0], "GET_GAME_LOG") == 0) {
+ 109 │                 uint32_t rid = (uint32_t)strtoul(temp_tokens[1], NULL, 10);
+ 110 │                 return server_send_err_ref(srv, idx, rid, ERR_INVALID_PARAM, "Invalid query parameters");
+ 111 │             }
+ 112 │         }
 
-// L111–113 · Các lỗi còn lại theo nhóm 102 hoặc 100. Lỗi payload có thể được trả trong khi
+// L113–115 · Các lỗi còn lại theo nhóm 102 hoặc 100. Lỗi payload có thể được trả trong khi
 //   socket vẫn mở.
- 111 │         fprintf(stderr, "[-] Invalid message syntax from client %d\n", idx);
- 112 │         int err_code = (parse_res == PROTO_ERR_INVALID_PARAM) ? ERR_INVALID_PARAM : ERR_BAD_FRAME;
- 113 │         return server_send_err(srv, idx, err_code, "Invalid protocol format");
- 114 │     }
+ 113 │         fprintf(stderr, "[-] Invalid message syntax from client %d\n", idx);
+ 114 │         int err_code = (parse_res == PROTO_ERR_INVALID_PARAM) ? ERR_INVALID_PARAM : ERR_BAD_FRAME;
+ 115 │         return server_send_err(srv, idx, err_code, "Invalid protocol format");
+ 116 │     }
 
-// L116–122 · PING tạo PONG phản chiếu trường echo đầu tiên rồi xếp vào TX.
- 116 │     switch (msg.cmd) {
- 117 │         case CMD_PING: {
- 118 │             const char *echo_str = (msg.token_count > 1) ? msg.tokens[1] : "";
- 119 │             char pong_payload[PROTO_MAX_PAYLOAD_SIZE];
- 120 │             protocol_create_pong(echo_str, pong_payload, sizeof(pong_payload));
- 121 │             printf("[*] Client [%d] PING received (echo='%s') -> queueing PONG\n", idx, echo_str);
- 122 │             return server_send_payload_str(srv, idx, pong_payload);
- 123 │         }
+// L118–124 · PING tạo PONG phản chiếu trường echo đầu tiên rồi xếp vào TX.
+ 118 │     switch (msg.cmd) {
+ 119 │         case CMD_PING: {
+ 120 │             const char *echo_str = (msg.token_count > 1) ? msg.tokens[1] : "";
+ 121 │             char pong_payload[PROTO_MAX_PAYLOAD_SIZE];
+ 122 │             protocol_create_pong(echo_str, pong_payload, sizeof(pong_payload));
+ 123 │             printf("[*] Client [%d] PING received (echo='%s') -> queueing PONG\n", idx, echo_str);
+ 124 │             return server_send_payload_str(srv, idx, pong_payload);
+ 125 │         }
 
-// L125–128 · PONG chỉ được ghi nhận, tránh vòng lặp phản hồi vô hạn.
- 125 │         case CMD_PONG: {
- 126 │             const char *echo_str = (msg.token_count > 1) ? msg.tokens[1] : "";
- 127 │             printf("[*] Client [%d] PONG received (echo='%s')\n", idx, echo_str);
- 128 │             return 0;
- 129 │         }
+// L127–130 · PONG chỉ được ghi nhận, tránh vòng lặp phản hồi vô hạn.
+ 127 │         case CMD_PONG: {
+ 128 │             const char *echo_str = (msg.token_count > 1) ? msg.tokens[1] : "";
+ 129 │             printf("[*] Client [%d] PONG received (echo='%s')\n", idx, echo_str);
+ 130 │             return 0;
+ 131 │         }
 
-// L131–135 · GET_ONLINE đi thẳng tới danh sách. REGISTER và LOGIN chuyển sang xử lý tài
+// L133–137 · GET_ONLINE đi thẳng tới danh sách. REGISTER và LOGIN chuyển sang xử lý tài
 //   khoản.
- 131 │         case CMD_GET_ONLINE:
- 132 │             return server_send_online_list(srv, idx, msg.request_id);
- 133 │         case CMD_REGISTER:
- 134 │         case CMD_LOGIN:
- 135 │             return account_request(srv, idx, &msg);
+ 133 │         case CMD_GET_ONLINE:
+ 134 │             return server_send_online_list(srv, idx, msg.request_id);
+ 135 │         case CMD_REGISTER:
+ 136 │         case CMD_LOGIN:
+ 137 │             return account_request(srv, idx, &msg);
 
-// L137–141 · CHALLENGE mang tên người nhận ở trường thứ ba.
- 137 │         case CMD_CHALLENGE: {
- 138 │             if (msg.token_count < 3) {
- 139 │                 return server_send_err_ref(srv, idx, msg.request_id, ERR_INVALID_PARAM, "Invalid parameters for CHALLENGE");
- 140 │             }
- 141 │             return challenge_create(srv, idx, msg.tokens[2], msg.request_id);
- 142 │         }
+// L139–143 · CHALLENGE mang tên người nhận ở trường thứ ba.
+ 139 │         case CMD_CHALLENGE: {
+ 140 │             if (msg.token_count < 3) {
+ 141 │                 return server_send_err_ref(srv, idx, msg.request_id, ERR_INVALID_PARAM, "Invalid parameters for CHALLENGE");
+ 142 │             }
+ 143 │             return challenge_create(srv, idx, msg.tokens[2], msg.request_id);
+ 144 │         }
 
-// L144–149 · CHALLENGE_RESP dùng trường số đầu làm invite_id. Kiểm tra cả số trường.
- 144 │         case CMD_CHALLENGE_RESP: {
- 145 │             if (msg.token_count < 3) {
- 146 │                 return server_send_err_ref(srv, idx, msg.request_id, ERR_INVALID_PARAM, "Invalid parameters for CHALLENGE_RESP");
- 147 │             }
- 148 │             uint32_t invite_id = msg.request_id;
- 149 │             bool accept = false;
+// L146–151 · CHALLENGE_RESP dùng trường số đầu làm invite_id. Kiểm tra cả số trường.
+ 146 │         case CMD_CHALLENGE_RESP: {
+ 147 │             if (msg.token_count < 3) {
+ 148 │                 return server_send_err_ref(srv, idx, msg.request_id, ERR_INVALID_PARAM, "Invalid parameters for CHALLENGE_RESP");
+ 149 │             }
+ 150 │             uint32_t invite_id = msg.request_id;
+ 151 │             bool accept = false;
 
-// L150–157 · Chuẩn hóa 1 hoặc ACCEPT và 0 hoặc DECLINE, các dạng khác nhận lỗi 102.
- 150 │             if (strcmp(msg.tokens[2], "1") == 0 || strcasecmp(msg.tokens[2], "ACCEPT") == 0) {
- 151 │                 accept = true;
- 152 │             } else if (strcmp(msg.tokens[2], "0") == 0 || strcasecmp(msg.tokens[2], "DECLINE") == 0) {
- 153 │                 accept = false;
- 154 │             } else {
- 155 │                 return server_send_err_ref(srv, idx, invite_id, ERR_INVALID_PARAM, "Invalid accept token (must be 0 or 1)");
- 156 │             }
- 157 │             return challenge_respond(srv, idx, invite_id, accept);
- 158 │         }
+// L152–159 · Chuẩn hóa 1 hoặc ACCEPT và 0 hoặc DECLINE, các dạng khác nhận lỗi 102.
+ 152 │             if (strcmp(msg.tokens[2], "1") == 0 || strcasecmp(msg.tokens[2], "ACCEPT") == 0) {
+ 153 │                 accept = true;
+ 154 │             } else if (strcmp(msg.tokens[2], "0") == 0 || strcasecmp(msg.tokens[2], "DECLINE") == 0) {
+ 155 │                 accept = false;
+ 156 │             } else {
+ 157 │                 return server_send_err_ref(srv, idx, invite_id, ERR_INVALID_PARAM, "Invalid accept token (must be 0 or 1)");
+ 158 │             }
+ 159 │             return challenge_respond(srv, idx, invite_id, accept);
+ 160 │         }
 
-// L160–161 · Chuyển riêng mã ván, seq, hàng và cột cho quản lý nước đi. Người gửi được xác
+// L162–163 · Chuyển riêng mã ván, seq, hàng và cột cho quản lý nước đi. Người gửi được xác
 //   định từ kết nối idx.
- 160 │         case CMD_MOVE: {
- 161 │             return game_manager_handle_move(srv, idx, msg.game_id, msg.seq, msg.move_row, msg.move_col);
- 162 │         }
+ 162 │         case CMD_MOVE: {
+ 163 │             return game_manager_handle_move(srv, idx, msg.game_id, msg.seq, msg.move_row, msg.move_col);
+ 164 │         }
 
-// L164–167 · Ba lệnh điều khiển khác vào match_control.
- 164 │         case CMD_RESIGN:
- 165 │         case CMD_OFFER_DRAW:
- 166 │         case CMD_DRAW_RESP:
- 167 │             return match_control(srv, idx, &msg);
+// L166–169 · Ba lệnh điều khiển khác vào match_control.
+ 166 │         case CMD_RESIGN:
+ 167 │         case CMD_OFFER_DRAW:
+ 168 │         case CMD_DRAW_RESP:
+ 169 │             return match_control(srv, idx, &msg);
 
-// L169–173 · Truy vấn cần có user_id và trạng thái đã đăng nhập.
- 169 │         case CMD_GET_LEADERBOARD:
- 170 │         case CMD_GET_GAME_LOG: {
- 171 │             if (!c->user_id || c->state < STATE_IN_LOBBY)
- 172 │                 return server_send_err_ref(srv, idx, msg.request_id, ERR_UNAUTHORIZED,
- 173 │                                            "Authentication required");
+// L171–175 · Truy vấn cần có user_id và trạng thái đã đăng nhập.
+ 171 │         case CMD_GET_LEADERBOARD:
+ 172 │         case CMD_GET_GAME_LOG: {
+ 173 │             if (!c->user_id || c->state < STATE_IN_LOBBY)
+ 174 │                 return server_send_err_ref(srv, idx, msg.request_id, ERR_UNAUTHORIZED,
+ 175 │                                            "Authentication required");
 
-// L174–176 · Gắn vào yêu cầu cả slot và thế hệ để kiểm tra khi DB trả về.
- 174 │             db_request_t req = {
- 175 │                 .req_id = msg.request_id, .client_idx = idx, .generation = c->generation
- 176 │             };
+// L176–178 · Gắn vào yêu cầu cả slot và thế hệ để kiểm tra khi DB trả về.
+ 176 │             db_request_t req = {
+ 177 │                 .req_id = msg.request_id, .client_idx = idx, .generation = c->generation
+ 178 │             };
 
-// L177–185 · Chép tham số phân trang hoặc mã ván, sau đó xếp việc cho worker.
- 177 │             if (msg.cmd == CMD_GET_LEADERBOARD) {
- 178 │                 req.type = DB_REQ_GET_LEADERBOARD;
- 179 │                 req.limit = msg.data.get_leaderboard.limit;
- 180 │                 req.offset = msg.data.get_leaderboard.offset;
- 181 │             } else {
- 182 │                 req.type = DB_REQ_GET_GAME_LOG;
- 183 │                 req.game_id = msg.game_id;
- 184 │             }
- 185 │             return server_queue_db_request(srv, &req);
- 186 │         }
+// L179–187 · Chép tham số phân trang hoặc mã ván, sau đó xếp việc cho worker.
+ 179 │             if (msg.cmd == CMD_GET_LEADERBOARD) {
+ 180 │                 req.type = DB_REQ_GET_LEADERBOARD;
+ 181 │                 req.limit = msg.data.get_leaderboard.limit;
+ 182 │                 req.offset = msg.data.get_leaderboard.offset;
+ 183 │             } else {
+ 184 │                 req.type = DB_REQ_GET_GAME_LOG;
+ 185 │                 req.game_id = msg.game_id;
+ 186 │             }
+ 187 │             return server_queue_db_request(srv, &req);
+ 188 │         }
 
-// L188–197 · ERR do client báo được ghi log. Lệnh chưa xử lý nhận ERR 101.
- 188 │         case CMD_ERR: {
- 189 │             const char *code_str = (msg.token_count > 1) ? msg.tokens[1] : "0";
- 190 │             const char *err_text = (msg.token_count > 2) ? msg.tokens[2] : "";
- 191 │             fprintf(stderr, "[-] Client [%d] reported ERR %s: %s\n", idx, code_str, err_text);
- 192 │             return 0;
- 193 │         }
- 195 │         default: {
- 196 │             printf("[*] Client [%d] sent unhandled cmd '%s'\n", idx, msg.cmd_str);
- 197 │             return server_send_err_ref(srv, idx, msg.request_id, ERR_UNKNOWN_CMD, "Command not implemented");
- 198 │         }
- 199 │     }
- 200 │ }
+// L190–199 · ERR do client báo được ghi log. Lệnh chưa xử lý nhận ERR 101.
+ 190 │         case CMD_ERR: {
+ 191 │             const char *code_str = (msg.token_count > 1) ? msg.tokens[1] : "0";
+ 192 │             const char *err_text = (msg.token_count > 2) ? msg.tokens[2] : "";
+ 193 │             fprintf(stderr, "[-] Client [%d] reported ERR %s: %s\n", idx, code_str, err_text);
+ 194 │             return 0;
+ 195 │         }
+ 197 │         default: {
+ 198 │             printf("[*] Client [%d] sent unhandled cmd '%s'\n", idx, msg.cmd_str);
+ 199 │             return server_send_err_ref(srv, idx, msg.request_id, ERR_UNKNOWN_CMD, "Command not implemented");
+ 200 │         }
+ 201 │     }
+ 202 │ }
 ```
 
 </details>
@@ -8603,9 +8717,9 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 <summary>Đọc mã và giải thích dòng 6–14</summary>
 
 ```c
+   5 │ /* Tìm ván đang hoạt động theo mã ván. */
 // L6–13 · Tìm ván theo ID dương và cờ active. Chỉ số ô trong games và khóa chính SQLite có ý
 //   nghĩa khác nhau.
-   5 │ /* Tìm ván đang hoạt động theo mã ván. */
    6 │ game_slot_t *server_find_game(server_t *srv, uint32_t game_id) {
    7 │     if (!srv || game_id == 0) return NULL;
    8 │     for (size_t i = 0; i < CARO_MAX_GAMES; ++i) {
@@ -8627,8 +8741,8 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 <summary>Đọc mã và giải thích dòng 17–23</summary>
 
 ```c
-// L17–22 · Lấy vị trí đầu tiên chưa dùng. Không còn tài nguyên trả −1.
   16 │ /* Tìm vị trí trống trong danh sách ván của máy chủ. */
+// L17–22 · Lấy vị trí đầu tiên chưa dùng. Không còn tài nguyên trả −1.
   17 │ static int server_find_free_game_slot(server_t *srv) {
   18 │     if (!srv) return -1;
   19 │     for (int i = 0; i < CARO_MAX_GAMES; ++i) {
@@ -8648,8 +8762,8 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 <summary>Đọc mã và giải thích dòng 26–84</summary>
 
 ```c
-// L26–29 · Nhận hai chỉ số client sau khi một lời mời được chấp nhận.
   25 │ /* Giữ chỗ cho hai người chơi và yêu cầu SQLite tạo ván. */
+// L26–29 · Nhận hai chỉ số client sau khi một lời mời được chấp nhận.
   26 │ int game_manager_start(server_t *srv, int challenger_idx, int target_idx) {
   27 │     if (!srv || challenger_idx < 0 || target_idx < 0 ||
   28 │         challenger_idx >= SERVER_MAX_CLIENTS || target_idx >= SERVER_MAX_CLIENTS) {
@@ -8721,14 +8835,14 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 
 #### M21.4 · `game_created()`
 
-[`src/server/game/match_start.c:87–163`](../src/server/game/match_start.c#L87-L163) · Nhận kết quả tạo. Từ chối chỉ số ngoài miền và slot không còn chờ.
+[`src/server/game/match_start.c:87–164`](../src/server/game/match_start.c#L87-L164) · Nhận kết quả tạo. Từ chối chỉ số ngoài miền và slot không còn chờ.
 
 <details>
-<summary>Đọc mã và giải thích dòng 87–163</summary>
+<summary>Đọc mã và giải thích dòng 87–164</summary>
 
 ```c
-// L87–94 · Nhận kết quả tạo. Từ chối chỉ số ngoài miền và slot không còn chờ.
   86 │ /* Kiểm tra hai phiên sau khi tạo ván rồi phát GAME_START hoặc hủy ván. */
+// L87–94 · Nhận kết quả tạo. Từ chối chỉ số ngoài miền và slot không còn chờ.
   87 │ void game_created(server_t *srv, const db_response_t *resp) {
   88 │     int sidx = resp->game_slot_idx;
   89 │     if (sidx < 0 || sidx >= CARO_MAX_GAMES) {
@@ -8806,13 +8920,14 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
  155 │     server_send_payload_str(srv, px, start_payload);
  156 │     snprintf(start_payload, sizeof(start_payload), "GAME_START\t%u\tO\t%s\n", gid, cX->username);
  157 │     server_send_payload_str(srv, po, start_payload);
+ 159 │     clock_start(srv, slot);
 
-// L159–162 · Khởi tạo nhật ký, ghi log server và thông báo lại danh sách.
- 159 │     game_log_init(gid, cX->username, cX->user_id, cO->username, cO->user_id);
- 160 │     server_log_event(stdout, "GAME", "start game=%u px=%s(client=%d) po=%s(client=%d)",
- 161 │                      gid, cX->username, px, cO->username, po);
- 162 │     server_broadcast_online_list(srv);
- 163 │ }
+// L160–163 · Khởi tạo nhật ký, ghi log server và thông báo lại danh sách.
+ 160 │     game_log_init(gid, cX->username, cX->user_id, cO->username, cO->user_id);
+ 161 │     server_log_event(stdout, "GAME", "start game=%u px=%s(client=%d) po=%s(client=%d)",
+ 162 │                      gid, cX->username, px, cO->username, po);
+ 163 │     server_broadcast_online_list(srv);
+ 164 │ }
 ```
 
 </details>
@@ -8838,15 +8953,15 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 
 #### M22.1 · `game_manager_handle_move()`
 
-[`src/server/game/match_move.c:6–80`](../src/server/game/match_move.c#L6-L80) · Kiểm tra danh tính người gửi qua idx. Dữ liệu trên mạng không tự quyết định người chơi là X hay O.
+[`src/server/game/match_move.c:6–84`](../src/server/game/match_move.c#L6-L84) · Kiểm tra danh tính người gửi qua idx. Dữ liệu trên mạng không tự quyết định người chơi là X hay O.
 
 <details>
-<summary>Đọc mã và giải thích dòng 6–80</summary>
+<summary>Đọc mã và giải thích dòng 6–84</summary>
 
 ```c
+   5 │ /* Kiểm tra người chơi, lượt, số thứ tự và ô cờ trước khi yêu cầu lưu. */
 // L6–10 · Kiểm tra danh tính người gửi qua idx. Dữ liệu trên mạng không tự quyết định người
 //   chơi là X hay O.
-   5 │ /* Kiểm tra người chơi, lượt, số thứ tự và ô cờ trước khi yêu cầu lưu. */
    6 │ int game_manager_handle_move(server_t *srv, int idx, uint32_t game_id, uint32_t seq, int row, int col) {
    7 │     if (!srv || idx < 0 || idx >= SERVER_MAX_CLIENTS) return -1;
    8 │     client_conn_t *c = &srv->clients[idx];
@@ -8868,168 +8983,176 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
   21 │     if (slot->pending_disconnect_idx >= 0)
   22 │         return server_send_err_ref(srv, idx, game_id, ERR_NOT_IN_GAME, "Opponent disconnected, awaiting result");
 
-// L24–28 · Không xếp nước thứ hai khi nước trước còn chờ ghi. Trả 501 cho trạng thái này.
+// L24–31 · Không xếp nước thứ hai khi nước trước còn chờ ghi. Trả 501 cho trạng thái này.
   24 │     if (slot->pending_move) {
   25 │         return server_send_err_ref(srv, idx, game_id, ERR_DATABASE, "Previous move pending DB commit");
   26 │     }
-  28 │     /* Step 2: Game membership check */
+  28 │     int64_t now = server_current_time_ms();
+  29 │     if (clock_expired(srv, slot, now)) return 0;
+  31 │     /* Step 2: Game membership check */
 
-// L29–35 · So cả slot và generation của từng người. Client mới tái sử dụng số slot cũ không
+// L32–38 · So cả slot và generation của từng người. Client mới tái sử dụng số slot cũ không
 //   thể trở thành người chơi cũ.
-  29 │     bool is_x = (slot->player_x_idx == idx && slot->player_x_gen == c->generation);
-  30 │     bool is_o = (slot->player_o_idx == idx && slot->player_o_gen == c->generation);
-  31 │     if (!is_x && !is_o) {
-  32 │         return server_send_err_ref(srv, idx, game_id, ERR_NOT_IN_GAME, "Player not assigned to this match");
-  33 │     }
-  35 │     /* Step 3: Turn validation */
+  32 │     bool is_x = (slot->player_x_idx == idx && slot->player_x_gen == c->generation);
+  33 │     bool is_o = (slot->player_o_idx == idx && slot->player_o_gen == c->generation);
+  34 │     if (!is_x && !is_o) {
+  35 │         return server_send_err_ref(srv, idx, game_id, ERR_NOT_IN_GAME, "Player not assigned to this match");
+  36 │     }
+  38 │     /* Step 3: Turn validation */
 
-// L36–41 · Suy quân từ phiên rồi kiểm lượt. Sai lượt nhận 401 trước khi xét seq.
-  36 │     caro_cell_t mover_stone = is_x ? CELL_X : CELL_O;
-  37 │     if (slot->game.current_turn != mover_stone) {
-  38 │         return server_send_err_ref(srv, idx, game_id, ERR_NOT_YOUR_TURN, "Not your turn");
-  39 │     }
-  41 │     /* Step 4: Sequence validation */
+// L39–44 · Suy quân từ phiên rồi kiểm lượt. Sai lượt nhận 401 trước khi xét seq.
+  39 │     caro_cell_t mover_stone = is_x ? CELL_X : CELL_O;
+  40 │     if (slot->game.current_turn != mover_stone) {
+  41 │         return server_send_err_ref(srv, idx, game_id, ERR_NOT_YOUR_TURN, "Not your turn");
+  42 │     }
+  44 │     /* Step 4: Sequence validation */
 
-// L42–46 · So với số thứ tự duy nhất của ván, sai nhận 403.
-  42 │     if (seq != slot->game.expected_seq) {
-  43 │         return server_send_err_ref(srv, idx, game_id, ERR_SEQ_MISMATCH, "Sequence number mismatch");
-  44 │     }
-  46 │     /* Step 5: Coordinate bounds validation [0..14] */
+// L45–49 · So với số thứ tự duy nhất của ván, sai nhận 403.
+  45 │     if (seq != slot->game.expected_seq) {
+  46 │         return server_send_err_ref(srv, idx, game_id, ERR_SEQ_MISMATCH, "Sequence number mismatch");
+  47 │     }
+  49 │     /* Step 5: Coordinate bounds validation [0..14] */
 
-// L47–51 · Kiểm tra biên trước khi truy cập mảng. Parser cũng đã kiểm tra biên ở tầng trước.
-  47 │     if (row < 0 || row >= CARO_BOARD_SIZE || col < 0 || col >= CARO_BOARD_SIZE) {
-  48 │         return server_send_err_ref(srv, idx, game_id, ERR_INVALID_MOVE, "Coordinates out of bounds");
-  49 │     }
-  51 │     /* Step 6: Empty cell validation */
+// L50–54 · Kiểm tra biên trước khi truy cập mảng. Parser cũng đã kiểm tra biên ở tầng trước.
+  50 │     if (row < 0 || row >= CARO_BOARD_SIZE || col < 0 || col >= CARO_BOARD_SIZE) {
+  51 │         return server_send_err_ref(srv, idx, game_id, ERR_INVALID_MOVE, "Coordinates out of bounds");
+  52 │     }
+  54 │     /* Step 6: Empty cell validation */
 
-// L52–56 · Ô đã có quân trả 402. Cho tới đây chưa có thay đổi bàn cờ.
-  52 │     if (slot->game.board[row][col] != CELL_EMPTY) {
-  53 │         return server_send_err_ref(srv, idx, game_id, ERR_INVALID_MOVE, "Cell is already occupied");
-  54 │     }
-  56 │     /* Chưa đổi lượt ở bước này: nếu ghi lỗi, người chơi được thử lại. */
+// L55–59 · Ô đã có quân trả 402. Cho tới đây chưa có thay đổi bàn cờ.
+  55 │     if (slot->game.board[row][col] != CELL_EMPTY) {
+  56 │         return server_send_err_ref(srv, idx, game_id, ERR_INVALID_MOVE, "Cell is already occupied");
+  57 │     }
+  59 │     /* Chưa đổi lượt ở bước này: nếu ghi lỗi, người chơi được thử lại. */
 
-// L57–60 · Đặt cờ đang chờ, lưu người đánh và quân. Đây là thông tin dùng lại sau khi DB trả
+// L60–63 · Đặt cờ đang chờ, lưu người đánh và quân. Đây là thông tin dùng lại sau khi DB trả
 //   lời.
-  57 │     slot->pending_move = true;
-  58 │     slot->pending_move_idx = idx;
-  59 │     slot->pending_move_gen = c->generation;
-  60 │     slot->pending_move_stone = mover_stone;
+  60 │     slot->pending_move = true;
+  61 │     slot->pending_move_idx = idx;
+  62 │     slot->pending_move_gen = c->generation;
+  63 │     slot->pending_move_stone = mover_stone;
 
-// L62–66 · Tạo bản sao yêu cầu. game_id cũng đóng vai trò tham chiếu khi báo lỗi.
-  62 │     db_request_t req;
-  63 │     memset(&req, 0, sizeof(req));
-  64 │     req.req_id = game_id;
-  65 │     req.client_idx = idx;
-  66 │     req.generation = c->generation;
+// L65–69 · Tạo bản sao yêu cầu. game_id cũng đóng vai trò tham chiếu khi báo lỗi.
+  65 │     db_request_t req;
+  66 │     memset(&req, 0, sizeof(req));
+  67 │     req.req_id = game_id;
+  68 │     req.client_idx = idx;
+  69 │     req.generation = c->generation;
 
-// L67–73 · DB_REQ_RECORD_MOVE chuyển mã ván, số nước, ID tài khoản, quân và tọa độ cho
+// L70–76 · DB_REQ_RECORD_MOVE chuyển mã ván, số nước, ID tài khoản, quân và tọa độ cho
 //   worker.
-  67 │     req.type = DB_REQ_RECORD_MOVE;
-  68 │     req.game_id = game_id;
-  69 │     req.seq = seq;
-  70 │     req.move_user_id = c->user_id;
-  71 │     snprintf(req.stone, sizeof(req.stone), "%s", is_x ? "X" : "O");
-  72 │     req.row = row;
-  73 │     req.col = col;
+  70 │     req.type = DB_REQ_RECORD_MOVE;
+  71 │     req.game_id = game_id;
+  72 │     req.seq = seq;
+  73 │     req.move_user_id = c->user_id;
+  74 │     snprintf(req.stone, sizeof(req.stone), "%s", is_x ? "X" : "O");
+  75 │     req.row = row;
+  76 │     req.col = col;
 
-// L75–79 · Xếp việc thất bại thì hạ cờ pending_move. Thành công chỉ mới hoàn thành bước yêu
+// L78–83 · Xếp việc thất bại thì hạ cờ pending_move. Thành công chỉ mới hoàn thành bước yêu
 //   cầu lưu.
-  75 │     if (server_queue_db_request(srv, &req) != 0) {
-  76 │         slot->pending_move = false;
-  77 │         return -1;
-  78 │     }
-  79 │     return 0;
-  80 │ }
+  78 │     if (server_queue_db_request(srv, &req) != 0) {
+  79 │         slot->pending_move = false;
+  80 │         return -1;
+  81 │     }
+  82 │     clock_pause(srv, slot, now);
+  83 │     return 0;
+  84 │ }
 ```
 
 </details>
 
 #### M22.2 · `move_recorded()`
 
-[`src/server/game/match_move.c:83–142`](../src/server/game/match_move.c#L83-L142) · Luồng chính nhận kết quả sau khi worker chạy SQL. Bỏ qua nếu ván không còn hiệu lực.
+[`src/server/game/match_move.c:87–152`](../src/server/game/match_move.c#L87-L152) · Luồng chính nhận kết quả sau khi worker chạy SQL. Bỏ qua nếu ván không còn hiệu lực.
 
 <details>
-<summary>Đọc mã và giải thích dòng 83–142</summary>
+<summary>Đọc mã và giải thích dòng 87–152</summary>
 
 ```c
-// L83–86 · Luồng chính nhận kết quả sau khi worker chạy SQL. Bỏ qua nếu ván không còn hiệu
+  86 │ /* Chỉ đặt quân và báo cho hai bên khi SQLite đã lưu nước đi thành công. */
+// L87–90 · Luồng chính nhận kết quả sau khi worker chạy SQL. Bỏ qua nếu ván không còn hiệu
 //   lực.
-  82 │ /* Chỉ đặt quân và báo cho hai bên khi SQLite đã lưu nước đi thành công. */
-  83 │ void move_recorded(server_t *srv, const db_response_t *resp) {
-  84 │     game_slot_t *slot = server_find_game(srv, resp->game_id);
-  85 │     if (!slot || !slot->active) {
-  86 │         return;
-  87 │     }
+  87 │ void move_recorded(server_t *srv, const db_response_t *resp) {
+  88 │     game_slot_t *slot = server_find_game(srv, resp->game_id);
+  89 │     if (!slot || !slot->active) {
+  90 │         return;
+  91 │     }
 
-// L88–94 · Hạ cờ chờ, lấy lại người vừa đi và xác định đối thủ kèm thế hệ.
-  88 │     slot->pending_move = false;
-  90 │     int mover_idx = slot->pending_move_idx;
-  91 │     uint32_t mover_gen = slot->pending_move_gen;
-  92 │     bool is_x = (slot->pending_move_stone == CELL_X);
-  93 │     int opp_idx = is_x ? slot->player_o_idx : slot->player_x_idx;
-  94 │     uint32_t opp_gen = is_x ? slot->player_o_gen : slot->player_x_gen;
+// L92–98 · Hạ cờ chờ, lấy lại người vừa đi và xác định đối thủ kèm thế hệ.
+  92 │     slot->pending_move = false;
+  94 │     int mover_idx = slot->pending_move_idx;
+  95 │     uint32_t mover_gen = slot->pending_move_gen;
+  96 │     bool is_x = (slot->pending_move_stone == CELL_X);
+  97 │     int opp_idx = is_x ? slot->player_o_idx : slot->player_x_idx;
+  98 │     uint32_t opp_gen = is_x ? slot->player_o_gen : slot->player_x_gen;
 
-// L96–103 · DB từ chối thì chỉ báo 501 cho phiên còn đúng. Bàn, lượt và seq được giữ nguyên.
-  96 │     if (resp->status_code != STORAGE_OK) {
-  97 │         /* DB write failed: do NOT mutate board/turn/seq */
-  98 │         if (server_client_alive(srv, mover_idx, mover_gen)) {
-  99 │             server_send_err_ref(srv, mover_idx, resp->game_id, ERR_DATABASE,
- 100 │                                 "Database error recording move");
- 101 │         }
- 102 │     } else {
- 103 │         /* DB COMMIT succeeded: apply move, emit ACK/BROADCAST, log, check win/draw */
+// L100–107 · DB từ chối thì chỉ báo 501 cho phiên còn đúng. Bàn, lượt và seq được giữ nguyên.
+ 100 │     if (resp->status_code != STORAGE_OK) {
+ 101 │         /* DB write failed: do NOT mutate board/turn/seq */
+ 102 │         if (server_client_alive(srv, mover_idx, mover_gen)) {
+ 103 │             server_send_err_ref(srv, mover_idx, resp->game_id, ERR_DATABASE,
+ 104 │                                 "Database error recording move");
+ 105 │         }
+ 106 │     } else {
+ 107 │         /* DB COMMIT succeeded: apply move, emit ACK/BROADCAST, log, check win/draw */
 
-// L104 · Chỉ ở nhánh SQLite thành công mới gọi luật cờ để đặt quân, tăng seq và kiểm tra
+// L108 · Chỉ ở nhánh SQLite thành công mới gọi luật cờ để đặt quân, tăng seq và kiểm tra
 //   thắng.
- 104 │         game_make_move(&slot->game, slot->pending_move_stone, resp->row, resp->col);
+ 108 │         game_make_move(&slot->game, slot->pending_move_stone, resp->row, resp->col);
 
-// L106–110 · Tạo MOVE_ACK mang tọa độ thực tế cho chính người vừa đánh, nếu phiên vẫn còn.
- 106 │         char payload[PROTO_MAX_PAYLOAD_SIZE];
- 107 │         if (server_client_alive(srv, mover_idx, mover_gen)) {
- 108 │             snprintf(payload, sizeof(payload), "MOVE_ACK\t%u\t%u\t%d\t%d\n",
- 109 │                      resp->game_id, resp->seq, resp->row, resp->col);
- 110 │             server_send_payload_str(srv, mover_idx, payload);
- 111 │         }
+// L110–114 · Tạo MOVE_ACK mang tọa độ thực tế cho chính người vừa đánh, nếu phiên vẫn còn.
+ 110 │         char payload[PROTO_MAX_PAYLOAD_SIZE];
+ 111 │         if (server_client_alive(srv, mover_idx, mover_gen)) {
+ 112 │             snprintf(payload, sizeof(payload), "MOVE_ACK\t%u\t%u\t%d\t%d\n",
+ 113 │                      resp->game_id, resp->seq, resp->row, resp->col);
+ 114 │             server_send_payload_str(srv, mover_idx, payload);
+ 115 │         }
 
-// L112–115 · Tạo MOVE_BROADCAST cho một đối thủ. Hai khung cùng seq, mỗi người nhận một
+// L116–119 · Tạo MOVE_BROADCAST cho một đối thủ. Hai khung cùng seq, mỗi người nhận một
 //   khung.
- 112 │         if (server_client_alive(srv, opp_idx, opp_gen)) {
- 113 │             snprintf(payload, sizeof(payload), "MOVE_BROADCAST\t%u\t%u\t%d\t%d\n",
- 114 │                      resp->game_id, resp->seq, resp->row, resp->col);
- 115 │             server_send_payload_str(srv, opp_idx, payload);
- 116 │         }
+ 116 │         if (server_client_alive(srv, opp_idx, opp_gen)) {
+ 117 │             snprintf(payload, sizeof(payload), "MOVE_BROADCAST\t%u\t%u\t%d\t%d\n",
+ 118 │                      resp->game_id, resp->seq, resp->row, resp->col);
+ 119 │             server_send_payload_str(srv, opp_idx, payload);
+ 120 │         }
 
-// L118–125 · Ghi thêm nhật ký văn bản theo ID và tên lưu trong ván.
- 118 │         const char *mover_name = is_x ? slot->game.player_x_name : slot->game.player_o_name;
- 119 │         uint32_t mover_uid = is_x ? slot->game.player_x_id : slot->game.player_o_id;
- 120 │         game_log_move(resp->game_id, resp->seq, is_x ? "X" : "O",
- 121 │                       mover_uid, mover_name, resp->row, resp->col);
- 122 │     }
- 124 │     /* A committed winning move takes precedence. The event loop checks
- 125 │        any pending disconnect after the worker has finished this move. */
+// L122–135 · Ghi thêm nhật ký văn bản theo ID và tên lưu trong ván.
+ 122 │         const char *mover_name = is_x ? slot->game.player_x_name : slot->game.player_o_name;
+ 123 │         uint32_t mover_uid = is_x ? slot->game.player_x_id : slot->game.player_o_id;
+ 124 │         game_log_move(resp->game_id, resp->seq, is_x ? "X" : "O",
+ 125 │                       mover_uid, mover_name, resp->row, resp->col);
+ 126 │     }
+ 128 │     /* Trừ thời gian suy nghĩ, loại thời gian chờ SQLite và xử lý ngắt kết nối. */
+ 129 │     if (slot->game.status == GAME_STATUS_IN_PROGRESS && !slot->pending_settle &&
+ 130 │         slot->pending_disconnect_idx < 0 && slot->pending_resign_idx < 0) {
+ 131 │         clock_resume(srv, slot);
+ 132 │     }
+ 134 │     /* A committed winning move takes precedence. The event loop checks
+ 135 │        any pending disconnect after the worker has finished this move. */
 
-// L126–130 · Nếu có yêu cầu đầu hàng đang chờ và nước này chưa kết thúc ván thì xử lý đầu
+// L136–140 · Nếu có yêu cầu đầu hàng đang chờ và nước này chưa kết thúc ván thì xử lý đầu
 //   hàng.
- 126 │     if (slot->pending_resign_idx >= 0 && slot->game.status != GAME_STATUS_FINISHED) {
- 127 │         int res_idx = slot->pending_resign_idx;
- 128 │         slot->pending_resign_idx = -1;
- 129 │         int win_idx = (res_idx == slot->player_x_idx) ? slot->player_o_idx : slot->player_x_idx;
- 130 │         game_manager_conclude(srv, resp->game_id, "RESIGN", "RESIGNATION", win_idx, res_idx, false);
+ 136 │     if (slot->pending_resign_idx >= 0 && slot->game.status != GAME_STATUS_FINISHED) {
+ 137 │         int res_idx = slot->pending_resign_idx;
+ 138 │         slot->pending_resign_idx = -1;
+ 139 │         int win_idx = (res_idx == slot->player_x_idx) ? slot->player_o_idx : slot->player_x_idx;
+ 140 │         game_manager_conclude(srv, resp->game_id, "RESIGN", "RESIGNATION", win_idx, res_idx, false);
 
-// L131–139 · Nước kết thúc hợp lệ được phân thành X thắng, O thắng hoặc hòa đầy bàn, rồi yêu
+// L141–149 · Nước kết thúc hợp lệ được phân thành X thắng, O thắng hoặc hòa đầy bàn, rồi yêu
 //   cầu giao dịch chốt điểm.
- 131 │     } else if (resp->status_code == STORAGE_OK && slot->game.status == GAME_STATUS_FINISHED) {
- 132 │         if (slot->game.result == GAME_RESULT_X_WON) {
- 133 │             game_manager_conclude(srv, resp->game_id, "WIN", "FIVE_IN_A_ROW",
- 134 │                                   slot->player_x_idx, slot->player_o_idx, false);
- 135 │         } else if (slot->game.result == GAME_RESULT_O_WON) {
- 136 │             game_manager_conclude(srv, resp->game_id, "WIN", "FIVE_IN_A_ROW",
- 137 │                                   slot->player_o_idx, slot->player_x_idx, false);
- 138 │         } else if (slot->game.result == GAME_RESULT_DRAW) {
- 139 │             game_manager_conclude(srv, resp->game_id, "DRAW", "BOARD_FULL", -1, -1, true);
- 140 │         }
- 141 │     }
- 142 │ }
+ 141 │     } else if (resp->status_code == STORAGE_OK && slot->game.status == GAME_STATUS_FINISHED) {
+ 142 │         if (slot->game.result == GAME_RESULT_X_WON) {
+ 143 │             game_manager_conclude(srv, resp->game_id, "WIN", "FIVE_IN_A_ROW",
+ 144 │                                   slot->player_x_idx, slot->player_o_idx, false);
+ 145 │         } else if (slot->game.result == GAME_RESULT_O_WON) {
+ 146 │             game_manager_conclude(srv, resp->game_id, "WIN", "FIVE_IN_A_ROW",
+ 147 │                                   slot->player_o_idx, slot->player_x_idx, false);
+ 148 │         } else if (slot->game.result == GAME_RESULT_DRAW) {
+ 149 │             game_manager_conclude(srv, resp->game_id, "DRAW", "BOARD_FULL", -1, -1, true);
+ 150 │         }
+ 151 │     }
+ 152 │ }
 ```
 
 </details>
@@ -9318,8 +9441,8 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 <summary>Đọc mã và giải thích dòng 6–75</summary>
 
 ```c
-// L6–13 · Chuẩn bị một giao dịch kết thúc ván. Kiểm tra mã và tra lại slot hoạt động.
    5 │ /* Chuẩn bị kết quả ván và yêu cầu SQLite chốt điểm một lần. */
+// L6–13 · Chuẩn bị một giao dịch kết thúc ván. Kiểm tra mã và tra lại slot hoạt động.
    6 │ int game_manager_conclude(server_t *srv, uint32_t game_id, const char *outcome,
    7 │                           const char *reason, int winner_idx, int loser_idx, bool is_draw) {
    8 │     if (!srv || game_id == 0) return -1;
@@ -9404,15 +9527,15 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 
 #### M24.2 · `game_manager_handle_disconnect()`
 
-[`src/server/game/match_end.c:78–95`](../src/server/game/match_end.c#L78-L95) · Nhận chỉ số phiên vừa rời trước khi trường current_game_id bị xóa. Bỏ qua trận đã hoặc đang chốt.
+[`src/server/game/match_end.c:78–98`](../src/server/game/match_end.c#L78-L98) · Nhận chỉ số phiên vừa rời trước khi trường current_game_id bị xóa. Bỏ qua trận đã hoặc đang chốt.
 
 <details>
-<summary>Đọc mã và giải thích dòng 78–95</summary>
+<summary>Đọc mã và giải thích dòng 78–98</summary>
 
 ```c
+  77 │ /* Ghi nhận người rời ván và kiểm tra cả hai có rời trong ba giây không. */
 // L78–85 · Nhận chỉ số phiên vừa rời trước khi trường current_game_id bị xóa. Bỏ qua trận đã
 //   hoặc đang chốt.
-  77 │ /* Ghi nhận người rời ván và kiểm tra cả hai có rời trong ba giây không. */
   78 │ void game_manager_handle_disconnect(server_t *srv, int disconnected_idx) {
   79 │     if (!srv || disconnected_idx < 0 || disconnected_idx >= SERVER_MAX_CLIENTS) return;
   80 │     client_conn_t *c = &srv->clients[disconnected_idx];
@@ -9421,188 +9544,191 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
   84 │     game_slot_t *slot = server_find_game(srv, gid);
   85 │     if (!slot || slot->settled || slot->pending_settle) return;
 
-// L87–90 · Lần rời đầu lưu slot và hạn now + 3000 ms.
+// L87–91 · Lần rời đầu lưu slot và hạn now + 3000 ms.
   87 │     int64_t now = server_current_time_ms();
-  88 │     if (slot->pending_disconnect_idx < 0) {
-  89 │         slot->pending_disconnect_idx = disconnected_idx;
-  90 │         slot->disconnect_deadline_ms = now + 3000;
+  88 │     if (clock_expired(srv, slot, now)) return;
+  89 │     if (slot->pending_disconnect_idx < 0) {
+  90 │         slot->pending_disconnect_idx = disconnected_idx;
+  91 │         slot->disconnect_deadline_ms = now + 3000;
+  92 │         /* Đang ghi MOVE thì đồng hồ đã dừng, tránh trừ thời gian lần thứ hai. */
+  93 │         if (!slot->pending_move) clock_pause(srv, slot, now);
 
-// L91–93 · Người còn lại cũng rời trong hạn thì bật both_disconnected. Không có bước gắn lại
+// L94–96 · Người còn lại cũng rời trong hạn thì bật both_disconnected. Không có bước gắn lại
 //   phiên mới vào bàn cũ.
-  91 │     } else if (slot->pending_disconnect_idx != disconnected_idx &&
-  92 │                now <= slot->disconnect_deadline_ms) {
-  93 │         slot->both_disconnected = true;
-  94 │     }
-  95 │ }
+  94 │     } else if (slot->pending_disconnect_idx != disconnected_idx &&
+  95 │                now <= slot->disconnect_deadline_ms) {
+  96 │         slot->both_disconnected = true;
+  97 │     }
+  98 │ }
 ```
 
 </details>
 
 #### M24.3 · `game_check_disconnects()`
 
-[`src/server/game/match_end.c:98–122`](../src/server/game/match_end.c#L98-L122) · Quét các slot sau khixử lý xong sự kiện mạng của lượt hiện tại.
+[`src/server/game/match_end.c:101–125`](../src/server/game/match_end.c#L101-L125) · Quét các slot sau khixử lý xong sự kiện mạng của lượt hiện tại.
 
 <details>
-<summary>Đọc mã và giải thích dòng 98–122</summary>
+<summary>Đọc mã và giải thích dòng 101–125</summary>
 
 ```c
-// L98–101 · Quét các slot sau khixử lý xong sự kiện mạng của lượt hiện tại.
-  97 │ /* Hủy ván nếu cả hai rời đúng hạn hoặc xử thắng cho người còn lại. */
-  98 │ void game_check_disconnects(server_t *srv) {
-  99 │     int64_t now = server_current_time_ms();
- 100 │     for (int i = 0; i < CARO_MAX_GAMES; ++i) {
- 101 │         game_slot_t *slot = &srv->games[i];
+ 100 │ /* Hủy ván nếu cả hai rời đúng hạn hoặc xử thắng cho người còn lại. */
+// L101–104 · Quét các slot sau khixử lý xong sự kiện mạng của lượt hiện tại.
+ 101 │ void game_check_disconnects(server_t *srv) {
+ 102 │     int64_t now = server_current_time_ms();
+ 103 │     for (int i = 0; i < CARO_MAX_GAMES; ++i) {
+ 104 │         game_slot_t *slot = &srv->games[i];
 
-// L102–105 · Đợi xong các thao tác đang chạy. Không can thiệp vào ván chưa có ngắt kết nối.
- 102 │         if (!slot->active || slot->pending_create || slot->pending_move ||
- 103 │             slot->pending_settle || slot->settled || slot->pending_disconnect_idx < 0)
- 104 │             continue;
- 105 │         uint32_t gid = slot->game.game_id;
+// L105–108 · Đợi xong các thao tác đang chạy. Không can thiệp vào ván chưa có ngắt kết nối.
+ 105 │         if (!slot->active || slot->pending_create || slot->pending_move ||
+ 106 │             slot->pending_settle || slot->settled || slot->pending_disconnect_idx < 0)
+ 107 │             continue;
+ 108 │         uint32_t gid = slot->game.game_id;
 
-// L106–110 · Cả hai đã rời đúng hạn thì yêu cầu hủy không tính điểm. Có thể gửi yêu cầu ngay
+// L109–113 · Cả hai đã rời đúng hạn thì yêu cầu hủy không tính điểm. Có thể gửi yêu cầu ngay
 //   khi đủ điều kiện.
- 106 │         if (slot->both_disconnected) {
- 107 │             db_request_t req = {
- 108 │                 .type = DB_REQ_ABORT_GAME, .game_id = gid, .client_idx = -1,
- 109 │                 .reason = "BOTH_DISCONNECTED"
- 110 │             };
+ 109 │         if (slot->both_disconnected) {
+ 110 │             db_request_t req = {
+ 111 │                 .type = DB_REQ_ABORT_GAME, .game_id = gid, .client_idx = -1,
+ 112 │                 .reason = "BOTH_DISCONNECTED"
+ 113 │             };
 
-// L111–115 · Chuẩn bị ABORTED, không người thắng. Chỉ đánh dấu pending_settle khi xếp thành
+// L114–118 · Chuẩn bị ABORTED, không người thắng. Chỉ đánh dấu pending_settle khi xếp thành
 //   công.
- 111 │             snprintf(slot->pending_outcome, sizeof(slot->pending_outcome), "ABORTED");
- 112 │             snprintf(slot->pending_reason, sizeof(slot->pending_reason), "%s", req.reason);
- 113 │             snprintf(slot->pending_winner_name, sizeof(slot->pending_winner_name), "NONE");
- 114 │             slot->pending_winner_uid = 0;
- 115 │             slot->pending_settle = server_queue_db_request(srv, &req) == 0;
+ 114 │             snprintf(slot->pending_outcome, sizeof(slot->pending_outcome), "ABORTED");
+ 115 │             snprintf(slot->pending_reason, sizeof(slot->pending_reason), "%s", req.reason);
+ 116 │             snprintf(slot->pending_winner_name, sizeof(slot->pending_winner_name), "NONE");
+ 117 │             slot->pending_winner_uid = 0;
+ 118 │             slot->pending_settle = server_queue_db_request(srv, &req) == 0;
 
-// L116–119 · Nếu chỉ một người rời và đã hết hạn thì người kia thắng với nguyên nhân
+// L119–122 · Nếu chỉ một người rời và đã hết hạn thì người kia thắng với nguyên nhân
 //   DISCONNECT.
- 116 │         } else if (now >= slot->disconnect_deadline_ms) {
- 117 │             int loser = slot->pending_disconnect_idx;
- 118 │             int winner = loser == slot->player_x_idx ? slot->player_o_idx : slot->player_x_idx;
- 119 │             game_manager_conclude(srv, gid, "DISCONNECT", "DISCONNECT", winner, loser, false);
- 120 │         }
- 121 │     }
- 122 │ }
+ 119 │         } else if (now >= slot->disconnect_deadline_ms) {
+ 120 │             int loser = slot->pending_disconnect_idx;
+ 121 │             int winner = loser == slot->player_x_idx ? slot->player_o_idx : slot->player_x_idx;
+ 122 │             game_manager_conclude(srv, gid, "DISCONNECT", "DISCONNECT", winner, loser, false);
+ 123 │         }
+ 124 │     }
+ 125 │ }
 ```
 
 </details>
 
 #### M24.4 · `server_send_stats_update()`
 
-[`src/server/game/match_end.c:125–136`](../src/server/game/match_end.c#L125-L136) · Tạo STATS_UPDATE theo ID tài khoản. Chuyển số thống kê không âm sang kiểu dùng trên dây.
+[`src/server/game/match_end.c:128–139`](../src/server/game/match_end.c#L128-L139) · Tạo STATS_UPDATE theo ID tài khoản. Chuyển số thống kê không âm sang kiểu dùng trên dây.
 
 <details>
-<summary>Đọc mã và giải thích dòng 125–136</summary>
+<summary>Đọc mã và giải thích dòng 128–139</summary>
 
 ```c
-// L125–134 · Tạo STATS_UPDATE theo ID tài khoản. Chuyển số thống kê không âm sang kiểu dùng
+ 127 │ /* Gửi điểm và thành tích mới cho người chơi. */
+// L128–137 · Tạo STATS_UPDATE theo ID tài khoản. Chuyển số thống kê không âm sang kiểu dùng
 //   trên dây.
- 124 │ /* Gửi điểm và thành tích mới cho người chơi. */
- 125 │ static void server_send_stats_update(server_t *srv, int idx, uint32_t user_id,
- 126 │                                      int points, int wins, int draws, int losses) {
- 127 │     if (!srv || idx < 0 || idx >= SERVER_MAX_CLIENTS || user_id == 0) return;
- 128 │     char payload[PROTO_MAX_PAYLOAD_SIZE];
- 129 │     if (protocol_create_stats_update(user_id, (uint32_t)(points > 0 ? points : 0),
- 130 │                                      (uint32_t)(wins > 0 ? wins : 0),
- 131 │                                      (uint32_t)(draws > 0 ? draws : 0),
- 132 │                                      (uint32_t)(losses > 0 ? losses : 0),
- 133 │                                      payload, sizeof(payload)) == PROTO_OK) {
- 134 │         server_send_payload_str(srv, idx, payload);
- 135 │     }
- 136 │ }
+ 128 │ static void server_send_stats_update(server_t *srv, int idx, uint32_t user_id,
+ 129 │                                      int points, int wins, int draws, int losses) {
+ 130 │     if (!srv || idx < 0 || idx >= SERVER_MAX_CLIENTS || user_id == 0) return;
+ 131 │     char payload[PROTO_MAX_PAYLOAD_SIZE];
+ 132 │     if (protocol_create_stats_update(user_id, (uint32_t)(points > 0 ? points : 0),
+ 133 │                                      (uint32_t)(wins > 0 ? wins : 0),
+ 134 │                                      (uint32_t)(draws > 0 ? draws : 0),
+ 135 │                                      (uint32_t)(losses > 0 ? losses : 0),
+ 136 │                                      payload, sizeof(payload)) == PROTO_OK) {
+ 137 │         server_send_payload_str(srv, idx, payload);
+ 138 │     }
+ 139 │ }
 ```
 
 </details>
 
 #### M24.5 · `game_settled()`
 
-[`src/server/game/match_end.c:139–210`](../src/server/game/match_end.c#L139-L210) · Khi DB trả về, tìm lại ván và xác minh từng phiên còn sống.
+[`src/server/game/match_end.c:142–213`](../src/server/game/match_end.c#L142-L213) · Khi DB trả về, tìm lại ván và xác minh từng phiên còn sống.
 
 <details>
-<summary>Đọc mã và giải thích dòng 139–210</summary>
+<summary>Đọc mã và giải thích dòng 142–213</summary>
 
 ```c
-// L139–148 · Khi DB trả về, tìm lại ván và xác minh từng phiên còn sống.
- 138 │ /* Xử lý kết quả chốt ván và đưa các phiên còn kết nối về sảnh. */
- 139 │ void game_settled(server_t *srv, const db_response_t *resp) {
- 140 │     game_slot_t *slot = server_find_game(srv, resp->game_id);
- 141 │     if (!slot || !slot->active) {
- 142 │         return;
- 143 │     }
- 145 │     int px = slot->player_x_idx;
- 146 │     int po = slot->player_o_idx;
- 147 │     bool x_alive = server_client_alive(srv, px, slot->player_x_gen);
- 148 │     bool o_alive = server_client_alive(srv, po, slot->player_o_gen);
+ 141 │ /* Xử lý kết quả chốt ván và đưa các phiên còn kết nối về sảnh. */
+// L142–151 · Khi DB trả về, tìm lại ván và xác minh từng phiên còn sống.
+ 142 │ void game_settled(server_t *srv, const db_response_t *resp) {
+ 143 │     game_slot_t *slot = server_find_game(srv, resp->game_id);
+ 144 │     if (!slot || !slot->active) {
+ 145 │         return;
+ 146 │     }
+ 148 │     int px = slot->player_x_idx;
+ 149 │     int po = slot->player_o_idx;
+ 150 │     bool x_alive = server_client_alive(srv, px, slot->player_x_gen);
+ 151 │     bool o_alive = server_client_alive(srv, po, slot->player_o_gen);
 
-// L150–158 · Chốt thất bại hạ cờ và báo lỗi DB cho cả hai bên còn kết nối. Chưa phát
+// L153–161 · Chốt thất bại hạ cờ và báo lỗi DB cho cả hai bên còn kết nối. Chưa phát
 //   GAME_OVER theo đường thành công.
- 150 │     if (resp->status_code != STORAGE_OK) {
- 151 │         slot->pending_settle = false;
- 152 │         if (x_alive) {
- 153 │             server_send_err_ref(srv, px, resp->game_id, ERR_DATABASE, "Database error settling game");
- 154 │         }
- 155 │         if (o_alive) {
- 156 │             server_send_err_ref(srv, po, resp->game_id, ERR_DATABASE, "Database error settling game");
+ 153 │     if (resp->status_code != STORAGE_OK) {
+ 154 │         slot->pending_settle = false;
+ 155 │         if (x_alive) {
+ 156 │             server_send_err_ref(srv, px, resp->game_id, ERR_DATABASE, "Database error settling game");
  157 │         }
- 158 │         return;
- 159 │     }
+ 158 │         if (o_alive) {
+ 159 │             server_send_err_ref(srv, po, resp->game_id, ERR_DATABASE, "Database error settling game");
+ 160 │         }
+ 161 │         return;
+ 162 │     }
 
-// L161–166 · Chốt thành công mới đặt settled, đánh dấu kết thúc và ghi nhật ký.
- 161 │     slot->settled = true;
- 162 │     slot->pending_settle = false;
- 163 │     slot->game.status = GAME_STATUS_FINISHED;
- 165 │     game_log_conclude(resp->game_id, slot->pending_outcome, slot->pending_reason,
- 166 │                       slot->pending_winner_uid, slot->pending_winner_name, slot->game.move_count);
+// L164–169 · Chốt thành công mới đặt settled, đánh dấu kết thúc và ghi nhật ký.
+ 164 │     slot->settled = true;
+ 165 │     slot->pending_settle = false;
+ 166 │     slot->game.status = GAME_STATUS_FINISHED;
+ 168 │     game_log_conclude(resp->game_id, slot->pending_outcome, slot->pending_reason,
+ 169 │                       slot->pending_winner_uid, slot->pending_winner_name, slot->game.move_count);
 
-// L168–173 · Tạo nội dung GAME_OVER một lần từ kết quả, tên người thắng và lý do.
- 168 │     char go_payload[256];
- 169 │     snprintf(go_payload, sizeof(go_payload), "GAME_OVER\t%u\t%s\t%s\t%s\n",
- 170 │              resp->game_id,
- 171 │              slot->pending_outcome[0] ? slot->pending_outcome : "UNKNOWN",
- 172 │              slot->pending_winner_name[0] ? slot->pending_winner_name : "NONE",
- 173 │              slot->pending_reason[0] ? slot->pending_reason : "UNKNOWN");
+// L171–176 · Tạo nội dung GAME_OVER một lần từ kết quả, tên người thắng và lý do.
+ 171 │     char go_payload[256];
+ 172 │     snprintf(go_payload, sizeof(go_payload), "GAME_OVER\t%u\t%s\t%s\t%s\n",
+ 173 │              resp->game_id,
+ 174 │              slot->pending_outcome[0] ? slot->pending_outcome : "UNKNOWN",
+ 175 │              slot->pending_winner_name[0] ? slot->pending_winner_name : "NONE",
+ 176 │              slot->pending_reason[0] ? slot->pending_reason : "UNKNOWN");
 
-// L175–186 · Với X còn kết nối, gửi kết quả, thống kê nếu có và lịch sử tự đẩy với req_id 0,
+// L178–189 · Với X còn kết nối, gửi kết quả, thống kê nếu có và lịch sử tự đẩy với req_id 0,
 //   sau đó trả về sảnh.
- 175 │     if (x_alive) {
- 176 │         server_send_payload_str(srv, px, go_payload);
- 177 │         if (resp->px_id > 0) {
- 178 │             server_send_stats_update(srv, px, resp->px_id, resp->px_points,
- 179 │                                      resp->px_wins, resp->px_draws, resp->px_losses);
- 180 │         }
- 181 │         if (resp->has_game_log) {
- 182 │             server_send_game_log_stream(srv, px, 0, &resp->log_summary,
- 183 │                                         resp->log_moves, resp->log_move_count);
- 184 │         }
- 185 │         srv->clients[px].current_game_id = 0;
- 186 │         srv->clients[px].state = STATE_IN_LOBBY;
- 187 │     }
+ 178 │     if (x_alive) {
+ 179 │         server_send_payload_str(srv, px, go_payload);
+ 180 │         if (resp->px_id > 0) {
+ 181 │             server_send_stats_update(srv, px, resp->px_id, resp->px_points,
+ 182 │                                      resp->px_wins, resp->px_draws, resp->px_losses);
+ 183 │         }
+ 184 │         if (resp->has_game_log) {
+ 185 │             server_send_game_log_stream(srv, px, 0, &resp->log_summary,
+ 186 │                                         resp->log_moves, resp->log_move_count);
+ 187 │         }
+ 188 │         srv->clients[px].current_game_id = 0;
+ 189 │         srv->clients[px].state = STATE_IN_LOBBY;
+ 190 │     }
 
-// L188–199 · Tương tự cho O nhưng dùng thống kê tài khoản O.
- 188 │     if (o_alive) {
- 189 │         server_send_payload_str(srv, po, go_payload);
- 190 │         if (resp->po_id > 0) {
- 191 │             server_send_stats_update(srv, po, resp->po_id, resp->po_points,
- 192 │                                      resp->po_wins, resp->po_draws, resp->po_losses);
- 193 │         }
- 194 │         if (resp->has_game_log) {
- 195 │             server_send_game_log_stream(srv, po, 0, &resp->log_summary,
- 196 │                                         resp->log_moves, resp->log_move_count);
- 197 │         }
- 198 │         srv->clients[po].current_game_id = 0;
- 199 │         srv->clients[po].state = STATE_IN_LOBBY;
- 200 │     }
+// L191–202 · Tương tự cho O nhưng dùng thống kê tài khoản O.
+ 191 │     if (o_alive) {
+ 192 │         server_send_payload_str(srv, po, go_payload);
+ 193 │         if (resp->po_id > 0) {
+ 194 │             server_send_stats_update(srv, po, resp->po_id, resp->po_points,
+ 195 │                                      resp->po_wins, resp->po_draws, resp->po_losses);
+ 196 │         }
+ 197 │         if (resp->has_game_log) {
+ 198 │             server_send_game_log_stream(srv, po, 0, &resp->log_summary,
+ 199 │                                         resp->log_moves, resp->log_move_count);
+ 200 │         }
+ 201 │         srv->clients[po].current_game_id = 0;
+ 202 │         srv->clients[po].state = STATE_IN_LOBBY;
+ 203 │     }
 
-// L202–209 · Nhả slot, giảm bộ đếm ván hoạt động và cập nhật sảnh.
- 202 │     slot->active = false;
- 203 │     if (srv->active_games_count > 0) {
- 204 │         srv->active_games_count--;
- 205 │     }
- 207 │     server_log_event(stdout, "DB", "settle game=%u outcome=%s reason=%s winner=%s",
- 208 │                      resp->game_id, slot->pending_outcome, slot->pending_reason, slot->pending_winner_name);
- 209 │     server_broadcast_online_list(srv);
- 210 │ }
+// L205–212 · Nhả slot, giảm bộ đếm ván hoạt động và cập nhật sảnh.
+ 205 │     slot->active = false;
+ 206 │     if (srv->active_games_count > 0) {
+ 207 │         srv->active_games_count--;
+ 208 │     }
+ 210 │     server_log_event(stdout, "DB", "settle game=%u outcome=%s reason=%s winner=%s",
+ 211 │                      resp->game_id, slot->pending_outcome, slot->pending_reason, slot->pending_winner_name);
+ 212 │     server_broadcast_online_list(srv);
+ 213 │ }
 ```
 
 </details>
@@ -10027,7 +10153,7 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 
 ### M27. Chuột, bàn phím và sự kiện ncursesw
 
-[`src/client/tui/tui.c`](../src/client/tui/tui.c) · 12 hàm · [Về bảng tra cứu](#caro-phan-12)
+[`src/client/tui/tui.c`](../src/client/tui/tui.c) · 13 hàm · [Về bảng tra cứu](#caro-phan-12)
 
 <details>
 <summary>Khai báo ngoài hàm và thư viện của src/client/tui/tui.c</summary>
@@ -10051,8 +10177,8 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 <summary>Đọc mã và giải thích dòng 9–42</summary>
 
 ```c
-// L9–14 · TUI cần stdin và stdout là terminal. Cài locale đa byte để hiển thị tiếng Việt.
    8 │ /* Khởi tạo ncursesw và bật thao tác chuột, bàn phím trên terminal. */
+// L9–14 · TUI cần stdin và stdout là terminal. Cài locale đa byte để hiển thị tiếng Việt.
    9 │ bool tui_start(client_ctx_t *ctx) {
   10 │     if (!isatty(STDIN_FILENO) || !isatty(STDOUT_FILENO)) {
   11 │         fputs("--tui needs an interactive terminal. Use docker exec -it or omit --tui.\n", stderr);
@@ -10109,8 +10235,8 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 <summary>Đọc mã và giải thích dòng 45–53</summary>
 
 ```c
-// L45–52 · Dừng nhận chuột, khôi phục terminal, giải phóng màn hình và vùng ui.
   44 │ /* Khôi phục terminal và giải phóng bộ nhớ giao diện. */
+// L45–52 · Dừng nhận chuột, khôi phục terminal, giải phóng màn hình và vùng ui.
   45 │ void tui_end(client_ctx_t *ctx) {
   46 │     struct tui *ui = ctx->ui;
   47 │     mousemask(0, NULL);
@@ -10132,8 +10258,8 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 <summary>Đọc mã và giải thích dòng 56–61</summary>
 
 ```c
-// L56–60 · Khi chuyển trang thì đặt lại vị trí chọn, trang con và trạng thái xác nhận.
   55 │ /* Chuyển màn hình và đặt lại trang, mục chọn cùng trạng thái xác nhận. */
+// L56–60 · Khi chuyển trang thì đặt lại vị trí chọn, trang con và trạng thái xác nhận.
   56 │ static void show_view(struct tui *ui, enum view view) {
   57 │     ui->view = view;
   58 │     ui->focus = NONE;
@@ -10152,9 +10278,9 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 <summary>Đọc mã và giải thích dòng 64–80</summary>
 
 ```c
+  63 │ /* Lọc danh sách trực tuyến để hiển thị đối thủ và trạng thái của họ. */
 // L64–74 · Duyệt danh sách từ trường thứ tư, tách tên và trạng thái, bỏ khách IDLE và chính
 //   mình.
-  63 │ /* Lọc danh sách trực tuyến để hiển thị đối thủ và trạng thái của họ. */
   64 │ static void update_players(client_ctx_t *ctx, const protocol_msg_t *msg) {
   65 │     struct tui *ui = ctx->ui;
   66 │     ui->player_count = 0;
@@ -10180,15 +10306,15 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 
 #### M27.5 · `tui_event()`
 
-[`src/client/tui/tui.c:83–159`](../src/client/tui/tui.c#L83-L159) · Xử lý phần hiển thị của thông điệp. OK sau đăng nhập xóa bộ đệm mật khẩu, sau đăng ký chọn nút đăng nhập.
+[`src/client/tui/tui.c:83–160`](../src/client/tui/tui.c#L83-L160) · Xử lý phần hiển thị của thông điệp. OK sau đăng nhập xóa bộ đệm mật khẩu, sau đăng ký chọn nút đăng nhập.
 
 <details>
-<summary>Đọc mã và giải thích dòng 83–159</summary>
+<summary>Đọc mã và giải thích dòng 83–160</summary>
 
 ```c
+  82 │ /* Cập nhật giao diện trước khi bộ xử lý chung áp dụng phản hồi máy chủ. */
 // L83–96 · Xử lý phần hiển thị của thông điệp. OK sau đăng nhập xóa bộ đệm mật khẩu, sau đăng
 //   ký chọn nút đăng nhập.
-  82 │ /* Cập nhật giao diện trước khi bộ xử lý chung áp dụng phản hồi máy chủ. */
   83 │ void tui_event(client_ctx_t *ctx, const protocol_msg_t *msg) {
   84 │     struct tui *ui = ctx->ui;
   85 │     switch (msg->cmd) {
@@ -10227,331 +10353,350 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
  113 │             ctx->notice[0] = '\0';
  114 │             break;
 
-// L115–127 · Chuyển kết quả GAME_OVER và nguyên nhân thành tiếng Việt.
+// L115–128 · Chuyển kết quả GAME_OVER và nguyên nhân thành tiếng Việt.
  115 │         case CMD_GAME_OVER: {
  116 │             show_view(ui, LOBBY);
  117 │             const char *result = !strcmp(msg->tokens[2], "DRAW") ? "Hòa" :
  118 │                                  !strcmp(msg->tokens[2], "ABORTED") ? "Đã hủy" :
  119 │                                  !client_strcasecmp(msg->tokens[3], ctx->username) ? "Bạn thắng" : "Bạn thua";
  120 │             const char *reason = msg->tokens[4];
- 121 │             if (!strcmp(reason, "FIVE_IN_A_ROW")) reason = "5 quân liên tiếp";
- 122 │             else if (!strcmp(reason, "BOARD_FULL")) reason = "Bàn đầy";
- 123 │             else if (!strcmp(reason, "MUTUAL_AGREEMENT")) reason = "Hai bên đồng ý";
- 124 │             else if (!strcmp(reason, "RESIGNATION")) reason = "Đầu hàng";
- 125 │             else if (!strcmp(reason, "DISCONNECT")) reason = "Mất kết nối";
- 126 │             client_notice(ctx, "Ván #%u  •  %s  •  %s", msg->game_id, result, reason);
- 127 │             break;
- 128 │         }
+ 121 │             if (!strcmp(reason, "TIMEOUT")) reason = "Hết giờ";
+ 122 │             else if (!strcmp(reason, "FIVE_IN_A_ROW")) reason = "5 quân liên tiếp";
+ 123 │             else if (!strcmp(reason, "BOARD_FULL")) reason = "Bàn đầy";
+ 124 │             else if (!strcmp(reason, "MUTUAL_AGREEMENT")) reason = "Hai bên đồng ý";
+ 125 │             else if (!strcmp(reason, "RESIGNATION")) reason = "Đầu hàng";
+ 126 │             else if (!strcmp(reason, "DISCONNECT")) reason = "Mất kết nối";
+ 127 │             client_notice(ctx, "Ván #%u  •  %s  •  %s", msg->game_id, result, reason);
+ 128 │             break;
+ 129 │         }
 
-// L129–140 · Bắt đầu danh sách xếp hạng mới, lưu các dòng đến giới hạn một trang.
- 129 │         case CMD_LEADERBOARD_HDR:
- 130 │             ui->rank_count = 0;
- 131 │             ctx->notice[0] = '\0';
- 132 │             break;
- 133 │         case CMD_LEADERBOARD_ROW:
- 134 │             if (ui->rank_count < VIEW_ROWS) {
- 135 │                 const proto_leaderboard_row_t *r = &msg->data.leaderboard_row;
- 136 │                 snprintf(ui->ranking[ui->rank_count++], sizeof(ui->ranking[0]),
- 137 │                          "%3u  %-18.18s %5u %4u %4u %4u", r->rank, r->username, r->points,
- 138 │                          r->wins, r->draws, r->losses);
- 139 │             }
- 140 │             break;
+// L130–141 · Bắt đầu danh sách xếp hạng mới, lưu các dòng đến giới hạn một trang.
+ 130 │         case CMD_LEADERBOARD_HDR:
+ 131 │             ui->rank_count = 0;
+ 132 │             ctx->notice[0] = '\0';
+ 133 │             break;
+ 134 │         case CMD_LEADERBOARD_ROW:
+ 135 │             if (ui->rank_count < VIEW_ROWS) {
+ 136 │                 const proto_leaderboard_row_t *r = &msg->data.leaderboard_row;
+ 137 │                 snprintf(ui->ranking[ui->rank_count++], sizeof(ui->ranking[0]),
+ 138 │                          "%3u  %-18.18s %5u %4u %4u %4u", r->rank, r->username, r->points,
+ 139 │                          r->wins, r->draws, r->losses);
+ 140 │             }
+ 141 │             break;
 
-// L141–157 · Lưu metadata ván cho lịch sử, sau đó lưu các nước đúng ván trong giới hạn số ô.
- 141 │         case CMD_GAME_LOG_HDR:
- 142 │             ui->history_count = 0;
- 143 │             ui->history_id = msg->game_id;
- 144 │             snprintf(ui->log_id, sizeof(ui->log_id), "%u", msg->game_id);
- 145 │             snprintf(ui->history_title, sizeof(ui->history_title), "#%u  %.12s X / %.12s O  %.12s",
- 146 │                      msg->game_id, msg->data.game_log_hdr.player_x, msg->data.game_log_hdr.player_o,
- 147 │                      msg->data.game_log_hdr.outcome);
- 148 │             if (msg->request_id) ctx->notice[0] = '\0';
- 149 │             break;
- 150 │         case CMD_GAME_LOG_MOVE:
- 151 │             if (msg->game_id == ui->history_id && ui->history_count < CARO_BOARD_SIZE * CARO_BOARD_SIZE) {
- 152 │                 snprintf(ui->history[ui->history_count++], sizeof(ui->history[0]),
- 153 │                          "%3u    %.1s    %c%-2d   %.28s", msg->seq, msg->data.game_log_move.stone,
- 154 │                          'A' + msg->move_col, msg->move_row + 1, msg->data.game_log_move.username);
- 155 │             }
- 156 │             break;
- 157 │         default: break;
- 158 │     }
- 159 │ }
+// L142–158 · Lưu metadata ván cho lịch sử, sau đó lưu các nước đúng ván trong giới hạn số ô.
+ 142 │         case CMD_GAME_LOG_HDR:
+ 143 │             ui->history_count = 0;
+ 144 │             ui->history_id = msg->game_id;
+ 145 │             snprintf(ui->log_id, sizeof(ui->log_id), "%u", msg->game_id);
+ 146 │             snprintf(ui->history_title, sizeof(ui->history_title), "#%u  %.12s X / %.12s O  %.12s",
+ 147 │                      msg->game_id, msg->data.game_log_hdr.player_x, msg->data.game_log_hdr.player_o,
+ 148 │                      msg->data.game_log_hdr.outcome);
+ 149 │             if (msg->request_id) ctx->notice[0] = '\0';
+ 150 │             break;
+ 151 │         case CMD_GAME_LOG_MOVE:
+ 152 │             if (msg->game_id == ui->history_id && ui->history_count < CARO_BOARD_SIZE * CARO_BOARD_SIZE) {
+ 153 │                 snprintf(ui->history[ui->history_count++], sizeof(ui->history[0]),
+ 154 │                          "%3u    %.1s    %c%-2d   %.28s", msg->seq, msg->data.game_log_move.stone,
+ 155 │                          'A' + msg->move_col, msg->move_row + 1, msg->data.game_log_move.username);
+ 156 │             }
+ 157 │             break;
+ 158 │         default: break;
+ 159 │     }
+ 160 │ }
 ```
 
 </details>
 
 #### M27.6 · `command()`
 
-[`src/client/tui/tui.c:162–167`](../src/client/tui/tui.c#L162-L167) · Biến thao tác nút thành chuỗi có thể sửa rồi gọi bộ phân tích CLI chung.
+[`src/client/tui/tui.c:163–168`](../src/client/tui/tui.c#L163-L168) · Biến thao tác nút thành chuỗi có thể sửa rồi gọi bộ phân tích CLI chung.
 
 <details>
-<summary>Đọc mã và giải thích dòng 162–167</summary>
+<summary>Đọc mã và giải thích dòng 163–168</summary>
 
 ```c
-// L162–166 · Biến thao tác nút thành chuỗi có thể sửa rồi gọi bộ phân tích CLI chung.
- 161 │ /* Chuyển thao tác trên giao diện thành lệnh dùng chung với CLI. */
- 162 │ static void command(client_ctx_t *ctx, const char *text) {
- 163 │     char line[160];
- 164 │     snprintf(line, sizeof(line), "%s", text);
- 165 │     bool running = true;
- 166 │     client_dispatch_user_input(ctx, line, &running);
- 167 │ }
+ 162 │ /* Chuyển thao tác trên giao diện thành lệnh dùng chung với CLI. */
+// L163–167 · Biến thao tác nút thành chuỗi có thể sửa rồi gọi bộ phân tích CLI chung.
+ 163 │ static void command(client_ctx_t *ctx, const char *text) {
+ 164 │     char line[160];
+ 165 │     snprintf(line, sizeof(line), "%s", text);
+ 166 │     bool running = true;
+ 167 │     client_dispatch_user_input(ctx, line, &running);
+ 168 │ }
 ```
 
 </details>
 
 #### M27.7 · `place()`
 
-[`src/client/tui/tui.c:170–183`](../src/client/tui/tui.c#L170-L183) · Chỉ đi khi không chờ xác nhận, xin hòa từ đối thủ hay ACK của nước trước. Kiểm tra lượt và ô trống.
+[`src/client/tui/tui.c:171–184`](../src/client/tui/tui.c#L171-L184) · Chỉ đi khi không chờ xác nhận, xin hòa từ đối thủ hay ACK của nước trước. Kiểm tra lượt và ô trống.
 
 <details>
-<summary>Đọc mã và giải thích dòng 170–183</summary>
+<summary>Đọc mã và giải thích dòng 171–184</summary>
 
 ```c
-// L170–178 · Chỉ đi khi không chờ xác nhận, xin hòa từ đối thủ hay ACK của nước trước. Kiểm
+ 170 │ /* Kiểm tra ô đang chọn và gửi nước đi nếu đến lượt. */
+// L171–179 · Chỉ đi khi không chờ xác nhận, xin hòa từ đối thủ hay ACK của nước trước. Kiểm
 //   tra lượt và ô trống.
- 169 │ /* Kiểm tra ô đang chọn và gửi nước đi nếu đến lượt. */
- 170 │ static void place(client_ctx_t *ctx) {
- 171 │     struct tui *ui = ctx->ui;
- 172 │     if (ui->confirming || ctx->draw_offered_to_me || ctx->move_pending) return;
- 173 │     if (ctx->current_turn != ctx->my_stone) {
- 174 │         client_notice(ctx, "Chưa đến lượt bạn.");
- 175 │     } else if (ctx->board[ui->row][ui->col] != CELL_EMPTY) {
- 176 │         client_notice(ctx, "Ô này đã có quân.");
- 177 │     } else {
- 178 │         char coords[24];
+ 171 │ static void place(client_ctx_t *ctx) {
+ 172 │     struct tui *ui = ctx->ui;
+ 173 │     if (ui->confirming || ctx->draw_offered_to_me || ctx->move_pending) return;
+ 174 │     if (ctx->current_turn != ctx->my_stone) {
+ 175 │         client_notice(ctx, "Chưa đến lượt bạn.");
+ 176 │     } else if (ctx->board[ui->row][ui->col] != CELL_EMPTY) {
+ 177 │         client_notice(ctx, "Ô này đã có quân.");
+ 178 │     } else {
+ 179 │         char coords[24];
 
-// L179–181 · Biến row và col thành chuỗi số cho client_move. Nút chuột và phím Enter đi chung
+// L180–182 · Biến row và col thành chuỗi số cho client_move. Nút chuột và phím Enter đi chung
 //   đường.
- 179 │         snprintf(coords, sizeof(coords), "%d %d", ui->row, ui->col);
- 180 │         client_move(ctx, coords);
- 181 │         if (ctx->move_pending) client_notice(ctx, "Đang chờ xác nhận…");
- 182 │     }
- 183 │ }
+ 180 │         snprintf(coords, sizeof(coords), "%d %d", ui->row, ui->col);
+ 181 │         client_move(ctx, coords);
+ 182 │         if (ctx->move_pending) client_notice(ctx, "Đang chờ xác nhận…");
+ 183 │     }
+ 184 │ }
 ```
 
 </details>
 
 #### M27.8 · `activate()`
 
-[`src/client/tui/tui.c:186–236`](../src/client/tui/tui.c#L186-L236) · Nhận mã hành động của nút đang bấm hoặc được Enter chọn.
+[`src/client/tui/tui.c:187–237`](../src/client/tui/tui.c#L187-L237) · Nhận mã hành động của nút đang bấm hoặc được Enter chọn.
 
 <details>
-<summary>Đọc mã và giải thích dòng 186–236</summary>
+<summary>Đọc mã và giải thích dòng 187–237</summary>
 
 ```c
-// L186–191 · Nhận mã hành động của nút đang bấm hoặc được Enter chọn.
- 185 │ /* Thực hiện hành động của nút hoặc ô nhập được chọn. */
- 186 │ static void activate(client_ctx_t *ctx, int action, bool *running) {
- 187 │     struct tui *ui = ctx->ui;
- 188 │     char line[160];
- 189 │     ui->focus = NONE;
- 190 │     ctx->notice[0] = '\0';
- 191 │     switch (action) {
+ 186 │ /* Thực hiện hành động của nút hoặc ô nhập được chọn. */
+// L187–192 · Nhận mã hành động của nút đang bấm hoặc được Enter chọn.
+ 187 │ static void activate(client_ctx_t *ctx, int action, bool *running) {
+ 188 │     struct tui *ui = ctx->ui;
+ 189 │     char line[160];
+ 190 │     ui->focus = NONE;
+ 191 │     ctx->notice[0] = '\0';
+ 192 │     switch (action) {
 
-// L192–202 · Ô nhập đổi focus. Nút tài khoản cần đủ hai trường và không có lệnh chờ.
- 192 │         case USERNAME: case PASSWORD: case LOG_ID: ui->focus = action; break;
- 193 │         case LOGIN: case REGISTER:
- 194 │             if (!ui->user[0] || !ui->pass[0]) {
- 195 │                 ui->focus = ui->user[0] ? PASSWORD : USERNAME;
- 196 │                 client_notice(ctx, "Nhập tài khoản và mật khẩu.");
- 197 │             } else if (ctx->last_pending_cmd == CMD_UNKNOWN) {
- 198 │                 snprintf(line, sizeof(line), "%s %s %s", action == LOGIN ? "login" : "register",
- 199 │                          ui->user, ui->pass);
- 200 │                 command(ctx, line);
- 201 │             }
- 202 │             break;
+// L193–203 · Ô nhập đổi focus. Nút tài khoản cần đủ hai trường và không có lệnh chờ.
+ 193 │         case USERNAME: case PASSWORD: case LOG_ID: ui->focus = action; break;
+ 194 │         case LOGIN: case REGISTER:
+ 195 │             if (!ui->user[0] || !ui->pass[0]) {
+ 196 │                 ui->focus = ui->user[0] ? PASSWORD : USERNAME;
+ 197 │                 client_notice(ctx, "Nhập tài khoản và mật khẩu.");
+ 198 │             } else if (ctx->last_pending_cmd == CMD_UNKNOWN) {
+ 199 │                 snprintf(line, sizeof(line), "%s %s %s", action == LOGIN ? "login" : "register",
+ 200 │                          ui->user, ui->pass);
+ 201 │                 command(ctx, line);
+ 202 │             }
+ 203 │             break;
 
-// L203–217 · Thoát, làm mới, quay về sảnh, mở bảng điểm, lịch sử hoặc chuyển trang.
- 203 │         case QUIT: *running = false; break;
- 204 │         case REFRESH: command(ctx, "online"); break;
- 205 │         case BACK: show_view(ui, LOBBY); break;
- 206 │         case RANK:
- 207 │             show_view(ui, RANKING);
- 208 │             ui->rank_count = 0;
- 209 │             command(ctx, "rank 10");
- 210 │             break;
- 211 │         case HISTORY_TAB: show_view(ui, HISTORY); break;
- 212 │         case LOOKUP:
- 213 │             ui->offset = 0;
- 214 │             client_query(ctx, ui->log_id, false);
- 215 │             break;
- 216 │         case PREV: ui->offset -= VIEW_ROWS; break;
- 217 │         case NEXT: ui->offset += VIEW_ROWS; break;
+// L204–218 · Thoát, làm mới, quay về sảnh, mở bảng điểm, lịch sử hoặc chuyển trang.
+ 204 │         case QUIT: *running = false; break;
+ 205 │         case REFRESH: command(ctx, "online"); break;
+ 206 │         case BACK: show_view(ui, LOBBY); break;
+ 207 │         case RANK:
+ 208 │             show_view(ui, RANKING);
+ 209 │             ui->rank_count = 0;
+ 210 │             command(ctx, "rank 10");
+ 211 │             break;
+ 212 │         case HISTORY_TAB: show_view(ui, HISTORY); break;
+ 213 │         case LOOKUP:
+ 214 │             ui->offset = 0;
+ 215 │             client_query(ctx, ui->log_id, false);
+ 216 │             break;
+ 217 │         case PREV: ui->offset -= VIEW_ROWS; break;
+ 218 │         case NEXT: ui->offset += VIEW_ROWS; break;
 
-// L218–226 · Chuyển nút lời mời và hòa thành các lệnh CLI. Đầu hàng phải xác nhận lần nữa.
- 218 │         case ACCEPT: command(ctx, "accept"); break;
- 219 │         case DECLINE: command(ctx, "decline"); break;
- 220 │         case DRAW: command(ctx, "draw"); break;
- 221 │         case AGREE: command(ctx, "accept_draw"); break;
- 222 │         case REFUSE: command(ctx, "decline_draw"); break;
- 223 │         case RESIGN: ui->confirming = true; break;
- 224 │         case CONFIRM: ui->confirming = false; command(ctx, "resign"); break;
- 225 │         case CANCEL: ui->confirming = false; break;
- 226 │         default:
+// L219–227 · Chuyển nút lời mời và hòa thành các lệnh CLI. Đầu hàng phải xác nhận lần nữa.
+ 219 │         case ACCEPT: command(ctx, "accept"); break;
+ 220 │         case DECLINE: command(ctx, "decline"); break;
+ 221 │         case DRAW: command(ctx, "draw"); break;
+ 222 │         case AGREE: command(ctx, "accept_draw"); break;
+ 223 │         case REFUSE: command(ctx, "decline_draw"); break;
+ 224 │         case RESIGN: ui->confirming = true; break;
+ 225 │         case CONFIRM: ui->confirming = false; command(ctx, "resign"); break;
+ 226 │         case CANCEL: ui->confirming = false; break;
+ 227 │         default:
 
-// L227–232 · Nút người chơi chỉ tạo CHALLENGE nếu người đó đang rảnh và không có lệnh chờ.
- 227 │             if (action >= PLAYER && action < PLAYER + ui->player_count &&
- 228 │                 ctx->last_pending_cmd == CMD_UNKNOWN) {
- 229 │                 struct player *p = &ui->players[action - PLAYER];
- 230 │                 if (p->free) {
- 231 │                     snprintf(line, sizeof(line), "challenge %s", p->name);
- 232 │                     command(ctx, line);
- 233 │                 }
- 234 │             }
- 235 │     }
- 236 │ }
+// L228–233 · Nút người chơi chỉ tạo CHALLENGE nếu người đó đang rảnh và không có lệnh chờ.
+ 228 │             if (action >= PLAYER && action < PLAYER + ui->player_count &&
+ 229 │                 ctx->last_pending_cmd == CMD_UNKNOWN) {
+ 230 │                 struct player *p = &ui->players[action - PLAYER];
+ 231 │                 if (p->free) {
+ 232 │                     snprintf(line, sizeof(line), "challenge %s", p->name);
+ 233 │                     command(ctx, line);
+ 234 │                 }
+ 235 │             }
+ 236 │     }
+ 237 │ }
 ```
 
 </details>
 
 #### M27.9 · `click()`
 
-[`src/client/tui/tui.c:239–257`](../src/client/tui/tui.c#L239-L257) · Đọc MEVENT và chỉ chấp nhận nhấn chuột trái trên màn hình đủ lớn.
+[`src/client/tui/tui.c:240–258`](../src/client/tui/tui.c#L240-L258) · Đọc MEVENT và chỉ chấp nhận nhấn chuột trái trên màn hình đủ lớn.
 
 <details>
-<summary>Đọc mã và giải thích dòng 239–257</summary>
+<summary>Đọc mã và giải thích dòng 240–258</summary>
 
 ```c
-// L239–242 · Đọc MEVENT và chỉ chấp nhận nhấn chuột trái trên màn hình đủ lớn.
- 238 │ /* Xác định nút hoặc ô cờ từ vị trí bấm chuột trái. */
- 239 │ static void click(client_ctx_t *ctx, bool *running) {
- 240 │     struct tui *ui = ctx->ui;
- 241 │     MEVENT e;
- 242 │     if (getmouse(&e) != OK || !(e.bstate & BUTTON1_PRESSED) || ui->small) return;
+ 239 │ /* Xác định nút hoặc ô cờ từ vị trí bấm chuột trái. */
+// L240–243 · Đọc MEVENT và chỉ chấp nhận nhấn chuột trái trên màn hình đủ lớn.
+ 240 │ static void click(client_ctx_t *ctx, bool *running) {
+ 241 │     struct tui *ui = ctx->ui;
+ 242 │     MEVENT e;
+ 243 │     if (getmouse(&e) != OK || !(e.bstate & BUTTON1_PRESSED) || ui->small) return;
 
-// L243–247 · Kiểm tra các vùng nút trước. Nếu trúng, thực hiện và thoát để không đồng thời
+// L244–248 · Kiểm tra các vùng nút trước. Nếu trúng, thực hiện và thoát để không đồng thời
 //   đánh quân.
- 243 │     for (int i = 0; i < ui->hit_count; ++i) {
- 244 │         const struct hit *h = &ui->hits[i];
- 245 │         if (e.y == h->y && e.x >= h->x && e.x < h->x + h->width) {
- 246 │             activate(ctx, h->action, running);
- 247 │             return;
- 248 │         }
- 249 │     }
+ 244 │     for (int i = 0; i < ui->hit_count; ++i) {
+ 245 │         const struct hit *h = &ui->hits[i];
+ 246 │         if (e.y == h->y && e.x >= h->x && e.x < h->x + h->width) {
+ 247 │             activate(ctx, h->action, running);
+ 248 │             return;
+ 249 │         }
+ 250 │     }
 
-// L250–252 · Trừ gốc bàn khỏi tọa độ terminal. Chỉ xử lý nếu đang chơi và điểm bấm nằm trong
+// L251–253 · Trừ gốc bàn khỏi tọa độ terminal. Chỉ xử lý nếu đang chơi và điểm bấm nằm trong
 //   hình chữ nhật của bàn.
- 250 │     int x = e.x - ui->grid_x, y = e.y - ui->grid_y;
- 251 │     if (ctx->state == CLI_STATE_IN_GAME && x >= 0 && x < CARO_BOARD_SIZE * CELL_WIDTH &&
- 252 │         y >= 0 && y < CARO_BOARD_SIZE) {
+ 251 │     int x = e.x - ui->grid_x, y = e.y - ui->grid_y;
+ 252 │     if (ctx->state == CLI_STATE_IN_GAME && x >= 0 && x < CARO_BOARD_SIZE * CELL_WIDTH &&
+ 253 │         y >= 0 && y < CARO_BOARD_SIZE) {
 
-// L253–255 · Mỗi hàng chiếm một dòng, mỗi cột rộng ba ký tự. Chia nguyên x cho CELL_WIDTH rồi
+// L254–256 · Mỗi hàng chiếm một dòng, mỗi cột rộng ba ký tự. Chia nguyên x cho CELL_WIDTH rồi
 //   gọi place.
- 253 │         ui->row = y;
- 254 │         ui->col = x / CELL_WIDTH;
- 255 │         place(ctx);
- 256 │     }
- 257 │ }
+ 254 │         ui->row = y;
+ 255 │         ui->col = x / CELL_WIDTH;
+ 256 │         place(ctx);
+ 257 │     }
+ 258 │ }
 ```
 
 </details>
 
 #### M27.10 · `edit()`
 
-[`src/client/tui/tui.c:260–268`](../src/client/tui/tui.c#L260-L268) · Backspace xóa ký tự cuối. Chỉ thêm ASCII in được từ 33 đến 126 nếu còn chỗ cho NUL.
+[`src/client/tui/tui.c:261–269`](../src/client/tui/tui.c#L261-L269) · Backspace xóa ký tự cuối. Chỉ thêm ASCII in được từ 33 đến 126 nếu còn chỗ cho NUL.
 
 <details>
-<summary>Đọc mã và giải thích dòng 260–268</summary>
+<summary>Đọc mã và giải thích dòng 261–269</summary>
 
 ```c
-// L260–266 · Backspace xóa ký tự cuối. Chỉ thêm ASCII in được từ 33 đến 126 nếu còn chỗ cho
+ 260 │ /* Thêm hoặc xóa ký tự trong vùng nhập có giới hạn độ dài. */
+// L261–267 · Backspace xóa ký tự cuối. Chỉ thêm ASCII in được từ 33 đến 126 nếu còn chỗ cho
 //   NUL.
- 259 │ /* Thêm hoặc xóa ký tự trong vùng nhập có giới hạn độ dài. */
- 260 │ static void edit(char *field, size_t cap, int key) {
- 261 │     size_t n = strlen(field);
- 262 │     if (key == KEY_BACKSPACE || key == 127 || key == 8) {
- 263 │         if (n) field[n - 1] = '\0';
- 264 │     } else if (key >= 33 && key <= 126 && n + 1 < cap) {
- 265 │         field[n] = (char)key;
- 266 │         field[n + 1] = '\0';
- 267 │     }
- 268 │ }
+ 261 │ static void edit(char *field, size_t cap, int key) {
+ 262 │     size_t n = strlen(field);
+ 263 │     if (key == KEY_BACKSPACE || key == 127 || key == 8) {
+ 264 │         if (n) field[n - 1] = '\0';
+ 265 │     } else if (key >= 33 && key <= 126 && n + 1 < cap) {
+ 266 │         field[n] = (char)key;
+ 267 │         field[n + 1] = '\0';
+ 268 │     }
+ 269 │ }
 ```
 
 </details>
 
 #### M27.11 · `keypress()`
 
-[`src/client/tui/tui.c:271–307`](../src/client/tui/tui.c#L271-L307) · Nhận sự kiện đổi kích thước, chuột và Esc trước các phím khác.
+[`src/client/tui/tui.c:272–309`](../src/client/tui/tui.c#L272-L309) · Nhận sự kiện đổi kích thước, chuột và Esc trước các phím khác.
 
 <details>
-<summary>Đọc mã và giải thích dòng 271–307</summary>
+<summary>Đọc mã và giải thích dòng 272–309</summary>
 
 ```c
-// L271–283 · Nhận sự kiện đổi kích thước, chuột và Esc trước các phím khác.
- 270 │ /* Xử lý phím điều hướng, nhập liệu và sự kiện chuột. */
- 271 │ static void keypress(client_ctx_t *ctx, int key, bool *running) {
- 272 │     struct tui *ui = ctx->ui;
- 273 │     if (key == KEY_RESIZE) return;
- 274 │     if (key == KEY_MOUSE) { click(ctx, running); return; }
- 275 │     if (key == 27) {
- 276 │         if (ui->confirming || ui->focus) {
- 277 │             ui->confirming = false;
- 278 │             ui->focus = NONE;
- 279 │         } else if (ui->view != LOBBY) show_view(ui, LOBBY);
- 280 │         else if (ctx->state != CLI_STATE_IN_GAME) *running = false;
- 281 │         return;
- 282 │     }
- 283 │     if (ui->small) return;
+ 271 │ /* Xử lý phím điều hướng, nhập liệu và sự kiện chuột. */
+// L272–284 · Nhận sự kiện đổi kích thước, chuột và Esc trước các phím khác.
+ 272 │ static void keypress(client_ctx_t *ctx, int key, bool *running) {
+ 273 │     struct tui *ui = ctx->ui;
+ 274 │     if (key == KEY_RESIZE) return;
+ 275 │     if (key == KEY_MOUSE) { click(ctx, running); return; }
+ 276 │     if (key == 27) {
+ 277 │         if (ui->confirming || ui->focus) {
+ 278 │             ui->confirming = false;
+ 279 │             ui->focus = NONE;
+ 280 │         } else if (ui->view != LOBBY) show_view(ui, LOBBY);
+ 281 │         else if (ctx->state != CLI_STATE_IN_GAME) *running = false;
+ 282 │         return;
+ 283 │     }
+ 284 │     if (ui->small) return;
 
-// L284–289 · Tab và Shift+Tab di chuyển focus theo mảng các vùng có thể bấm.
- 284 │     if ((key == '\t' || key == KEY_BTAB) && ui->hit_count) {
- 285 │         int i = 0;
- 286 │         while (i < ui->hit_count && ui->hits[i].action != ui->focus) ++i;
- 287 │         if (key == KEY_BTAB) i = (i + ui->hit_count - 1) % ui->hit_count;
- 288 │         else i = i == ui->hit_count ? 0 : (i + 1) % ui->hit_count;
- 289 │         ui->focus = ui->hits[i].action;
+// L285–290 · Tab và Shift+Tab di chuyển focus theo mảng các vùng có thể bấm.
+ 285 │     if ((key == '\t' || key == KEY_BTAB) && ui->hit_count) {
+ 286 │         int i = 0;
+ 287 │         while (i < ui->hit_count && ui->hits[i].action != ui->focus) ++i;
+ 288 │         if (key == KEY_BTAB) i = (i + ui->hit_count - 1) % ui->hit_count;
+ 289 │         else i = i == ui->hit_count ? 0 : (i + 1) % ui->hit_count;
+ 290 │         ui->focus = ui->hits[i].action;
 
-// L290–295 · Enter kích hoạt đúng ô hoặc nút hiện hành. Không có nút được chọn trong ván thì
+// L291–296 · Enter kích hoạt đúng ô hoặc nút hiện hành. Không có nút được chọn trong ván thì
 //   đi quân.
- 290 │     } else if (key == '\n' || key == '\r' || key == KEY_ENTER) {
- 291 │         if (ui->focus == USERNAME) ui->focus = PASSWORD;
- 292 │         else if (ui->focus == PASSWORD) activate(ctx, LOGIN, running);
- 293 │         else if (ui->focus == LOG_ID) activate(ctx, LOOKUP, running);
- 294 │         else if (ui->focus) activate(ctx, ui->focus, running);
- 295 │         else if (ctx->state == CLI_STATE_IN_GAME) place(ctx);
+ 291 │     } else if (key == '\n' || key == '\r' || key == KEY_ENTER) {
+ 292 │         if (ui->focus == USERNAME) ui->focus = PASSWORD;
+ 293 │         else if (ui->focus == PASSWORD) activate(ctx, LOGIN, running);
+ 294 │         else if (ui->focus == LOG_ID) activate(ctx, LOOKUP, running);
+ 295 │         else if (ui->focus) activate(ctx, ui->focus, running);
+ 296 │         else if (ctx->state == CLI_STATE_IN_GAME) place(ctx);
 
-// L296–299 · Sửa trường nhập. Với mã ván chỉ nhận chữ số và phím điều khiển.
- 296 │     } else if (ui->focus == USERNAME) edit(ui->user, sizeof(ui->user), key);
- 297 │     else if (ui->focus == PASSWORD) edit(ui->pass, sizeof(ui->pass), key);
- 298 │     else if (ui->focus == LOG_ID) {
- 299 │         if (key < 33 || key > 126 || (key >= '0' && key <= '9')) edit(ui->log_id, sizeof(ui->log_id), key);
+// L297–300 · Sửa trường nhập. Với mã ván chỉ nhận chữ số và phím điều khiển.
+ 297 │     } else if (ui->focus == USERNAME) edit(ui->user, sizeof(ui->user), key);
+ 298 │     else if (ui->focus == PASSWORD) edit(ui->pass, sizeof(ui->pass), key);
+ 299 │     else if (ui->focus == LOG_ID) {
+ 300 │         if (key < 33 || key > 126 || (key >= '0' && key <= '9')) edit(ui->log_id, sizeof(ui->log_id), key);
 
-// L300–305 · Các mũi tên thay đổi hàng, cột trong giới hạn bàn khi không chờ xác nhận.
- 300 │     } else if (ctx->state == CLI_STATE_IN_GAME && !ui->confirming) {
- 301 │         ui->focus = NONE;
- 302 │         if (key == KEY_UP && ui->row > 0) --ui->row;
- 303 │         if (key == KEY_DOWN && ui->row < CARO_BOARD_SIZE - 1) ++ui->row;
- 304 │         if (key == KEY_LEFT && ui->col > 0) --ui->col;
- 305 │         if (key == KEY_RIGHT && ui->col < CARO_BOARD_SIZE - 1) ++ui->col;
- 306 │     }
- 307 │ }
+// L301–307 · Các mũi tên thay đổi hàng, cột trong giới hạn bàn khi không chờ xác nhận.
+ 301 │     } else if (ctx->state == CLI_STATE_IN_GAME && !ui->confirming) {
+ 302 │         ui->focus = NONE;
+ 303 │         if (key == ' ') place(ctx);
+ 304 │         if (key == KEY_UP && ui->row > 0) --ui->row;
+ 305 │         if (key == KEY_DOWN && ui->row < CARO_BOARD_SIZE - 1) ++ui->row;
+ 306 │         if (key == KEY_LEFT && ui->col > 0) --ui->col;
+ 307 │         if (key == KEY_RIGHT && ui->col < CARO_BOARD_SIZE - 1) ++ui->col;
+ 308 │     }
+ 309 │ }
 ```
 
 </details>
 
-#### M27.12 · `tui_input()`
+#### M27.12 · `tui_notice()`
 
-[`src/client/tui/tui.c:310–318`](../src/client/tui/tui.c#L310-L318) · Đọc tối đa 32 sự kiện một lượt. ERR khi chưa có phím thì nhường vòng lặp cho socket.
+[`src/client/tui/tui.c:312–314`](../src/client/tui/tui.c#L312-L314) · Lưu thông báo vào dòng trạng thái ncursesw.
 
 <details>
-<summary>Đọc mã và giải thích dòng 310–318</summary>
+<summary>Đọc mã và giải thích dòng 312–314</summary>
 
 ```c
-// L310–316 · Đọc tối đa 32 sự kiện một lượt. ERR khi chưa có phím thì nhường vòng lặp cho
-//   socket.
- 309 │ /* Đọc tối đa 32 sự kiện mỗi lượt rồi nhường thời gian cho xử lý mạng. */
- 310 │ void tui_input(client_ctx_t *ctx, bool *running) {
- 311 │     /* Return to poll even under sustained input. Never mix read(0) and wgetch. */
- 312 │     for (int n = 0; n < 32 && *running; ++n) {
- 313 │         int key = getch();
- 314 │         if (key == ERR) break;
- 315 │         keypress(ctx, key, running);
- 316 │         if (*running) tui_draw(ctx);
- 317 │     }
- 318 │ }
+ 311 │ /* Lưu thông báo vào dòng trạng thái ncursesw. */
+ 312 │ void tui_notice(client_ctx_t *ctx, const char *text) {
+ 313 │     snprintf(ctx->notice, sizeof(ctx->notice), "%s", text);
+ 314 │ }
+```
+
+</details>
+
+#### M27.13 · `tui_step()`
+
+[`src/client/tui/tui.c:317–328`](../src/client/tui/tui.c#L317-L328) · Đọc tối đa 32 sự kiện mỗi lượt và vẽ lại khi số giây thay đổi.
+
+<details>
+<summary>Đọc mã và giải thích dòng 317–328</summary>
+
+```c
+ 316 │ /* Đọc tối đa 32 sự kiện mỗi lượt và vẽ lại khi số giây thay đổi. */
+ 317 │ void tui_step(client_ctx_t *ctx, bool readable, bool redraw, bool *running) {
+ 318 │     (void)readable; /* getch cũng có thể còn phím trong bộ đệm riêng. */
+ 319 │     if (ctx->state == CLI_STATE_IN_GAME && client_clock_tick(&ctx->clock)) redraw = true;
+ 320 │     if (redraw) tui_draw(ctx);
+ 321 │     /* Return to poll even under sustained input. Never mix read(0) and wgetch. */
+ 322 │     for (int n = 0; n < 32 && *running; ++n) {
+ 323 │         int key = getch();
+ 324 │         if (key == ERR) break;
+ 325 │         keypress(ctx, key, running);
+ 326 │         if (*running) tui_draw(ctx);
+ 327 │     }
+ 328 │ }
 ```
 
 </details>
@@ -10562,7 +10707,7 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 
 ### M28. Từ trạng thái client đến vị trí bấm
 
-[`src/client/tui/tui_draw.c`](../src/client/tui/tui_draw.c) · 9 hàm · [Về bảng tra cứu](#caro-phan-12)
+[`src/client/tui/tui_draw.c`](../src/client/tui/tui_draw.c) · 10 hàm · [Về bảng tra cứu](#caro-phan-12)
 
 <details>
 <summary>Khai báo ngoài hàm và thư viện của src/client/tui/tui_draw.c</summary>
@@ -10590,8 +10735,8 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 <summary>Đọc mã và giải thích dòng 14–27</summary>
 
 ```c
-// L14–23 · Định dạng nhãn vào mảng tạm, chuyển văn bản đa byte thành wchar_t cho ncursesw.
   13 │ /* Vẽ nhãn văn bản hỗ trợ tiếng Việt tại vị trí chỉ định. */
+// L14–23 · Định dạng nhãn vào mảng tạm, chuyển văn bản đa byte thành wchar_t cho ncursesw.
   14 │ static void label(struct tui *u, int y, int x, int style, const char *fmt, ...) {
   15 │     char text[256];
   16 │     va_list args;
@@ -10620,8 +10765,8 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 <summary>Đọc mã và giải thích dòng 30–34</summary>
 
 ```c
-// L30–33 · Lưu phạm vi nút bằng tọa độ thật của terminal và vị trí con trỏ ngay sau khi vẽ.
   29 │ /* Lưu vùng bấm và hành động của mục vừa vẽ. */
+// L30–33 · Lưu phạm vi nút bằng tọa độ thật của terminal và vị trí con trỏ ngay sau khi vẽ.
   30 │ static void hit(struct tui *u, int y, int x, int action) {
   31 │     if (u->hit_count >= (int)(sizeof(u->hits) / sizeof(u->hits[0]))) return;
   32 │     int start = u->left + x;
@@ -10639,8 +10784,8 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 <summary>Đọc mã và giải thích dòng 37–40</summary>
 
 ```c
-// L37–39 · Vẽ nút, đảo màu nếu có focus và đăng ký vùng nhận chuột.
   36 │ /* Vẽ nút, làm nổi mục đang chọn và đăng ký vùng bấm. */
+// L37–39 · Vẽ nút, đảo màu nếu có focus và đăng ký vùng nhận chuột.
   37 │ static void button(struct tui *u, int y, int x, int action, int style, const char *text) {
   38 │     label(u, y, x, style | (u->focus == action ? A_REVERSE : 0), "[ %s ]", text);
   39 │     hit(u, y, x, action);
@@ -10657,8 +10802,8 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 <summary>Đọc mã và giải thích dòng 43–48</summary>
 
 ```c
-// L43–47 · Chỉ hiện đoạn cuối nếu chuỗi nhập dài hơn ô. Đăng ký vùng nhận focus như nút.
   42 │ /* Vẽ ô nhập liệu và hiển thị phần cuối khi nội dung quá dài. */
+// L43–47 · Chỉ hiện đoạn cuối nếu chuỗi nhập dài hơn ô. Đăng ký vùng nhận focus như nút.
   43 │ static void field(struct tui *u, int y, int x, int action, int size, const char *value) {
   44 │     size_t n = strlen(value);
   45 │     const char *end = n > (size_t)size ? value + n - size : value;
@@ -10677,9 +10822,9 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 <summary>Đọc mã và giải thích dòng 51–65</summary>
 
 ```c
+  50 │ /* Vẽ màn hình đăng nhập, đăng ký và che mật khẩu. */
 // L51–64 · Che mật khẩu trên màn hình, vẽ hai ô tài khoản và ba nút. Che ký tự chỉ tác động
 //   tới giao diện.
-  50 │ /* Vẽ màn hình đăng nhập, đăng ký và che mật khẩu. */
   51 │ static void login(struct tui *u) {
   52 │     int x = (u->width - 36) / 2;
   53 │     char mask[sizeof(u->pass)] = {0};
@@ -10707,9 +10852,9 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 <summary>Đọc mã và giải thích dòng 68–73</summary>
 
 ```c
+  67 │ /* Vẽ số trang và nút chuyển trang khi danh sách dài. */
 // L68–72 · Danh sách dài quá một trang mới có nút điều hướng, tính tổng trang bằng chia làm
 //   tròn lên.
-  67 │ /* Vẽ số trang và nút chuyển trang khi danh sách dài. */
   68 │ static void pages(struct tui *u, int n) {
   69 │     if (n <= VIEW_ROWS) return;
   70 │     if (u->offset > 0) button(u, 17, 2, PREV, ACCENT, "Trước");
@@ -10728,9 +10873,9 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 <summary>Đọc mã và giải thích dòng 76–123</summary>
 
 ```c
+  75 │ /* Vẽ sảnh, lời mời, bảng xếp hạng hoặc lịch sử theo trạng thái hiện tại. */
 // L76–90 · Vẽ điểm và chọn giao diện theo trạng thái. Người nhận có ID mời nên thấy hai nút
 //   trả lời.
-  75 │ /* Vẽ sảnh, lời mời, bảng xếp hạng hoặc lịch sử theo trạng thái hiện tại. */
   76 │ static void lobby(client_ctx_t *ctx) {
   77 │     struct tui *u = ctx->ui;
   78 │     label(u, 2, 2, GOOD, "%d điểm    %d thắng    %d hòa    %d thua",
@@ -10789,127 +10934,149 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 
 </details>
 
-#### M28.8 · `board()`
+#### M28.8 · `draw_clock()`
 
-[`src/client/tui/tui_draw.c:126–166`](../src/client/tui/tui_draw.c#L126-L166) · Tính gốc bàn trong terminal và lưu grid_x, grid_y. click dùng lại đúng hai giá trị này.
+[`src/client/tui/tui_draw.c:126–130`](../src/client/tui/tui_draw.c#L126-L130) · Tô đỏ đồng hồ ở mười giây cuối của bên đang đi.
 
 <details>
-<summary>Đọc mã và giải thích dòng 126–166</summary>
+<summary>Đọc mã và giải thích dòng 126–130</summary>
 
 ```c
-// L126–131 · Tính gốc bàn trong terminal và lưu grid_x, grid_y. click dùng lại đúng hai giá
-//   trị này.
- 125 │ /* Vẽ bàn cờ, đánh dấu nước cuối và lưu gốc bàn để xác định ô bấm. */
- 126 │ static void board(client_ctx_t *ctx) {
- 127 │     struct tui *u = ctx->ui;
- 128 │     int gx = (u->width - CARO_BOARD_SIZE * CELL_WIDTH) / 2 + 1;
- 129 │     u->grid_y = u->top + 4;
- 130 │     u->grid_x = u->left + gx;
- 131 │     bool mine = ctx->current_turn == ctx->my_stone;
-
-// L132–138 · Hiển thị tên, quân, lượt và vị trí nước gần nhất theo tọa độ người đọc.
- 132 │     label(u, 1, 1, A_BOLD, "#%u  %c %.14s   /   %c %.14s", ctx->current_game_id,
- 133 │           ctx->my_stone == CELL_X ? 'X' : 'O', ctx->username,
- 134 │           ctx->opp_stone == CELL_X ? 'X' : 'O', ctx->opponent_name);
- 135 │     label(u, 2, 1, mine ? GOOD : GOLD, "%s", ctx->move_pending ? "Đang gửi…" :
- 136 │           mine ? "Đến lượt bạn" : "Chờ đối thủ");
- 137 │     if (ctx->last_seq) label(u, 2, 22, A_BOLD, "Nước %u   %c %c%d", ctx->last_seq,
- 138 │         ctx->last_stone == CELL_X ? 'X' : 'O', 'A'+ctx->last_col, ctx->last_row+1);
-
-// L139–149 · Duyệt bàn, đánh dấu vị trí con trỏ và đặt ngoặc vuông quanh nước cuối.
- 139 │     for (int c = 0; c < CARO_BOARD_SIZE; ++c)
- 140 │         label(u, 3, gx+c*CELL_WIDTH, c == u->col ? ACCENT : A_DIM, " %c ", 'A'+c);
- 141 │     for (int r = 0; r < CARO_BOARD_SIZE; ++r) {
- 142 │         label(u, 4+r, gx-3, r == u->row ? ACCENT : A_DIM, "%2d", r+1);
- 143 │         for (int c = 0; c < CARO_BOARD_SIZE; ++c) {
- 144 │             bool last = r == ctx->last_row && c == ctx->last_col;
- 145 │             caro_cell_t cell = ctx->board[r][c];
- 146 │             int style = cell == CELL_X ? ACCENT : cell == CELL_O ? GOLD : A_DIM;
- 147 │             if (r == u->row && c == u->col) style = (style & ~A_DIM) | A_REVERSE;
- 148 │             label(u, 4+r, gx+c*CELL_WIDTH, style, last ? "[%s]" : " %s ",
- 149 │                   cell == CELL_X ? "X" : cell == CELL_O ? "O" : "·");
- 150 │         }
- 151 │     }
-
-// L152–164 · Dòng điều khiển đổi theo trạng thái xác nhận đầu hàng, trả lời hòa hay đang
-//   chơi.
- 152 │     if (u->confirming) {
- 153 │         label(u, 20, 1, DANGER, "Đầu hàng?");
- 154 │         button(u, 20, 15, CONFIRM, DANGER, "Xác nhận");
- 155 │         button(u, 20, 31, CANCEL, ACCENT, "Quay lại");
- 156 │     } else if (ctx->draw_offered_to_me) {
- 157 │         label(u, 20, 1, GOLD, "Đề nghị hòa");
- 158 │         button(u, 20, 15, AGREE, GOOD, "Đồng ý");
- 159 │         button(u, 20, 30, REFUSE, DANGER, "Từ chối");
- 160 │     } else {
- 161 │         if (ctx->draw_offered_by_me) label(u, 20, 1, GOLD, "Đã xin hòa");
- 162 │         else button(u, 20, 1, DRAW, ACCENT, "Xin hòa");
- 163 │         button(u, 20, 16, RESIGN, DANGER, "Đầu hàng");
- 164 │         label(u, 20, 32, A_DIM, "Chọn  %c%d", 'A'+u->col, u->row+1);
- 165 │     }
- 166 │ }
+ 125 │ /* Tô đỏ đồng hồ ở mười giây cuối của bên đang đi. */
+ 126 │ static void draw_clock(client_ctx_t *ctx, int x, char stone, int seconds) {
+ 127 │     bool active = ctx->clock.active == stone;
+ 128 │     int style = active ? (seconds <= 10 ? DANGER : GOOD) : A_NORMAL;
+ 129 │     label(ctx->ui, 19, x, style, "%c %c  %02d:%02d", active ? '>' : ' ', stone, seconds/60, seconds%60);
+ 130 │ }
 ```
 
 </details>
 
-#### M28.9 · `tui_draw()`
+#### M28.9 · `board()`
 
-[`src/client/tui/tui_draw.c:169–210`](../src/client/tui/tui_draw.c#L169-L210) · Dựng lại giao diện từ trạng thái. Khi nhỏ hơn 52 cột hoặc 23 hàng thì chỉ in yêu cầu tăng kích thước.
+[`src/client/tui/tui_draw.c:133–177`](../src/client/tui/tui_draw.c#L133-L177) · Tính gốc bàn trong terminal và lưu grid_x, grid_y. click dùng lại đúng hai giá trị này.
 
 <details>
-<summary>Đọc mã và giải thích dòng 169–210</summary>
+<summary>Đọc mã và giải thích dòng 133–177</summary>
 
 ```c
-// L169–178 · Dựng lại giao diện từ trạng thái. Khi nhỏ hơn 52 cột hoặc 23 hàng thì chỉ in yêu
+ 132 │ /* Vẽ bàn cờ, đánh dấu nước cuối và lưu gốc bàn để xác định ô bấm. */
+// L133–138 · Tính gốc bàn trong terminal và lưu grid_x, grid_y. click dùng lại đúng hai giá
+//   trị này.
+ 133 │ static void board(client_ctx_t *ctx) {
+ 134 │     struct tui *u = ctx->ui;
+ 135 │     int gx = (u->width - CARO_BOARD_SIZE * CELL_WIDTH) / 2 + 1;
+ 136 │     u->grid_y = u->top + 4;
+ 137 │     u->grid_x = u->left + gx;
+ 138 │     bool mine = ctx->current_turn == ctx->my_stone;
+
+// L139–145 · Hiển thị tên, quân, lượt và vị trí nước gần nhất theo tọa độ người đọc.
+ 139 │     label(u, 1, 1, A_BOLD, "#%u  %c %.14s   /   %c %.14s", ctx->current_game_id,
+ 140 │           ctx->my_stone == CELL_X ? 'X' : 'O', ctx->username,
+ 141 │           ctx->opp_stone == CELL_X ? 'X' : 'O', ctx->opponent_name);
+ 142 │     label(u, 2, 1, mine ? GOOD : GOLD, "%s", ctx->move_pending ? "Đang gửi…" :
+ 143 │           mine ? "Đến lượt bạn" : "Chờ đối thủ");
+ 144 │     if (ctx->last_seq) label(u, 2, 22, A_BOLD, "Nước %u   %c %c%d", ctx->last_seq,
+ 145 │         ctx->last_stone == CELL_X ? 'X' : 'O', 'A'+ctx->last_col, ctx->last_row+1);
+
+// L146–156 · Duyệt bàn, đánh dấu vị trí con trỏ và đặt ngoặc vuông quanh nước cuối.
+ 146 │     for (int c = 0; c < CARO_BOARD_SIZE; ++c)
+ 147 │         label(u, 3, gx+c*CELL_WIDTH, c == u->col ? ACCENT : A_DIM, " %c ", 'A'+c);
+ 148 │     for (int r = 0; r < CARO_BOARD_SIZE; ++r) {
+ 149 │         label(u, 4+r, gx-3, r == u->row ? ACCENT : A_DIM, "%2d", r+1);
+ 150 │         for (int c = 0; c < CARO_BOARD_SIZE; ++c) {
+ 151 │             bool last = r == ctx->last_row && c == ctx->last_col;
+ 152 │             caro_cell_t cell = ctx->board[r][c];
+ 153 │             int style = cell == CELL_X ? ACCENT : cell == CELL_O ? GOLD : A_DIM;
+ 154 │             if (r == u->row && c == u->col) style = (style & ~A_DIM) | A_REVERSE;
+ 155 │             label(u, 4+r, gx+c*CELL_WIDTH, style, last ? "[%s]" : " %s ",
+ 156 │                   cell == CELL_X ? "X" : cell == CELL_O ? "O" : "·");
+ 157 │         }
+ 158 │     }
+ 159 │     if (ctx->clock.active) {
+ 160 │         draw_clock(ctx, gx, 'X', ctx->clock.x_seconds);
+ 161 │         draw_clock(ctx, gx + 24, 'O', ctx->clock.o_seconds);
+ 162 │     }
+
+// L163–175 · Dòng điều khiển đổi theo trạng thái xác nhận đầu hàng, trả lời hòa hay đang
+//   chơi.
+ 163 │     if (u->confirming) {
+ 164 │         label(u, 20, 1, DANGER, "Đầu hàng?");
+ 165 │         button(u, 20, 15, CONFIRM, DANGER, "Xác nhận");
+ 166 │         button(u, 20, 31, CANCEL, ACCENT, "Quay lại");
+ 167 │     } else if (ctx->draw_offered_to_me) {
+ 168 │         label(u, 20, 1, GOLD, "Đề nghị hòa");
+ 169 │         button(u, 20, 15, AGREE, GOOD, "Đồng ý");
+ 170 │         button(u, 20, 30, REFUSE, DANGER, "Từ chối");
+ 171 │     } else {
+ 172 │         if (ctx->draw_offered_by_me) label(u, 20, 1, GOLD, "Đã xin hòa");
+ 173 │         else button(u, 20, 1, DRAW, ACCENT, "Xin hòa");
+ 174 │         button(u, 20, 16, RESIGN, DANGER, "Đầu hàng");
+ 175 │         label(u, 20, 32, A_DIM, "Chọn  %c%d", 'A'+u->col, u->row+1);
+ 176 │     }
+ 177 │ }
+```
+
+</details>
+
+#### M28.10 · `tui_draw()`
+
+[`src/client/tui/tui_draw.c:180–221`](../src/client/tui/tui_draw.c#L180-L221) · Dựng lại giao diện từ trạng thái. Khi nhỏ hơn 52 cột hoặc 23 hàng thì chỉ in yêu cầu tăng kích thước.
+
+<details>
+<summary>Đọc mã và giải thích dòng 180–221</summary>
+
+```c
+ 179 │ /* Căn giao diện theo kích thước terminal và vẽ lại màn hình hiện tại. */
+// L180–189 · Dựng lại giao diện từ trạng thái. Khi nhỏ hơn 52 cột hoặc 23 hàng thì chỉ in yêu
 //   cầu tăng kích thước.
- 168 │ /* Căn giao diện theo kích thước terminal và vẽ lại màn hình hiện tại. */
- 169 │ void tui_draw(client_ctx_t *ctx) {
- 170 │     struct tui *u = ctx->ui;
- 171 │     erase();
- 172 │     curs_set(0);
- 173 │     u->hit_count = 0;
- 174 │     u->small = COLS < UI_MIN_WIDTH || LINES < UI_HEIGHT;
- 175 │     if (u->small) {
- 176 │         mvaddnstr(0, 0, "Caro: resize to 52 x 23", COLS > 1 ? COLS-1 : 0);
- 177 │         refresh();
- 178 │         return;
- 179 │     }
+ 180 │ void tui_draw(client_ctx_t *ctx) {
+ 181 │     struct tui *u = ctx->ui;
+ 182 │     erase();
+ 183 │     curs_set(0);
+ 184 │     u->hit_count = 0;
+ 185 │     u->small = COLS < UI_MIN_WIDTH || LINES < UI_HEIGHT;
+ 186 │     if (u->small) {
+ 187 │         mvaddnstr(0, 0, "Caro: resize to 52 x 23", COLS > 1 ? COLS-1 : 0);
+ 188 │         refresh();
+ 189 │         return;
+ 190 │     }
 
-// L180–193 · Tính lề mới để căn giữa, chọn màn đăng nhập, bàn hoặc sảnh và vẽ thông báo.
- 180 │     u->width = COLS > 68 ? 68 : COLS;
- 181 │     u->top = (LINES - UI_HEIGHT) / 2;
- 182 │     u->left = (COLS - u->width) / 2;
- 183 │     label(u, 0, 1, ACCENT, "CARO  /  ONLINE");
- 184 │     label(u, 0, u->width - 24, A_BOLD, "%22.22s", ctx->logged_in ? ctx->username : "IT4062");
- 185 │     if (!ctx->logged_in) login(u);
- 186 │     else if (ctx->state == CLI_STATE_IN_GAME) board(ctx);
- 187 │     else lobby(ctx);
- 188 │     label(u, 21, 1, GOLD, "%s", ctx->notice);
- 189 │     if (ctx->state == CLI_STATE_IN_GAME)
- 190 │         label(u, 22, 1, A_DIM, "%s", u->mouse ? "Click ô hoặc dùng ↑ ↓ ← → và Enter   •   Tab" :
- 191 │               "↑ ↓ ← → chọn ô   •   Enter đặt quân   •   Tab");
- 192 │     else label(u, 22, 1, A_DIM, "%s", u->mouse ? "Click để chọn   •   Tab / Enter   •   Esc" :
- 193 │                "Tab chọn mục   •   Enter xác nhận   •   Esc");
+// L191–204 · Tính lề mới để căn giữa, chọn màn đăng nhập, bàn hoặc sảnh và vẽ thông báo.
+ 191 │     u->width = COLS > 68 ? 68 : COLS;
+ 192 │     u->top = (LINES - UI_HEIGHT) / 2;
+ 193 │     u->left = (COLS - u->width) / 2;
+ 194 │     label(u, 0, 1, ACCENT, "CARO  /  ONLINE");
+ 195 │     label(u, 0, u->width - 24, A_BOLD, "%22.22s", ctx->logged_in ? ctx->username : "IT4062");
+ 196 │     if (!ctx->logged_in) login(u);
+ 197 │     else if (ctx->state == CLI_STATE_IN_GAME) board(ctx);
+ 198 │     else lobby(ctx);
+ 199 │     label(u, 21, 1, GOLD, "%s", ctx->notice);
+ 200 │     if (ctx->state == CLI_STATE_IN_GAME)
+ 201 │         label(u, 22, 1, A_DIM, "%s", u->mouse ? "Click ô hoặc dùng ↑ ↓ ← → và Enter   •   Tab" :
+ 202 │               "↑ ↓ ← → chọn ô   •   Enter đặt quân   •   Tab");
+ 203 │     else label(u, 22, 1, A_DIM, "%s", u->mouse ? "Click để chọn   •   Tab / Enter   •   Esc" :
+ 204 │                "Tab chọn mục   •   Enter xác nhận   •   Esc");
 
-// L194–209 · Tìm lại focus sau khi các nút đã thay đổi, đặt con trỏ cho ô nhập và refresh màn
+// L205–220 · Tìm lại focus sau khi các nút đã thay đổi, đặt con trỏ cho ô nhập và refresh màn
 //   hình.
- 194 │     /* A message may remove a control while it has keyboard focus. */
- 195 │     bool found = false;
- 196 │     for (int i = 0; i < u->hit_count; ++i) {
- 197 │         struct hit *h = &u->hits[i];
- 198 │         if (h->action != u->focus) continue;
- 199 │         found = true;
- 200 │         const char *s = u->focus == PASSWORD ? u->pass : u->focus == USERNAME ? u->user :
- 201 │                         u->focus == LOG_ID ? u->log_id : NULL;
- 202 │         if (s) {
- 203 │             int pos = (int)strlen(s) + 1;
- 204 │             move(h->y, h->x + (pos < h->width ? pos : h->width-1));
- 205 │             curs_set(1);
- 206 │         }
- 207 │     }
- 208 │     if (!found) u->focus = NONE;
- 209 │     refresh();
- 210 │ }
+ 205 │     /* A message may remove a control while it has keyboard focus. */
+ 206 │     bool found = false;
+ 207 │     for (int i = 0; i < u->hit_count; ++i) {
+ 208 │         struct hit *h = &u->hits[i];
+ 209 │         if (h->action != u->focus) continue;
+ 210 │         found = true;
+ 211 │         const char *s = u->focus == PASSWORD ? u->pass : u->focus == USERNAME ? u->user :
+ 212 │                         u->focus == LOG_ID ? u->log_id : NULL;
+ 213 │         if (s) {
+ 214 │             int pos = (int)strlen(s) + 1;
+ 215 │             move(h->y, h->x + (pos < h->width ? pos : h->width-1));
+ 216 │             curs_set(1);
+ 217 │         }
+ 218 │     }
+ 219 │     if (!found) u->focus = NONE;
+ 220 │     refresh();
+ 221 │ }
 ```
 
 </details>
@@ -11554,9 +11721,9 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 <summary>Đọc mã và giải thích dòng 9–23</summary>
 
 ```c
+   8 │ /* So sánh hai chuỗi không phân biệt chữ hoa và chữ thường. */
 // L9–22 · So khớp tên không phân biệt hoa thường. Xử lý con trỏ NULL rồi chuẩn hóa từng ký
 //   tự.
-   8 │ /* So sánh hai chuỗi không phân biệt chữ hoa và chữ thường. */
    9 │ int client_strcasecmp(const char *a, const char *b) {
   10 │     if (a == b) return 0;
   11 │     if (!a) return -1;
@@ -11584,9 +11751,9 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 <summary>Đọc mã và giải thích dòng 26–73</summary>
 
 ```c
+  25 │ /* Giải thích mã lỗi của máy chủ trên giao diện đang dùng. */
 // L26–45 · TUI dịch mã lỗi sang thông báo tiếng Việt. Một số mã dùng thêm chuỗi lý do để phân
 //   biệt tình huống.
-  25 │ /* Giải thích mã lỗi của máy chủ trên giao diện đang dùng. */
   26 │ static void client_display_error(client_ctx_t *ctx, int code, const char *err_msg) {
   27 │     if (ctx->ui) {
   28 │         const char *message = err_msg;
@@ -11649,8 +11816,8 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 <summary>Đọc mã và giải thích dòng 76–108</summary>
 
 ```c
-// L76–91 · Đọc số người trong ONLINE_LIST và xử lý danh sách trống.
   75 │ /* In tên và trạng thái của người đang trực tuyến trên CLI. */
+// L76–91 · Đọc số người trong ONLINE_LIST và xử lý danh sách trống.
   76 │ static void client_display_online_list(const protocol_msg_t *msg) {
   77 │     int count = 0;
   78 │     if (msg->token_count > 2) {
@@ -11691,15 +11858,15 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
 
 #### M32.4 · `client_display_server_message()`
 
-[`src/client/events/events.c:111–295`](../src/client/events/events.c#L111-L295) · Điểm nhận một payload từ read_server. Nếu parser từ chối, CLI có thể in chuỗi thô rồi bỏ qua.
+[`src/client/events/events.c:111–306`](../src/client/events/events.c#L111-L306) · Điểm nhận một payload từ read_server. Nếu parser từ chối, CLI có thể in chuỗi thô rồi bỏ qua.
 
 <details>
-<summary>Đọc mã và giải thích dòng 111–295</summary>
+<summary>Đọc mã và giải thích dòng 111–306</summary>
 
 ```c
+ 110 │ /* Phân tích phản hồi máy chủ và cập nhật trạng thái máy khách. */
 // L111–116 · Điểm nhận một payload từ read_server. Nếu parser từ chối, CLI có thể in chuỗi
 //   thô rồi bỏ qua.
- 110 │ /* Phân tích phản hồi máy chủ và cập nhật trạng thái máy khách. */
  111 │ void client_display_server_message(client_ctx_t *ctx, const char *payload, size_t len) {
  112 │     protocol_msg_t msg;
  113 │     int parse_res = protocol_parse_msg(payload, len, &msg);
@@ -11708,199 +11875,210 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
  116 │         return;
  117 │     }
 
-// L119–126 · Khi có TUI, cập nhật phần hiển thị trước khi switch chung thay đổi trạng thái.
+// L119–137 · Khi có TUI, cập nhật phần hiển thị trước khi switch chung thay đổi trạng thái.
 //   PONG được nhận ở đây.
  119 │ #ifdef CARO_TUI
- 120 │     if (ctx->ui) tui_event(ctx, &msg);
- 121 │ #endif
- 122 │     switch (msg.cmd) {
- 123 │         case CMD_PONG: {
- 124 │             const char *echo_str = (msg.token_count > 1) ? msg.tokens[1] : "";
- 125 │             client_notice(ctx, "\n[SERVER] PONG: %s\n", echo_str);
- 126 │             break;
- 127 │         }
+ 120 │     if (ctx->ui) {
+ 121 │         if (msg.cmd == CMD_GAME_START) ctx->clock = (client_clock_t){0};
+ 122 │         if (msg.cmd == CMD_CLOCK && ctx->state == CLI_STATE_IN_GAME &&
+ 123 │             msg.game_id == ctx->current_game_id)
+ 124 │             client_clock_sync(&ctx->clock, &msg);
+ 125 │         tui_event(ctx, &msg);
+ 126 │     }
+ 127 │ #endif
+ 128 │     switch (msg.cmd) {
+ 129 │         case CMD_CLOCK:
+ 130 │             if (!ctx->ui && msg.game_id == ctx->current_game_id && msg.data.clock.active != '-')
+ 131 │                 printf("[CLOCK] X: %us | O: %us | turn: %c\n", (msg.data.clock.x_ms + 999) / 1000,
+ 132 │                        (msg.data.clock.o_ms + 999) / 1000, msg.data.clock.active);
+ 133 │             break;
+ 134 │         case CMD_PONG: {
+ 135 │             const char *echo_str = (msg.token_count > 1) ? msg.tokens[1] : "";
+ 136 │             client_notice(ctx, "\n[SERVER] PONG: %s\n", echo_str);
+ 137 │             break;
+ 138 │         }
 
-// L129–142 · Phân biệt lỗi có tham chiếu với dạng ngắn, lấy mã và lời mô tả.
- 129 │         case CMD_ERR: {
- 130 │             int code = 0;
- 131 │             const char *err_text = "";
- 132 │             if (msg.token_count >= 4) {
- 133 │                 code = atoi(msg.tokens[2]);
- 134 │                 err_text = msg.tokens[3];
- 135 │             } else if (msg.token_count == 3) {
- 136 │                 code = atoi(msg.tokens[1]);
- 137 │                 err_text = msg.tokens[2];
- 138 │             } else if (msg.token_count == 2) {
- 139 │                 code = atoi(msg.tokens[1]);
- 140 │             }
- 142 │             client_display_error(ctx, code, err_text);
+// L140–153 · Phân biệt lỗi có tham chiếu với dạng ngắn, lấy mã và lời mô tả.
+ 140 │         case CMD_ERR: {
+ 141 │             int code = 0;
+ 142 │             const char *err_text = "";
+ 143 │             if (msg.token_count >= 4) {
+ 144 │                 code = atoi(msg.tokens[2]);
+ 145 │                 err_text = msg.tokens[3];
+ 146 │             } else if (msg.token_count == 3) {
+ 147 │                 code = atoi(msg.tokens[1]);
+ 148 │                 err_text = msg.tokens[2];
+ 149 │             } else if (msg.token_count == 2) {
+ 150 │                 code = atoi(msg.tokens[1]);
+ 151 │             }
+ 153 │             client_display_error(ctx, code, err_text);
 
-// L143–146 · Nếu lỗi phù hợp ván đang chờ, gỡ move_pending để cho phép thao tác tiếp.
- 143 │             if (ctx->move_pending && (!msg.request_id || msg.request_id == ctx->current_game_id))
- 144 │                 ctx->move_pending = false;
- 146 │             /* Reset invite state on invite error / timeout / server DB error */
+// L154–157 · Nếu lỗi phù hợp ván đang chờ, gỡ move_pending để cho phép thao tác tiếp.
+ 154 │             if (ctx->move_pending && (!msg.request_id || msg.request_id == ctx->current_game_id))
+ 155 │                 ctx->move_pending = false;
+ 157 │             /* Reset invite state on invite error / timeout / server DB error */
 
-// L147–155 · Giải phóng trạng thái lời mời cho các lỗi liên quan, xóa ID đang chờ.
- 147 │             if (ctx->state == CLI_STATE_IN_INVITE &&
- 148 │                 (code == ERR_DATABASE || code == ERR_INTERNAL_SERVER ||
- 149 │                  !ctx->pending_invite_id || !msg.request_id || msg.request_id == ctx->pending_invite_id)) {
- 150 │                 if (code == ERR_INVITE_EXPIRED || code == ERR_INVITE_INVALID ||
- 151 │                     code == ERR_USER_BUSY || code == ERR_USER_NOT_FOUND ||
- 152 │                     code == ERR_DATABASE || code == ERR_INTERNAL_SERVER) {
- 153 │                     ctx->state = ctx->logged_in ? CLI_STATE_IN_LOBBY : CLI_STATE_UNAUTHENTICATED;
- 154 │                     ctx->pending_invite_id = 0;
- 155 │                     ctx->pending_user[0] = '\0';
- 156 │                 }
- 157 │             }
+// L158–166 · Giải phóng trạng thái lời mời cho các lỗi liên quan, xóa ID đang chờ.
+ 158 │             if (ctx->state == CLI_STATE_IN_INVITE &&
+ 159 │                 (code == ERR_DATABASE || code == ERR_INTERNAL_SERVER ||
+ 160 │                  !ctx->pending_invite_id || !msg.request_id || msg.request_id == ctx->pending_invite_id)) {
+ 161 │                 if (code == ERR_INVITE_EXPIRED || code == ERR_INVITE_INVALID ||
+ 162 │                     code == ERR_USER_BUSY || code == ERR_USER_NOT_FOUND ||
+ 163 │                     code == ERR_DATABASE || code == ERR_INTERNAL_SERVER) {
+ 164 │                     ctx->state = ctx->logged_in ? CLI_STATE_IN_LOBBY : CLI_STATE_UNAUTHENTICATED;
+ 165 │                     ctx->pending_invite_id = 0;
+ 166 │                     ctx->pending_user[0] = '\0';
+ 167 │                 }
+ 168 │             }
 
-// L158–168 · Dọn dấu lệnh chờ và truy vấn CLI có tham chiếu tương ứng.
- 158 │             if (ctx->last_pending_cmd != CMD_UNKNOWN) {
- 159 │                 ctx->last_pending_cmd = CMD_UNKNOWN;
- 160 │             }
- 161 │             if (ctx->lb_active && (msg.request_id == 0 || msg.request_id == ctx->lb_req_id)) {
- 162 │                 ctx->lb_active = false;
- 163 │             }
- 164 │             if (ctx->glog_active && (msg.request_id == 0 || msg.request_id == ctx->glog_req_id)) {
- 165 │                 ctx->glog_active = false;
- 166 │             }
- 167 │             fflush(stdout);
- 168 │             break;
- 169 │         }
+// L169–179 · Dọn dấu lệnh chờ và truy vấn CLI có tham chiếu tương ứng.
+ 169 │             if (ctx->last_pending_cmd != CMD_UNKNOWN) {
+ 170 │                 ctx->last_pending_cmd = CMD_UNKNOWN;
+ 171 │             }
+ 172 │             if (ctx->lb_active && (msg.request_id == 0 || msg.request_id == ctx->lb_req_id)) {
+ 173 │                 ctx->lb_active = false;
+ 174 │             }
+ 175 │             if (ctx->glog_active && (msg.request_id == 0 || msg.request_id == ctx->glog_req_id)) {
+ 176 │                 ctx->glog_active = false;
+ 177 │             }
+ 178 │             fflush(stdout);
+ 179 │             break;
+ 180 │         }
 
-// L171–175 · Phân loại OK dựa vào last_pending_cmd. Thiết kế này phù hợp với thao tác chờ
+// L182–186 · Phân loại OK dựa vào last_pending_cmd. Thiết kế này phù hợp với thao tác chờ
 //   xong từng lệnh.
- 171 │         case CMD_OK: {
- 172 │             const char *req_id_str = (msg.token_count > 1) ? msg.tokens[1] : "0";
- 173 │             uint32_t req_id = (uint32_t)strtoul(req_id_str, NULL, 10);
- 175 │             /* 1. Login OK: OK\t<req_id>\t<user_id>\t<points>\t<wins>\t<draws>\t<losses>\n */
+ 182 │         case CMD_OK: {
+ 183 │             const char *req_id_str = (msg.token_count > 1) ? msg.tokens[1] : "0";
+ 184 │             uint32_t req_id = (uint32_t)strtoul(req_id_str, NULL, 10);
+ 186 │             /* 1. Login OK: OK\t<req_id>\t<user_id>\t<points>\t<wins>\t<draws>\t<losses>\n */
 
-// L176–199 · LOGIN thành công lưu ID, tên, điểm và thành tích, chuyển sang sảnh.
- 176 │             if (ctx->last_pending_cmd == CMD_LOGIN && msg.token_count >= 6) {
- 177 │                 ctx->logged_in = true;
- 178 │                 ctx->state = CLI_STATE_IN_LOBBY;
- 179 │                 ctx->user_id = (uint32_t)strtoul(msg.tokens[2], NULL, 10);
- 180 │                 if (ctx->pending_username[0] != '\0') {
- 181 │                     memcpy(ctx->username, ctx->pending_username, sizeof(ctx->username));
- 182 │                     ctx->username[sizeof(ctx->username) - 1] = '\0';
- 183 │                     ctx->pending_username[0] = '\0';
- 184 │                 }
- 185 │                 ctx->points = atoi(msg.tokens[3]);
- 186 │                 ctx->wins = atoi(msg.tokens[4]);
- 187 │                 ctx->draws = atoi(msg.tokens[5]);
- 188 │                 ctx->losses = (msg.token_count > 6) ? atoi(msg.tokens[6]) : 0;
- 189 │                 ctx->last_pending_cmd = CMD_UNKNOWN;
- 190 │                 if (ctx->ui) break;
- 192 │                 printf("\n======================================================================\n");
- 193 │                 printf("  [+] LOGIN SUCCESSFUL! Welcome, %s (UID: %u)\n", ctx->username, ctx->user_id);
- 194 │                 printf("  [STATS] Points: %d | Wins: %d | Draws: %d | Losses: %d\n",
- 195 │                        ctx->points, ctx->wins, ctx->draws, ctx->losses);
- 196 │                 printf("  Type 'online' to view players, or 'challenge <user>' to play Caro!\n");
- 197 │                 printf("======================================================================\n\n");
- 198 │             }
- 199 │             /* 2. Register OK: OK\t<req_id>\t<user_id>\t<username>\n */
+// L187–210 · LOGIN thành công lưu ID, tên, điểm và thành tích, chuyển sang sảnh.
+ 187 │             if (ctx->last_pending_cmd == CMD_LOGIN && msg.token_count >= 6) {
+ 188 │                 ctx->logged_in = true;
+ 189 │                 ctx->state = CLI_STATE_IN_LOBBY;
+ 190 │                 ctx->user_id = (uint32_t)strtoul(msg.tokens[2], NULL, 10);
+ 191 │                 if (ctx->pending_username[0] != '\0') {
+ 192 │                     memcpy(ctx->username, ctx->pending_username, sizeof(ctx->username));
+ 193 │                     ctx->username[sizeof(ctx->username) - 1] = '\0';
+ 194 │                     ctx->pending_username[0] = '\0';
+ 195 │                 }
+ 196 │                 ctx->points = atoi(msg.tokens[3]);
+ 197 │                 ctx->wins = atoi(msg.tokens[4]);
+ 198 │                 ctx->draws = atoi(msg.tokens[5]);
+ 199 │                 ctx->losses = (msg.token_count > 6) ? atoi(msg.tokens[6]) : 0;
+ 200 │                 ctx->last_pending_cmd = CMD_UNKNOWN;
+ 201 │                 if (ctx->ui) break;
+ 203 │                 printf("\n======================================================================\n");
+ 204 │                 printf("  [+] LOGIN SUCCESSFUL! Welcome, %s (UID: %u)\n", ctx->username, ctx->user_id);
+ 205 │                 printf("  [STATS] Points: %d | Wins: %d | Draws: %d | Losses: %d\n",
+ 206 │                        ctx->points, ctx->wins, ctx->draws, ctx->losses);
+ 207 │                 printf("  Type 'online' to view players, or 'challenge <user>' to play Caro!\n");
+ 208 │                 printf("======================================================================\n\n");
+ 209 │             }
+ 210 │             /* 2. Register OK: OK\t<req_id>\t<user_id>\t<username>\n */
 
-// L200–215 · REGISTER thành công hiển thị thông báo để người chơi thực hiện LOGIN riêng.
- 200 │             else if (ctx->last_pending_cmd == CMD_REGISTER && msg.token_count >= 4) {
- 201 │                 uint32_t uid = (uint32_t)strtoul(msg.tokens[2], NULL, 10);
- 202 │                 const char *uname = msg.tokens[3];
- 203 │                 ctx->last_pending_cmd = CMD_UNKNOWN;
- 204 │                 if (ctx->ui) {
- 205 │                     client_notice(ctx, "Đã tạo tài khoản. Chọn Đăng nhập để vào sảnh.");
- 206 │                     break;
- 207 │                 }
- 209 │                 printf("\n======================================================================\n");
- 210 │                 printf("  [+] REGISTRATION SUCCESSFUL!\n");
- 211 │                 printf("  Account '%s' created with User ID #%u.\n", uname, uid);
- 212 │                 printf("  You can now log in using: login %s <password>\n", uname);
- 213 │                 printf("======================================================================\n\n");
- 214 │             }
- 215 │             /* 3. Challenge OK (sent to challenger upon dispatching invite) */
+// L211–226 · REGISTER thành công hiển thị thông báo để người chơi thực hiện LOGIN riêng.
+ 211 │             else if (ctx->last_pending_cmd == CMD_REGISTER && msg.token_count >= 4) {
+ 212 │                 uint32_t uid = (uint32_t)strtoul(msg.tokens[2], NULL, 10);
+ 213 │                 const char *uname = msg.tokens[3];
+ 214 │                 ctx->last_pending_cmd = CMD_UNKNOWN;
+ 215 │                 if (ctx->ui) {
+ 216 │                     client_notice(ctx, "Đã tạo tài khoản. Chọn Đăng nhập để vào sảnh.");
+ 217 │                     break;
+ 218 │                 }
+ 220 │                 printf("\n======================================================================\n");
+ 221 │                 printf("  [+] REGISTRATION SUCCESSFUL!\n");
+ 222 │                 printf("  Account '%s' created with User ID #%u.\n", uname, uid);
+ 223 │                 printf("  You can now log in using: login %s <password>\n", uname);
+ 224 │                 printf("======================================================================\n\n");
+ 225 │             }
+ 226 │             /* 3. Challenge OK (sent to challenger upon dispatching invite) */
 
-// L216–228 · OK của CHALLENGE chuyển sang trạng thái đợi đối phương. OK khác được in theo ID.
- 216 │             else if (ctx->last_pending_cmd == CMD_CHALLENGE) {
- 217 │                 ctx->state = CLI_STATE_IN_INVITE;
- 218 │                 ctx->last_pending_cmd = CMD_UNKNOWN;
- 219 │                 if (ctx->ui) break;
- 221 │                 printf("\n[*] Challenge invitation dispatched to '%s'. Waiting for response (30s timeout)...\n",
- 222 │                        ctx->pending_user);
- 223 │             }
- 224 │             /* 4. Generic OK */
- 225 │             else {
- 226 │                 if (!ctx->ui) printf("\n[SERVER] OK (request_id=%u)\n", req_id);
- 227 │             }
- 228 │             break;
- 229 │         }
+// L227–239 · OK của CHALLENGE chuyển sang trạng thái đợi đối phương. OK khác được in theo ID.
+ 227 │             else if (ctx->last_pending_cmd == CMD_CHALLENGE) {
+ 228 │                 ctx->state = CLI_STATE_IN_INVITE;
+ 229 │                 ctx->last_pending_cmd = CMD_UNKNOWN;
+ 230 │                 if (ctx->ui) break;
+ 232 │                 printf("\n[*] Challenge invitation dispatched to '%s'. Waiting for response (30s timeout)...\n",
+ 233 │                        ctx->pending_user);
+ 234 │             }
+ 235 │             /* 4. Generic OK */
+ 236 │             else {
+ 237 │                 if (!ctx->ui) printf("\n[SERVER] OK (request_id=%u)\n", req_id);
+ 238 │             }
+ 239 │             break;
+ 240 │         }
 
-// L231–240 · Chỉ CHALLENGE_END trùng ID lời mời đang nhận mới được xóa nó và đưa về sảnh.
- 231 │         case CMD_CHALLENGE_END:
- 232 │             if (ctx->state == CLI_STATE_IN_INVITE && ctx->pending_invite_id == msg.request_id) {
- 233 │                 ctx->pending_invite_id = 0;
- 234 │                 ctx->pending_user[0] = '\0';
- 235 │                 ctx->state = CLI_STATE_IN_LOBBY;
- 236 │                 bool expired = !strcmp(msg.tokens[2], "EXPIRED");
- 237 │                 if (ctx->ui) client_notice(ctx, "%s", expired ? "Lời mời đã hết hạn." : "Người mời đã thoát.");
- 238 │                 else printf("\n[*] Invitation %s. Back in lobby.\n", expired ? "expired" : "cancelled");
- 239 │             }
- 240 │             break;
+// L242–251 · Chỉ CHALLENGE_END trùng ID lời mời đang nhận mới được xóa nó và đưa về sảnh.
+ 242 │         case CMD_CHALLENGE_END:
+ 243 │             if (ctx->state == CLI_STATE_IN_INVITE && ctx->pending_invite_id == msg.request_id) {
+ 244 │                 ctx->pending_invite_id = 0;
+ 245 │                 ctx->pending_user[0] = '\0';
+ 246 │                 ctx->state = CLI_STATE_IN_LOBBY;
+ 247 │                 bool expired = !strcmp(msg.tokens[2], "EXPIRED");
+ 248 │                 if (ctx->ui) client_notice(ctx, "%s", expired ? "Lời mời đã hết hạn." : "Người mời đã thoát.");
+ 249 │                 else printf("\n[*] Invitation %s. Back in lobby.\n", expired ? "expired" : "cancelled");
+ 250 │             }
+ 251 │             break;
 
-// L242–264 · Lưu invite_id và tên đối thủ khi có CHALLENGE_REQ. Chuẩn bị nút xác nhận nếu
+// L253–275 · Lưu invite_id và tên đối thủ khi có CHALLENGE_REQ. Chuẩn bị nút xác nhận nếu
 //   không đang chơi.
- 242 │         case CMD_CHALLENGE_REQ: {
- 243 │             if (msg.token_count >= 4) {
- 244 │                 uint32_t inv_id = (uint32_t)strtoul(msg.tokens[1], NULL, 10);
- 245 │                 const char *challenger_uid = msg.tokens[2];
- 246 │                 const char *challenger_name = msg.tokens[3];
- 248 │                 ctx->pending_invite_id = inv_id;
- 249 │                 strncpy(ctx->pending_user, challenger_name, sizeof(ctx->pending_user) - 1);
- 250 │                 ctx->pending_user[sizeof(ctx->pending_user) - 1] = '\0';
- 251 │                 if (ctx->state != CLI_STATE_IN_GAME) {
- 252 │                     ctx->state = CLI_STATE_IN_INVITE;
- 253 │                 }
- 254 │                 if (ctx->ui) break;
- 256 │                 printf("\n======================================================================\n");
- 257 │                 printf("  [!] INCOMING CHALLENGE: Player '%s' (UID #%s) has challenged you!\n",
- 258 │                        challenger_name, challenger_uid);
- 259 │                 printf("      Invite ID: %u (Expires in 30 seconds)\n", inv_id);
- 260 │                 printf("      -> Type 'accept' (or 'accept %u') to accept and play\n", inv_id);
- 261 │                 printf("      -> Type 'decline' (or 'decline %u') to decline\n", inv_id);
- 262 │                 printf("======================================================================\n\n");
- 263 │             }
- 264 │             break;
- 265 │         }
+ 253 │         case CMD_CHALLENGE_REQ: {
+ 254 │             if (msg.token_count >= 4) {
+ 255 │                 uint32_t inv_id = (uint32_t)strtoul(msg.tokens[1], NULL, 10);
+ 256 │                 const char *challenger_uid = msg.tokens[2];
+ 257 │                 const char *challenger_name = msg.tokens[3];
+ 259 │                 ctx->pending_invite_id = inv_id;
+ 260 │                 strncpy(ctx->pending_user, challenger_name, sizeof(ctx->pending_user) - 1);
+ 261 │                 ctx->pending_user[sizeof(ctx->pending_user) - 1] = '\0';
+ 262 │                 if (ctx->state != CLI_STATE_IN_GAME) {
+ 263 │                     ctx->state = CLI_STATE_IN_INVITE;
+ 264 │                 }
+ 265 │                 if (ctx->ui) break;
+ 267 │                 printf("\n======================================================================\n");
+ 268 │                 printf("  [!] INCOMING CHALLENGE: Player '%s' (UID #%s) has challenged you!\n",
+ 269 │                        challenger_name, challenger_uid);
+ 270 │                 printf("      Invite ID: %u (Expires in 30 seconds)\n", inv_id);
+ 271 │                 printf("      -> Type 'accept' (or 'accept %u') to accept and play\n", inv_id);
+ 272 │                 printf("      -> Type 'decline' (or 'decline %u') to decline\n", inv_id);
+ 273 │                 printf("======================================================================\n\n");
+ 274 │             }
+ 275 │             break;
+ 276 │         }
 
-// L267–277 · Các sự kiện của trận chuyển đến client_match_event, danh sách online có nhánh
+// L278–288 · Các sự kiện của trận chuyển đến client_match_event, danh sách online có nhánh
 //   CLI riêng.
- 267 │         case CMD_GAME_START:
- 268 │         case CMD_MOVE_ACK:
- 269 │         case CMD_MOVE_BROADCAST:
- 270 │         case CMD_OFFER_DRAW:
- 271 │         case CMD_DRAW_RESP:
- 272 │         case CMD_GAME_OVER:
- 273 │             client_match_event(ctx, &msg);
- 274 │             break;
- 275 │         case CMD_ONLINE_LIST: {
- 276 │             if (!ctx->ui) client_display_online_list(&msg);
- 277 │             break;
- 278 │         }
-
-// L280–294 · CLI nhận các khung xếp hạng, lịch sử. STATS_UPDATE đi qua logic cập nhật chung
-//   cả với TUI.
- 280 │         case CMD_LEADERBOARD_HDR:
- 281 │         case CMD_LEADERBOARD_ROW:
- 282 │         case CMD_LEADERBOARD_END:
- 283 │         case CMD_GAME_LOG_HDR:
- 284 │         case CMD_GAME_LOG_MOVE:
- 285 │         case CMD_GAME_LOG_END:
- 286 │         case CMD_STATS_UPDATE:
- 287 │             if (!ctx->ui || msg.cmd == CMD_STATS_UPDATE) client_query_event(ctx, &msg);
+ 278 │         case CMD_GAME_START:
+ 279 │         case CMD_MOVE_ACK:
+ 280 │         case CMD_MOVE_BROADCAST:
+ 281 │         case CMD_OFFER_DRAW:
+ 282 │         case CMD_DRAW_RESP:
+ 283 │         case CMD_GAME_OVER:
+ 284 │             client_match_event(ctx, &msg);
+ 285 │             break;
+ 286 │         case CMD_ONLINE_LIST: {
+ 287 │             if (!ctx->ui) client_display_online_list(&msg);
  288 │             break;
- 289 │         default: {
- 290 │             if (!ctx->ui) printf("\n[SERVER] %s\n", msg.raw_payload);
- 291 │             break;
- 292 │         }
- 293 │     }
- 294 │     fflush(stdout);
- 295 │ }
+ 289 │         }
+
+// L291–305 · CLI nhận các khung xếp hạng, lịch sử. STATS_UPDATE đi qua logic cập nhật chung
+//   cả với TUI.
+ 291 │         case CMD_LEADERBOARD_HDR:
+ 292 │         case CMD_LEADERBOARD_ROW:
+ 293 │         case CMD_LEADERBOARD_END:
+ 294 │         case CMD_GAME_LOG_HDR:
+ 295 │         case CMD_GAME_LOG_MOVE:
+ 296 │         case CMD_GAME_LOG_END:
+ 297 │         case CMD_STATS_UPDATE:
+ 298 │             if (!ctx->ui || msg.cmd == CMD_STATS_UPDATE) client_query_event(ctx, &msg);
+ 299 │             break;
+ 300 │         default: {
+ 301 │             if (!ctx->ui) printf("\n[SERVER] %s\n", msg.raw_payload);
+ 302 │             break;
+ 303 │         }
+ 304 │     }
+ 305 │     fflush(stdout);
+ 306 │ }
 ```
 
 </details>
@@ -14444,6 +14622,1438 @@ Chọn mã M để đến phần giải thích ngay trong tài liệu. Chọn đ
  174 │     sha256_hash(data, len, digest);
  175 │     return sha256_to_hex(digest, out_hex, max_out);
  176 │ }
+```
+
+</details>
+
+[↑ Bảng tệp](#caro-phan-12) · [↑ Mục lục](#caro-muc-luc)
+
+<a id="caro-m44" name="caro-m44"></a>
+
+### M44. Quỹ giờ của từng ván và thời hạn poll
+
+[`src/server/game/match_clock.c`](../src/server/game/match_clock.c) · 9 hàm · [Về bảng tra cứu](#caro-phan-12)
+
+<details>
+<summary>Khai báo ngoài hàm và thư viện của src/server/game/match_clock.c</summary>
+
+```c
+   1 │ /* Đồng hồ tính trên server bằng CLOCK_MONOTONIC. Không tạo luồng riêng cho mỗi ván. */
+   2 │ #include "server_internal.h"
+```
+
+</details>
+
+#### M44.1 · `ticking()`
+
+[`src/server/game/match_clock.c:5–9`](../src/server/game/match_clock.c#L5-L9) · Chỉ đếm giờ khi bàn cờ đang nhận nước đi.
+
+<details>
+<summary>Đọc mã và giải thích dòng 5–9</summary>
+
+```c
+   4 │ /* Chỉ đếm giờ khi bàn cờ đang nhận nước đi. */
+   5 │ static bool ticking(const game_slot_t *s) {
+   6 │     return s && s->active && !s->pending_create && !s->settled &&
+   7 │            !s->pending_move && !s->pending_settle && s->pending_disconnect_idx < 0 &&
+   8 │            s->game.status == GAME_STATUS_IN_PROGRESS;
+   9 │ }
+```
+
+</details>
+
+#### M44.2 · `remaining()`
+
+[`src/server/game/match_clock.c:12–15`](../src/server/game/match_clock.c#L12-L15) · Tính quỹ còn lại của bên đang đi tại thời điểm now.
+
+<details>
+<summary>Đọc mã và giải thích dòng 12–15</summary>
+
+```c
+  11 │ /* Tính quỹ còn lại của bên đang đi tại thời điểm now. */
+  12 │ static int64_t remaining(const game_slot_t *s, int64_t now) {
+  13 │     uint32_t bank = s->game.current_turn == CELL_X ? s->x_ms : s->o_ms;
+  14 │     return (int64_t)bank - (now - s->turn_since_ms);
+  15 │ }
+```
+
+</details>
+
+#### M44.3 · `publish()`
+
+[`src/server/game/match_clock.c:18–26`](../src/server/game/match_clock.c#L18-L26) · Chỉ gửi mốc thời gian khi đổi trạng thái; client tự vẽ các giây ở giữa.
+
+<details>
+<summary>Đọc mã và giải thích dòng 18–26</summary>
+
+```c
+  17 │ /* Chỉ gửi mốc thời gian khi đổi trạng thái; client tự vẽ các giây ở giữa. */
+  18 │ static void publish(server_t *srv, const game_slot_t *s, char active) {
+  19 │     char payload[80];
+  20 │     snprintf(payload, sizeof(payload), "CLOCK\t%u\t%u\t%u\t%c\n",
+  21 │              s->game.game_id, s->x_ms, s->o_ms, active);
+  22 │     if (server_client_alive(srv, s->player_x_idx, s->player_x_gen))
+  23 │         server_send_payload_str(srv, s->player_x_idx, payload);
+  24 │     if (server_client_alive(srv, s->player_o_idx, s->player_o_gen))
+  25 │         server_send_payload_str(srv, s->player_o_idx, payload);
+  26 │ }
+```
+
+</details>
+
+#### M44.4 · `clock_start()`
+
+[`src/server/game/match_clock.c:29–32`](../src/server/game/match_clock.c#L29-L32) · Cấp quỹ bằng nhau cho X và O khi bắt đầu ván.
+
+<details>
+<summary>Đọc mã và giải thích dòng 29–32</summary>
+
+```c
+  28 │ /* Cấp quỹ bằng nhau cho X và O khi bắt đầu ván. */
+  29 │ void clock_start(server_t *srv, game_slot_t *s) {
+  30 │     s->x_ms = s->o_ms = srv->player_time_ms;
+  31 │     clock_resume(srv, s);
+  32 │ }
+```
+
+</details>
+
+#### M44.5 · `clock_resume()`
+
+[`src/server/game/match_clock.c:35–38`](../src/server/game/match_clock.c#L35-L38) · Đặt mốc đầu lượt và đồng bộ hai máy chơi.
+
+<details>
+<summary>Đọc mã và giải thích dòng 35–38</summary>
+
+```c
+  34 │ /* Đặt mốc đầu lượt và đồng bộ hai máy chơi. */
+  35 │ void clock_resume(server_t *srv, game_slot_t *s) {
+  36 │     s->turn_since_ms = server_current_time_ms();
+  37 │     publish(srv, s, s->game.current_turn == CELL_X ? 'X' : 'O');
+  38 │ }
+```
+
+</details>
+
+#### M44.6 · `clock_pause()`
+
+[`src/server/game/match_clock.c:41–46`](../src/server/game/match_clock.c#L41-L46) · Đóng băng quỹ khi chờ ghi nước đi hoặc chờ xử lý mất kết nối.
+
+<details>
+<summary>Đọc mã và giải thích dòng 41–46</summary>
+
+```c
+  40 │ /* Đóng băng quỹ khi chờ ghi nước đi hoặc chờ xử lý mất kết nối. */
+  41 │ void clock_pause(server_t *srv, game_slot_t *s, int64_t now) {
+  42 │     int64_t left = remaining(s, now);
+  43 │     uint32_t *bank = s->game.current_turn == CELL_X ? &s->x_ms : &s->o_ms;
+  44 │     *bank = left > 0 ? (uint32_t)left : 0;
+  45 │     publish(srv, s, '-');
+  46 │ }
+```
+
+</details>
+
+#### M44.7 · `clock_expired()`
+
+[`src/server/game/match_clock.c:49–59`](../src/server/game/match_clock.c#L49-L59) · Xử thua khi hết giờ và hạn chế tần suất thử lại nếu SQLite bận.
+
+<details>
+<summary>Đọc mã và giải thích dòng 49–59</summary>
+
+```c
+  48 │ /* Xử thua khi hết giờ và hạn chế tần suất thử lại nếu SQLite bận. */
+  49 │ bool clock_expired(server_t *srv, game_slot_t *s, int64_t now) {
+  50 │     if (!ticking(s) || remaining(s, now) > 0) return false;
+  51 │     /* Khi SQLite bận, ván vẫn hết giờ. Không nhận thêm nước đi trong lúc thử lại. */
+  52 │     if (now < s->timeout_retry_ms) return true;
+  53 │     bool x_lost = s->game.current_turn == CELL_X;
+  54 │     int loser = x_lost ? s->player_x_idx : s->player_o_idx;
+  55 │     int winner = x_lost ? s->player_o_idx : s->player_x_idx;
+  56 │     s->timeout_retry_ms = now + 500;
+  57 │     game_manager_conclude(srv, s->game.game_id, "WIN", "TIMEOUT", winner, loser, false);
+  58 │     return true;
+  59 │ }
+```
+
+</details>
+
+#### M44.8 · `clock_poll_timeout()`
+
+[`src/server/game/match_clock.c:62–71`](../src/server/game/match_clock.c#L62-L71) · poll() phải thức dậy kể cả khi cả hai người chơi đều không gửi dữ liệu.
+
+<details>
+<summary>Đọc mã và giải thích dòng 62–71</summary>
+
+```c
+  61 │ /* poll() phải thức dậy kể cả khi cả hai người chơi đều không gửi dữ liệu. */
+  62 │ int clock_poll_timeout(server_t *srv, int max_wait) {
+  63 │     int64_t now = server_current_time_ms();
+  64 │     for (int i = 0; i < CARO_MAX_GAMES && max_wait > 0; i++) {
+  65 │         game_slot_t *s = &srv->games[i];
+  66 │         if (!ticking(s)) continue;
+  67 │         int64_t delay = s->timeout_retry_ms > now ? s->timeout_retry_ms - now : remaining(s, now);
+  68 │         if (delay < max_wait) max_wait = delay <= 0 ? 0 : (int)delay;
+  69 │     }
+  70 │     return max_wait;
+  71 │ }
+```
+
+</details>
+
+#### M44.9 · `clock_check_all()`
+
+[`src/server/game/match_clock.c:74–78`](../src/server/game/match_clock.c#L74-L78) · Kiểm tra hạn của mọi ván sau khi poll thức dậy.
+
+<details>
+<summary>Đọc mã và giải thích dòng 74–78</summary>
+
+```c
+  73 │ /* Kiểm tra hạn của mọi ván sau khi poll thức dậy. */
+  74 │ void clock_check_all(server_t *srv) {
+  75 │     int64_t now = server_current_time_ms();
+  76 │     for (int i = 0; i < CARO_MAX_GAMES; i++)
+  77 │         clock_expired(srv, &srv->games[i], now);
+  78 │ }
+```
+
+</details>
+
+[↑ Bảng tệp](#caro-phan-12) · [↑ Mục lục](#caro-muc-luc)
+
+<a id="caro-m45" name="caro-m45"></a>
+
+### M45. Nội suy quỹ giờ từ bản tin CLOCK
+
+[`src/client/clock.c`](../src/client/clock.c) · 4 hàm · [Về bảng tra cứu](#caro-phan-12)
+
+<details>
+<summary>Khai báo ngoài hàm và thư viện của src/client/clock.c</summary>
+
+```c
+   1 │ /* Các giao diện chỉ hiển thị giờ, kết quả ván do server quyết định. */
+   2 │ #include "client_internal.h"
+   3 │ #include <time.h>
+```
+
+</details>
+
+#### M45.1 · `now_ms()`
+
+[`src/client/clock.c:6–10`](../src/client/clock.c#L6-L10) · Lấy mốc thời gian đơn điệu của máy khách theo mili giây.
+
+<details>
+<summary>Đọc mã và giải thích dòng 6–10</summary>
+
+```c
+   5 │ /* Lấy mốc thời gian đơn điệu của máy khách theo mili giây. */
+   6 │ static int64_t now_ms(void) {
+   7 │     struct timespec t;
+   8 │     clock_gettime(CLOCK_MONOTONIC, &t);
+   9 │     return (int64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000;
+  10 │ }
+```
+
+</details>
+
+#### M45.2 · `seconds_left()`
+
+[`src/client/clock.c:13–15`](../src/client/clock.c#L13-L15) · Làm tròn lên và không hiển thị thời gian âm.
+
+<details>
+<summary>Đọc mã và giải thích dòng 13–15</summary>
+
+```c
+  12 │ /* Làm tròn lên và không hiển thị thời gian âm. */
+  13 │ static int seconds_left(uint32_t bank, int64_t elapsed) {
+  14 │     return elapsed >= bank ? 0 : (int)((bank - elapsed + 999) / 1000);
+  15 │ }
+```
+
+</details>
+
+#### M45.3 · `client_clock_tick()`
+
+[`src/client/clock.c:18–27`](../src/client/clock.c#L18-L27) · Cập nhật số giây hiển thị từ mốc CLOCK gần nhất.
+
+<details>
+<summary>Đọc mã và giải thích dòng 18–27</summary>
+
+```c
+  17 │ /* Cập nhật số giây hiển thị từ mốc CLOCK gần nhất. */
+  18 │ bool client_clock_tick(client_clock_t *c) {
+  19 │     if (!c->active) return false;
+  20 │     int64_t elapsed = now_ms() - c->synced_ms;
+  21 │     int x = seconds_left(c->x_ms, c->active == 'X' ? elapsed : 0);
+  22 │     int o = seconds_left(c->o_ms, c->active == 'O' ? elapsed : 0);
+  23 │     if (x == c->x_seconds && o == c->o_seconds) return false;
+  24 │     c->x_seconds = x;
+  25 │     c->o_seconds = o;
+  26 │     return true;
+  27 │ }
+```
+
+</details>
+
+#### M45.4 · `client_clock_sync()`
+
+[`src/client/clock.c:30–36`](../src/client/clock.c#L30-L36) · Thay mốc cũ bằng quỹ giờ server gửi sau mỗi lần đổi trạng thái.
+
+<details>
+<summary>Đọc mã và giải thích dòng 30–36</summary>
+
+```c
+  29 │ /* Thay mốc cũ bằng quỹ giờ server gửi sau mỗi lần đổi trạng thái. */
+  30 │ void client_clock_sync(client_clock_t *c, const protocol_msg_t *msg) {
+  31 │     c->x_ms = msg->data.clock.x_ms;
+  32 │     c->o_ms = msg->data.clock.o_ms;
+  33 │     c->active = msg->data.clock.active;
+  34 │     c->synced_ms = now_ms();
+  35 │     client_clock_tick(c);
+  36 │ }
+```
+
+</details>
+
+[↑ Bảng tệp](#caro-phan-12) · [↑ Mục lục](#caro-muc-luc)
+
+<a id="caro-m46" name="caro-m46"></a>
+
+### M46. Cấu hình terminal ANSI và khôi phục khi thoát
+
+[`src/client/ansi/tui_terminal.c`](../src/client/ansi/tui_terminal.c) · 5 hàm · [Về bảng tra cứu](#caro-phan-12)
+
+<details>
+<summary>Khai báo ngoài hàm và thư viện của src/client/ansi/tui_terminal.c</summary>
+
+```c
+   1 │ /* Cấu hình terminal Linux/WSL. Tự quay về CLI khi đọc stdin từ pipe. */
+   2 │ #include "tui_draw.h"
+   3 │ #include <stdio.h>
+   4 │ #include <stdlib.h>
+   5 │ #include <string.h>
+   6 │ #include <errno.h>
+   7 │ #include <signal.h>
+   8 │ #include <sys/ioctl.h>
+   9 │ #include <termios.h>
+  10 │ #include <unistd.h>
+  12 │ static struct termios saved;
+  13 │ static bool enabled;
+```
+
+</details>
+
+#### M46.1 · `restore()`
+
+[`src/client/ansi/tui_terminal.c:16–22`](../src/client/ansi/tui_terminal.c#L16-L22) · Trả terminal về cấu hình ban đầu.
+
+<details>
+<summary>Đọc mã và giải thích dòng 16–22</summary>
+
+```c
+  15 │ /* Trả terminal về cấu hình ban đầu. */
+  16 │ static void restore(void) {
+  17 │     if (!enabled) return;
+  18 │     enabled = false;
+  19 │     tcsetattr(STDIN_FILENO, TCSANOW, &saved);
+  20 │     fputs("\033[?1006l\033[?1000l\033[0m\033[?25h\033[?1049l", stdout);
+  21 │     fflush(stdout);
+  22 │ }
+```
+
+</details>
+
+#### M46.2 · `tui_start()`
+
+[`src/client/ansi/tui_terminal.c:25–50`](../src/client/ansi/tui_terminal.c#L25-L50) · Bật chế độ nhập trực tiếp và báo chuột SGR.
+
+<details>
+<summary>Đọc mã và giải thích dòng 25–50</summary>
+
+```c
+  24 │ /* Bật chế độ nhập trực tiếp và báo chuột SGR. */
+  25 │ bool tui_start(client_ctx_t *ctx) {
+  26 │     if (!isatty(STDIN_FILENO) || !isatty(STDOUT_FILENO) || tcgetattr(STDIN_FILENO, &saved) < 0) {
+  27 │         fputs("--tui needs an interactive terminal (Linux or WSL).\n", stderr);
+  28 │         return false;
+  29 │     }
+  30 │     struct termios raw = saved;
+  31 │     raw.c_lflag &= ~(ICANON | ECHO | IEXTEN);
+  32 │     raw.c_iflag &= ~(IXON | ICRNL);
+  33 │     raw.c_cc[VMIN] = 1;
+  34 │     raw.c_cc[VTIME] = 0;
+  35 │     raw.c_cc[VSUSP] = _POSIX_VDISABLE;
+  36 │     if (tcsetattr(STDIN_FILENO, TCSANOW, &raw) < 0) return false;
+  37 │     enabled = true;
+  38 │     atexit(restore);
+  39 │     signal(SIGHUP, client_request_stop);
+  40 │     signal(SIGQUIT, client_request_stop);
+  41 │     ctx->ui = calloc(1, sizeof(*ctx->ui));
+  42 │     if (!ctx->ui) {
+  43 │         restore();
+  44 │         return false;
+  45 │     }
+  46 │     ctx->ui->dirty = true;
+  47 │     /* Màn hình riêng, ẩn con trỏ, báo nhấn/nhả chuột ở định dạng SGR. */
+  48 │     fputs("\033[?1049h\033[?25l\033[?1000h\033[?1006h", stdout);
+  49 │     return true;
+  50 │ }
+```
+
+</details>
+
+#### M46.3 · `tui_end()`
+
+[`src/client/ansi/tui_terminal.c:53–57`](../src/client/ansi/tui_terminal.c#L53-L57) · Khôi phục terminal và giải phóng giao diện.
+
+<details>
+<summary>Đọc mã và giải thích dòng 53–57</summary>
+
+```c
+  52 │ /* Khôi phục terminal và giải phóng giao diện. */
+  53 │ void tui_end(client_ctx_t *ctx) {
+  54 │     restore();
+  55 │     free(ctx->ui);
+  56 │     ctx->ui = NULL;
+  57 │ }
+```
+
+</details>
+
+#### M46.4 · `tui_refresh()`
+
+[`src/client/ansi/tui_terminal.c:60–82`](../src/client/ansi/tui_terminal.c#L60-L82) · Cập nhật đồng hồ và vẽ lại khi kích thước thay đổi.
+
+<details>
+<summary>Đọc mã và giải thích dòng 60–82</summary>
+
+```c
+  59 │ /* Cập nhật đồng hồ và vẽ lại khi kích thước thay đổi. */
+  60 │ static void tui_refresh(client_ctx_t *ctx) {
+  61 │     terminal_ui_t *ui = ctx->ui;
+  62 │     struct winsize size;
+  63 │     if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &size) == 0 &&
+  64 │         (ui->cols != size.ws_col || ui->rows != size.ws_row)) {
+  65 │         ui->cols = size.ws_col;
+  66 │         ui->rows = size.ws_row;
+  67 │         fputs("\033[0m\033[2J", stdout);
+  68 │         ui->dirty = true;
+  69 │     }
+  70 │     if (ctx->state == CLI_STATE_IN_GAME && client_clock_tick(&ctx->clock)) {
+  71 │         if (!ctx->clock.x_seconds || !ctx->clock.o_seconds) ui->dirty = true;
+  72 │         if (!ui->dirty && !ui->small && !ui->quit) {
+  73 │             draw_clocks(ctx);
+  74 │             fflush(stdout);
+  75 │         }
+  76 │     }
+  77 │     if (ui->dirty && !ui->quit) {
+  78 │         tui_draw(ctx);
+  79 │         fflush(stdout);
+  80 │         ui->dirty = false;
+  81 │     }
+  82 │ }
+```
+
+</details>
+
+#### M46.5 · `tui_step()`
+
+[`src/client/ansi/tui_terminal.c:85–97`](../src/client/ansi/tui_terminal.c#L85-L97) · Chỉ gọi read khi poll báo có dữ liệu nhập.
+
+<details>
+<summary>Đọc mã và giải thích dòng 85–97</summary>
+
+```c
+  84 │ /* Chỉ gọi read khi poll báo có dữ liệu nhập. */
+  85 │ void tui_step(client_ctx_t *ctx, bool readable, bool redraw, bool *running) {
+  86 │     if (redraw) ctx->ui->dirty = true;
+  87 │     tui_refresh(ctx);
+  88 │     if (readable) {
+  89 │         char input[512];
+  90 │         ssize_t n = read(STDIN_FILENO, input, sizeof(input));
+  91 │         if (n < 0 && errno == EINTR) return;
+  92 │         if (n <= 0) { *running = false; return; }
+  93 │         tui_input(ctx, input, (size_t)n);
+  94 │         tui_refresh(ctx);
+  95 │     }
+  96 │     if (ctx->ui->quit) *running = false;
+  97 │ }
+```
+
+</details>
+
+[↑ Bảng tệp](#caro-phan-12) · [↑ Mục lục](#caro-muc-luc)
+
+<a id="caro-m47" name="caro-m47"></a>
+
+### M47. Ghép các chuỗi phím và tọa độ SGR
+
+[`src/client/ansi/tui_input.c`](../src/client/ansi/tui_input.c) · 3 hàm · [Về bảng tra cứu](#caro-phan-12)
+
+<details>
+<summary>Khai báo ngoài hàm và thư viện của src/client/ansi/tui_input.c</summary>
+
+```c
+   1 │ /* Một lần read() có thể nhận nửa chuỗi SGR, nhiều phím, hoặc cả nhấn lẫn nhả. */
+   2 │ #include "tui.h"
+   3 │ #include <stdio.h>
+```
+
+</details>
+
+#### M47.1 · `click()`
+
+[`src/client/ansi/tui_input.c:6–25`](../src/client/ansi/tui_input.c#L6-L25) · Đổi tọa độ chuột thành ô cờ hoặc nút bấm.
+
+<details>
+<summary>Đọc mã và giải thích dòng 6–25</summary>
+
+```c
+   5 │ /* Đổi tọa độ chuột thành ô cờ hoặc nút bấm. */
+   6 │ static void click(client_ctx_t *ctx, int column, int line) {
+   7 │     terminal_ui_t *ui = ctx->ui;
+   8 │     if (ui->small) return;
+   9 │     int x = column - ui->left, y = line - ui->top;
+  10 │     if (ctx->state == CLI_STATE_IN_GAME && !ui->confirm &&
+  11 │         x >= GRID_X && x < GRID_X + CARO_BOARD_SIZE * CELL_WIDTH &&
+  12 │         y >= GRID_Y && y < GRID_Y + CARO_BOARD_SIZE) {
+  13 │         ui->col = (x - GRID_X) / CELL_WIDTH;
+  14 │         ui->row = y - GRID_Y;
+  15 │         tui_place(ctx);
+  16 │         return;
+  17 │     }
+  18 │     for (int i = 0; i < ui->count; i++) {
+  19 │         const hit_t *h = &ui->targets[i];
+  20 │         if (y == h->y && x >= h->x && x < h->x + h->width) {
+  21 │             tui_action(ctx, h->action, h->index);
+  22 │             return;
+  23 │         }
+  24 │     }
+  25 │ }
+```
+
+</details>
+
+#### M47.2 · `escape_sequence()`
+
+[`src/client/ansi/tui_input.c:28–45`](../src/client/ansi/tui_input.c#L28-L45) · Giải mã chuỗi điều khiển của chuột và phím mũi tên.
+
+<details>
+<summary>Đọc mã và giải thích dòng 28–45</summary>
+
+```c
+  27 │ /* Giải mã chuỗi điều khiển của chuột và phím mũi tên. */
+  28 │ static void escape_sequence(client_ctx_t *ctx) {
+  29 │     const char *s = ctx->ui->escape;
+  30 │     if (s[1] != '[') return;
+  31 │     if (s[2] == '<') {
+  32 │         unsigned button, col, row;
+  33 │         char type;
+  34 │         if (sscanf(s + 3, "%5u;%5u;%5u%c", &button, &col, &row, &type) == 4 &&
+  35 │             button == 0 && type == 'M' && col && row)
+  36 │             click(ctx, (int)col, (int)row);
+  37 │     } else {
+  38 │         switch (s[2]) {
+  39 │             case 'A': tui_key(ctx, KEY_UP); break;
+  40 │             case 'B': tui_key(ctx, KEY_DOWN); break;
+  41 │             case 'C': tui_key(ctx, KEY_RIGHT); break;
+  42 │             case 'D': tui_key(ctx, KEY_LEFT); break;
+  43 │         }
+  44 │     }
+  45 │ }
+```
+
+</details>
+
+#### M47.3 · `tui_input()`
+
+[`src/client/ansi/tui_input.c:48–68`](../src/client/ansi/tui_input.c#L48-L68) · Ghép chuỗi điều khiển qua nhiều lần đọc.
+
+<details>
+<summary>Đọc mã và giải thích dòng 48–68</summary>
+
+```c
+  47 │ /* Ghép chuỗi điều khiển qua nhiều lần đọc. */
+  48 │ void tui_input(client_ctx_t *ctx, const char *bytes, size_t len) {
+  49 │     terminal_ui_t *ui = ctx->ui;
+  50 │     for (size_t i = 0; i < len && !ui->quit; i++) {
+  51 │         unsigned char c = (unsigned char)bytes[i];
+  52 │         if (c == 27) {
+  53 │             ui->escape[0] = (char)c;
+  54 │             ui->esc_len = 1;
+  55 │         } else if (!ui->esc_len) {
+  56 │             tui_key(ctx, c);
+  57 │         } else if (ui->esc_len == sizeof(ui->escape) - 1 || (ui->esc_len == 1 && c != '[')) {
+  58 │             ui->esc_len = 0;
+  59 │         } else {
+  60 │             ui->escape[ui->esc_len++] = (char)c;
+  61 │             if (ui->esc_len > 2 && c >= 0x40 && c <= 0x7e) {
+  62 │                 ui->escape[ui->esc_len] = 0;
+  63 │                 escape_sequence(ctx);
+  64 │                 ui->esc_len = 0;
+  65 │             }
+  66 │         }
+  67 │     }
+  68 │ }
+```
+
+</details>
+
+[↑ Bảng tệp](#caro-phan-12) · [↑ Mục lục](#caro-muc-luc)
+
+<a id="caro-m48" name="caro-m48"></a>
+
+### M48. Phím tắt và thao tác trên giao diện ANSI
+
+[`src/client/ansi/tui_actions.c`](../src/client/ansi/tui_actions.c) · 7 hàm · [Về bảng tra cứu](#caro-phan-12)
+
+<details>
+<summary>Khai báo ngoài hàm và thư viện của src/client/ansi/tui_actions.c</summary>
+
+```c
+   1 │ /* Nút và phím tắt gọi chung lệnh với CLI. Click bàn cờ gửi tọa độ đã ánh xạ. */
+   2 │ #include "tui.h"
+   3 │ #include <stdio.h>
+   4 │ #include <string.h>
+```
+
+</details>
+
+#### M48.1 · `command()`
+
+[`src/client/ansi/tui_actions.c:7–13`](../src/client/ansi/tui_actions.c#L7-L13) · Chuyển thao tác thành lệnh dùng chung với CLI.
+
+<details>
+<summary>Đọc mã và giải thích dòng 7–13</summary>
+
+```c
+   6 │ /* Chuyển thao tác thành lệnh dùng chung với CLI. */
+   7 │ static void command(client_ctx_t *ctx, const char *text) {
+   8 │     char line[160];
+   9 │     bool running = true;
+  10 │     snprintf(line, sizeof(line), "%s", text);
+  11 │     client_dispatch_user_input(ctx, line, &running);
+  12 │     if (!running) ctx->ui->quit = true;
+  13 │ }
+```
+
+</details>
+
+#### M48.2 · `tui_place()`
+
+[`src/client/ansi/tui_actions.c:16–30`](../src/client/ansi/tui_actions.c#L16-L30) · Kiểm tra ô và gửi nước đi của người chơi.
+
+<details>
+<summary>Đọc mã và giải thích dòng 16–30</summary>
+
+```c
+  15 │ /* Kiểm tra ô và gửi nước đi của người chơi. */
+  16 │ void tui_place(client_ctx_t *ctx) {
+  17 │     terminal_ui_t *ui = ctx->ui;
+  18 │     if (ctx->state != CLI_STATE_IN_GAME || ui->confirm || ui->move_sent) return;
+  19 │     if (ctx->current_turn != ctx->my_stone) {
+  20 │         tui_note(ui, "Chờ đối thủ đi quân.");
+  21 │     } else if (ctx->board[ui->row][ui->col] != CELL_EMPTY) {
+  22 │         tui_note(ui, "Ô này đã có quân.");
+  23 │     } else {
+  24 │         char coords[24];
+  25 │         snprintf(coords, sizeof(coords), "%d %d", ui->row, ui->col);
+  26 │         client_move(ctx, coords);
+  27 │         ui->move_sent = ctx->move_pending;
+  28 │         tui_note(ui, ui->move_sent ? "Đang xác nhận nước đi..." : "Không gửi được nước đi.");
+  29 │     }
+  30 │ }
+```
+
+</details>
+
+#### M48.3 · `credentials()`
+
+[`src/client/ansi/tui_actions.c:33–44`](../src/client/ansi/tui_actions.c#L33-L44) · Gửi thông tin đăng ký hoặc đăng nhập.
+
+<details>
+<summary>Đọc mã và giải thích dòng 33–44</summary>
+
+```c
+  32 │ /* Gửi thông tin đăng ký hoặc đăng nhập. */
+  33 │ static void credentials(client_ctx_t *ctx, bool login) {
+  34 │     terminal_ui_t *ui = ctx->ui;
+  35 │     if (ctx->logged_in || ctx->last_pending_cmd != CMD_UNKNOWN) return;
+  36 │     if (!ui->name[0] || !ui->password[0]) {
+  37 │         ui->password_focus = ui->name[0] != 0;
+  38 │         tui_note(ui, "Nhập tên và mật khẩu trước.");
+  39 │         return;
+  40 │     }
+  41 │     char line[128];
+  42 │     snprintf(line, sizeof(line), "%s %s %s", login ? "login" : "register", ui->name, ui->password);
+  43 │     command(ctx, line);
+  44 │ }
+```
+
+</details>
+
+#### M48.4 · `select_player()`
+
+[`src/client/ansi/tui_actions.c:47–52`](../src/client/ansi/tui_actions.c#L47-L52) · Đặt con trỏ vào trang chứa người chơi đã chọn.
+
+<details>
+<summary>Đọc mã và giải thích dòng 47–52</summary>
+
+```c
+  46 │ /* Đặt con trỏ vào trang chứa người chơi đã chọn. */
+  47 │ static void select_player(terminal_ui_t *ui, int index) {
+  48 │     if (index < 0) index = 0;
+  49 │     if (index >= ui->players_count && ui->players_count) index = ui->players_count - 1;
+  50 │     ui->selected = ui->players_count ? index : 0;
+  51 │     ui->page = ui->selected / PAGE_SIZE;
+  52 │ }
+```
+
+</details>
+
+#### M48.5 · `tui_action()`
+
+[`src/client/ansi/tui_actions.c:55–111`](../src/client/ansi/tui_actions.c#L55-L111) · Xử lý thao tác bấm nút theo màn hình hiện tại.
+
+<details>
+<summary>Đọc mã và giải thích dòng 55–111</summary>
+
+```c
+  54 │ /* Xử lý thao tác bấm nút theo màn hình hiện tại. */
+  55 │ void tui_action(client_ctx_t *ctx, action_t action, int index) {
+  56 │     terminal_ui_t *ui = ctx->ui;
+  57 │     ui->dirty = true;
+  58 │     if (action == A_EXIT && ctx->state != CLI_STATE_IN_GAME) {
+  59 │         ui->quit = true;
+  60 │         return;
+  61 │     }
+  62 │     if (action == A_BACK) {
+  63 │         ui->ranking = ui->result = false;
+  64 │         tui_note(ui, "");
+  65 │         return;
+  66 │     }
+  67 │     if (!ctx->logged_in) {
+  68 │         switch (action) {
+  69 │             case A_NAME: ui->password_focus = false; break;
+  70 │             case A_PASSWORD: ui->password_focus = true; break;
+  71 │             case A_LOGIN: credentials(ctx, true); break;
+  72 │             case A_REGISTER: credentials(ctx, false); break;
+  73 │             default: break;
+  74 │         }
+  75 │     } else if (ctx->state == CLI_STATE_IN_GAME) {
+  76 │         switch (action) {
+  77 │             case A_DRAW: command(ctx, "draw"); break;
+  78 │             case A_DRAW_YES: command(ctx, "accept_draw"); break;
+  79 │             case A_DRAW_NO: command(ctx, "decline_draw"); break;
+  80 │             case A_RESIGN: ui->confirm = true; break;
+  81 │             case A_CANCEL: ui->confirm = false; break;
+  82 │             case A_CONFIRM:
+  83 │                 if (ui->confirm) command(ctx, "resign");
+  84 │                 ui->confirm = false;
+  85 │                 break;
+  86 │             default: break;
+  87 │         }
+  88 │     } else if (ctx->state == CLI_STATE_IN_INVITE && ctx->pending_invite_id) {
+  89 │         if (action == A_ACCEPT) command(ctx, "accept");
+  90 │         if (action == A_DECLINE) command(ctx, "decline");
+  91 │     } else if (ctx->state == CLI_STATE_IN_LOBBY && !ui->result && !ui->ranking) {
+  92 │         switch (action) {
+  93 │             case A_REFRESH: command(ctx, "online"); break;
+  94 │             case A_RANK:
+  95 │                 ui->ranking = true;
+  96 │                 ui->leaders_count = 0;
+  97 │                 command(ctx, "rank 10");
+  98 │                 break;
+  99 │             case A_PREV: select_player(ui, (ui->page - 1) * PAGE_SIZE); break;
+ 100 │             case A_NEXT: select_player(ui, (ui->page + 1) * PAGE_SIZE); break;
+ 101 │             case A_CHALLENGE:
+ 102 │                 if (index >= 0 && index < ui->players_count && ctx->last_pending_cmd == CMD_UNKNOWN) {
+ 103 │                     char line[64];
+ 104 │                     snprintf(line, sizeof(line), "challenge %s", ui->players[index]);
+ 105 │                     command(ctx, line);
+ 106 │                 }
+ 107 │                 break;
+ 108 │             default: break;
+ 109 │         }
+ 110 │     }
+ 111 │ }
+```
+
+</details>
+
+#### M48.6 · `edit_field()`
+
+[`src/client/ansi/tui_actions.c:114–130`](../src/client/ansi/tui_actions.c#L114-L130) · Sửa ô tên đăng nhập hoặc mật khẩu.
+
+<details>
+<summary>Đọc mã và giải thích dòng 114–130</summary>
+
+```c
+ 113 │ /* Sửa ô tên đăng nhập hoặc mật khẩu. */
+ 114 │ static void edit_field(client_ctx_t *ctx, int key) {
+ 115 │     terminal_ui_t *ui = ctx->ui;
+ 116 │     if (ctx->last_pending_cmd != CMD_UNKNOWN) return;
+ 117 │     char *field = ui->password_focus ? ui->password : ui->name;
+ 118 │     size_t n = strlen(field);
+ 119 │     size_t limit = ui->password_focus ? sizeof(ui->password) : sizeof(ui->name);
+ 120 │     if (key == '\t') ui->password_focus = !ui->password_focus;
+ 121 │     else if (key == '\r' || key == '\n') {
+ 122 │         if (!ui->password_focus) ui->password_focus = true;
+ 123 │         else credentials(ctx, true);
+ 124 │     } else if (key == 127 || key == 8) {
+ 125 │         if (n) field[n - 1] = 0;
+ 126 │     } else if (key >= 33 && key <= 126 && n + 1 < limit) {
+ 127 │         field[n] = (char)key;
+ 128 │         field[n + 1] = 0;
+ 129 │     }
+ 130 │ }
+```
+
+</details>
+
+#### M48.7 · `tui_key()`
+
+[`src/client/ansi/tui_actions.c:133–165`](../src/client/ansi/tui_actions.c#L133-L165) · Xử lý phím tắt theo trạng thái của người chơi.
+
+<details>
+<summary>Đọc mã và giải thích dòng 133–165</summary>
+
+```c
+ 132 │ /* Xử lý phím tắt theo trạng thái của người chơi. */
+ 133 │ void tui_key(client_ctx_t *ctx, int key) {
+ 134 │     terminal_ui_t *ui = ctx->ui;
+ 135 │     bool enter = key == '\r' || key == '\n';
+ 136 │     ui->dirty = true;
+ 137 │     if (key == 4) { ui->quit = true; return; }
+ 138 │     if (ui->small) return;
+ 139 │     if (!ctx->logged_in) {
+ 140 │         edit_field(ctx, key);
+ 141 │     } else if (ui->result || ui->ranking) {
+ 142 │         if (enter || key == 'b') tui_action(ctx, A_BACK, 0);
+ 143 │     } else if (ctx->state == CLI_STATE_IN_GAME) {
+ 144 │         if (ui->confirm) {
+ 145 │             if (key == 'y') tui_action(ctx, A_CONFIRM, 0);
+ 146 │             else if (key == 'n') tui_action(ctx, A_CANCEL, 0);
+ 147 │         } else if (key == KEY_UP && ui->row > 0) ui->row--;
+ 148 │         else if (key == KEY_DOWN && ui->row < CARO_BOARD_SIZE - 1) ui->row++;
+ 149 │         else if (key == KEY_LEFT && ui->col > 0) ui->col--;
+ 150 │         else if (key == KEY_RIGHT && ui->col < CARO_BOARD_SIZE - 1) ui->col++;
+ 151 │         else if (enter || key == ' ') tui_place(ctx);
+ 152 │         else if (key == 'r') tui_action(ctx, A_RESIGN, 0);
+ 153 │         else if (key == 'd') tui_action(ctx, A_DRAW, 0);
+ 154 │         else if (ctx->draw_offered_to_me && (key == 'y' || key == 'n'))
+ 155 │             tui_action(ctx, key == 'y' ? A_DRAW_YES : A_DRAW_NO, 0);
+ 156 │     } else if (key == 'q') ui->quit = true;
+ 157 │     else if (ctx->state == CLI_STATE_IN_INVITE) {
+ 158 │         if (key == 'y' || enter) tui_action(ctx, A_ACCEPT, 0);
+ 159 │         if (key == 'n') tui_action(ctx, A_DECLINE, 0);
+ 160 │     } else if (key == KEY_DOWN) select_player(ui, ui->selected + 1);
+ 161 │     else if (key == KEY_UP) select_player(ui, ui->selected - 1);
+ 162 │     else if (enter) tui_action(ctx, A_CHALLENGE, ui->selected);
+ 163 │     else if (key == 't') tui_action(ctx, A_RANK, 0);
+ 164 │     else if (key == 'f') tui_action(ctx, A_REFRESH, 0);
+ 165 │ }
+```
+
+</details>
+
+[↑ Bảng tệp](#caro-phan-12) · [↑ Mục lục](#caro-muc-luc)
+
+<a id="caro-m49" name="caro-m49"></a>
+
+### M49. Hiển thị sự kiện của server trên giao diện ANSI
+
+[`src/client/ansi/tui_events.c`](../src/client/ansi/tui_events.c) · 5 hàm · [Về bảng tra cứu](#caro-phan-12)
+
+<details>
+<summary>Khai báo ngoài hàm và thư viện của src/client/ansi/tui_events.c</summary>
+
+```c
+   1 │ /* Dữ liệu riêng của giao diện. Trạng thái phiên và bàn cờ vẫn do events.c xử lý. */
+   2 │ #include "tui.h"
+   3 │ #include <stdio.h>
+   4 │ #include <string.h>
+```
+
+</details>
+
+#### M49.1 · `tui_note()`
+
+[`src/client/ansi/tui_events.c:7–10`](../src/client/ansi/tui_events.c#L7-L10) · Lưu thông báo và đánh dấu cần vẽ lại.
+
+<details>
+<summary>Đọc mã và giải thích dòng 7–10</summary>
+
+```c
+   6 │ /* Lưu thông báo và đánh dấu cần vẽ lại. */
+   7 │ void tui_note(terminal_ui_t *ui, const char *text) {
+   8 │     snprintf(ui->hint, sizeof(ui->hint), "%s", text);
+   9 │     ui->dirty = true;
+  10 │ }
+```
+
+</details>
+
+#### M49.2 · `tui_notice()`
+
+[`src/client/ansi/tui_events.c:13–15`](../src/client/ansi/tui_events.c#L13-L15) · Chuyển thông báo chung đến giao diện ANSI.
+
+<details>
+<summary>Đọc mã và giải thích dòng 13–15</summary>
+
+```c
+  12 │ /* Chuyển thông báo chung đến giao diện ANSI. */
+  13 │ void tui_notice(client_ctx_t *ctx, const char *text) {
+  14 │     tui_note(ctx->ui, text);
+  15 │ }
+```
+
+</details>
+
+#### M49.3 · `online()`
+
+[`src/client/ansi/tui_events.c:18–41`](../src/client/ansi/tui_events.c#L18-L41) · Cập nhật danh sách người có thể mời.
+
+<details>
+<summary>Đọc mã và giải thích dòng 18–41</summary>
+
+```c
+  17 │ /* Cập nhật danh sách người có thể mời. */
+  18 │ static void online(client_ctx_t *ctx, const protocol_msg_t *m) {
+  19 │     terminal_ui_t *ui = ctx->ui;
+  20 │     ui->players_count = 0;
+  21 │     for (int i = 3; i < m->token_count && ui->players_count < 64; i++) {
+  22 │         const char *name = m->tokens[i], *state = strrchr(name, ':');
+  23 │         if (!state || strcmp(state, ":LOBBY")) continue;
+  24 │         size_t n = (size_t)(state - name);
+  25 │         if (!n || n >= sizeof(ui->players[0])) continue;
+  26 │         char user[32];
+  27 │         memcpy(user, name, n);
+  28 │         user[n] = 0;
+  29 │         if (!client_strcasecmp(user, ctx->username)) {
+  30 │             if (ctx->state == CLI_STATE_IN_INVITE && ctx->pending_invite_id) {
+  31 │                 ctx->pending_invite_id = 0;
+  32 │                 ctx->state = CLI_STATE_IN_LOBBY;
+  33 │                 tui_note(ui, "Lời mời không còn hiệu lực.");
+  34 │             }
+  35 │             continue;
+  36 │         }
+  37 │         strcpy(ui->players[ui->players_count++], user);
+  38 │     }
+  39 │     if (ui->selected >= ui->players_count) ui->selected = 0;
+  40 │     ui->page = ui->selected / PAGE_SIZE;
+  41 │ }
+```
+
+</details>
+
+#### M49.4 · `finish()`
+
+[`src/client/ansi/tui_events.c:44–64`](../src/client/ansi/tui_events.c#L44-L64) · Hiện kết quả và dừng đồng hồ sau khi nhận GAME_OVER.
+
+<details>
+<summary>Đọc mã và giải thích dòng 44–64</summary>
+
+```c
+  43 │ /* Hiện kết quả và dừng đồng hồ sau khi nhận GAME_OVER. */
+  44 │ static void finish(client_ctx_t *ctx, const protocol_msg_t *m) {
+  45 │     terminal_ui_t *ui = ctx->ui;
+  46 │     if (m->token_count < 5 || m->game_id != ui->game_id) return;
+  47 │     bool won = !client_strcasecmp(m->tokens[3], ctx->username);
+  48 │     const char *title = !strcmp(m->tokens[2], "DRAW") ? "HÒA" :
+  49 │                         !strcmp(m->tokens[2], "ABORTED") ? "ĐÃ HỦY" : won ? "BẠN THẮNG" : "BẠN THUA";
+  50 │     const char *reason = m->tokens[4];
+  51 │     if (!strcmp(reason, "TIMEOUT")) {
+  52 │         if (ctx->current_turn == CELL_X) ctx->clock.x_seconds = 0;
+  53 │         else ctx->clock.o_seconds = 0;
+  54 │         reason = won ? "Đối thủ hết giờ" : "Bạn đã hết giờ";
+  55 │     } else if (!strcmp(reason, "RESIGNATION")) reason = "Đầu hàng";
+  56 │     else if (!strcmp(reason, "FIVE_IN_A_ROW")) reason = "Năm quân liên tiếp";
+  57 │     else if (!strcmp(reason, "DISCONNECT")) reason = "Mất kết nối";
+  58 │     else if (!strcmp(reason, "MUTUAL_AGREEMENT")) reason = "Hai bên đồng ý";
+  59 │     else if (!strcmp(reason, "BOARD_FULL")) reason = "Bàn cờ đã đầy";
+  60 │     snprintf(ui->hint, sizeof(ui->hint), "%s  /  %.80s", title, reason);
+  61 │     ui->result = true;
+  62 │     ui->confirm = false;
+  63 │     ctx->clock.active = '-';
+  64 │ }
+```
+
+</details>
+
+#### M49.5 · `tui_event()`
+
+[`src/client/ansi/tui_events.c:67–111`](../src/client/ansi/tui_events.c#L67-L111) · Cập nhật phần riêng của giao diện trước khi xử lý trạng thái chung.
+
+<details>
+<summary>Đọc mã và giải thích dòng 67–111</summary>
+
+```c
+  66 │ /* Cập nhật phần riêng của giao diện trước khi xử lý trạng thái chung. */
+  67 │ void tui_event(client_ctx_t *ctx, const protocol_msg_t *m) {
+  68 │     terminal_ui_t *ui = ctx->ui;
+  69 │     ui->dirty = true;
+  70 │     switch (m->cmd) {
+  71 │         case CMD_ONLINE_LIST: online(ctx, m); break;
+  72 │         case CMD_LEADERBOARD_HDR: ui->leaders_count = 0; break;
+  73 │         case CMD_LEADERBOARD_ROW:
+  74 │             if (ui->leaders_count < PAGE_SIZE)
+  75 │                 ui->leaders[ui->leaders_count++] = m->data.leaderboard_row;
+  76 │             break;
+  77 │         case CMD_LEADERBOARD_END:
+  78 │         case CMD_GAME_LOG_HDR:
+  79 │         case CMD_GAME_LOG_MOVE:
+  80 │         case CMD_GAME_LOG_END: break;
+  81 │         case CMD_OK:
+  82 │             if (ctx->last_pending_cmd == CMD_REGISTER)
+  83 │                 tui_note(ui, "Đã tạo tài khoản. Bấm Đăng nhập để chơi.");
+  84 │             else {
+  85 │                 if (ctx->last_pending_cmd == CMD_LOGIN) memset(ui->password, 0, sizeof(ui->password));
+  86 │                 tui_note(ui, "");
+  87 │             }
+  88 │             break;
+  89 │         case CMD_CHALLENGE_REQ:
+  90 │             ui->ranking = ui->result = false;
+  91 │             tui_note(ui, "");
+  92 │             break;
+  93 │         case CMD_GAME_START:
+  94 │             ui->row = ui->col = CARO_BOARD_SIZE / 2;
+  95 │             ui->confirm = ui->result = ui->ranking = ui->move_sent = false;
+  96 │             ui->game_id = m->game_id;
+  97 │             tui_note(ui, "");
+  98 │             break;
+  99 │         case CMD_MOVE_ACK:
+ 100 │         case CMD_MOVE_BROADCAST:
+ 101 │             ui->move_sent = false;
+ 102 │             tui_note(ui, "");
+ 103 │             break;
+ 104 │         case CMD_GAME_OVER: finish(ctx, m); break;
+ 105 │         case CMD_DRAW_RESP: tui_note(ui, "Đối thủ từ chối hòa."); break;
+ 106 │         case CMD_ERR: ui->move_sent = false; break;
+ 107 │         case CMD_OFFER_DRAW:
+ 108 │         case CMD_STATS_UPDATE: break;
+ 109 │         default: break;
+ 110 │     }
+ 111 │ }
+```
+
+</details>
+
+[↑ Bảng tệp](#caro-phan-12) · [↑ Mục lục](#caro-muc-luc)
+
+<a id="caro-m50" name="caro-m50"></a>
+
+### M50. Bàn cờ và đồng hồ ANSI
+
+[`src/client/ansi/tui_board.c`](../src/client/ansi/tui_board.c) · 5 hàm · [Về bảng tra cứu](#caro-phan-12)
+
+<details>
+<summary>Khai báo ngoài hàm và thư viện của src/client/ansi/tui_board.c</summary>
+
+```c
+   1 │ /* Bàn 15 × 15. Mỗi ô rộng ba cột để dễ bấm cả phần bên cạnh quân. */
+   2 │ #include "tui_draw.h"
+   3 │ #include <stdio.h>
+```
+
+</details>
+
+#### M50.1 · `bank()`
+
+[`src/client/ansi/tui_board.c:6–15`](../src/client/ansi/tui_board.c#L6-L15) · Vẽ quỹ giờ của một người chơi.
+
+<details>
+<summary>Đọc mã và giải thích dòng 6–15</summary>
+
+```c
+   5 │ /* Vẽ quỹ giờ của một người chơi. */
+   6 │ static void bank(client_ctx_t *ctx, char mark, int x, int seconds, const char *name) {
+   7 │     terminal_ui_t *ui = ctx->ui;
+   8 │     bool turn = ctx->clock.active == mark && !ui->result;
+   9 │     int color = mark == 'X' ? MINT : GOLD;
+  10 │     if (seconds <= 10 && turn) color = RED;
+  11 │     char time[24] = "--:--";
+  12 │     if (ctx->clock.active) snprintf(time, sizeof(time), "%02d:%02d", seconds / 60, seconds % 60);
+  13 │     paint(ui, x, 2, turn ? INK : color, turn ? color : PANEL, " %c %c %-10.10s %s ",
+  14 │           turn ? '>' : ' ', mark, name, time);
+  15 │ }
+```
+
+</details>
+
+#### M50.2 · `draw_clocks()`
+
+[`src/client/ansi/tui_board.c:18–22`](../src/client/ansi/tui_board.c#L18-L22) · Hiển thị thời gian còn lại của cả hai người chơi.
+
+<details>
+<summary>Đọc mã và giải thích dòng 18–22</summary>
+
+```c
+  17 │ /* Hiển thị thời gian còn lại của cả hai người chơi. */
+  18 │ void draw_clocks(client_ctx_t *ctx) {
+  19 │     bool x = ctx->my_stone == CELL_X;
+  20 │     bank(ctx, 'X', 3, ctx->clock.x_seconds, x ? ctx->username : ctx->opponent_name);
+  21 │     bank(ctx, 'O', 28, ctx->clock.o_seconds, x ? ctx->opponent_name : ctx->username);
+  22 │ }
+```
+
+</details>
+
+#### M50.3 · `board()`
+
+[`src/client/ansi/tui_board.c:25–46`](../src/client/ansi/tui_board.c#L25-L46) · Vẽ bàn cờ và đánh dấu nước vừa đi.
+
+<details>
+<summary>Đọc mã và giải thích dòng 25–46</summary>
+
+```c
+  24 │ /* Vẽ bàn cờ và đánh dấu nước vừa đi. */
+  25 │ static void board(client_ctx_t *ctx) {
+  26 │     terminal_ui_t *ui = ctx->ui;
+  27 │     for (int col = 0; col < CARO_BOARD_SIZE; col++)
+  28 │         paint(ui, GRID_X + col * CELL_WIDTH, GRID_Y - 1, FOG, BG, " %c ", 'A' + col);
+  29 │     for (int row = 0; row < CARO_BOARD_SIZE; row++) {
+  30 │         paint(ui, 2, GRID_Y + row, FOG, BG, "%2d", row + 1);
+  31 │         for (int col = 0; col < CARO_BOARD_SIZE; col++) {
+  32 │             caro_cell_t piece = ctx->board[row][col];
+  33 │             bool last = row == ctx->last_row && col == ctx->last_col;
+  34 │             bool cursor = !ui->result && row == ui->row && col == ui->col;
+  35 │             char stone = piece == CELL_X ? 'X' : piece == CELL_O ? 'O' : '.';
+  36 │             int color = piece == CELL_X ? MINT : piece == CELL_O ? GOLD : EDGE;
+  37 │             int bg = (row + col) % 2 ? ALT : PANEL;
+  38 │             if (last) bg = piece == CELL_X ? MINT : GOLD;
+  39 │             else if (cursor) bg = ACTIVE;
+  40 │             if (last) color = INK;
+  41 │             else if (cursor && piece == CELL_EMPTY) color = TEXT;
+  42 │             paint(ui, GRID_X + col * CELL_WIDTH, GRID_Y + row, color, bg,
+  43 │                   cursor ? "[%c]" : " %c ", stone);
+  44 │         }
+  45 │     }
+  46 │ }
+```
+
+</details>
+
+#### M50.4 · `controls()`
+
+[`src/client/ansi/tui_board.c:49–70`](../src/client/ansi/tui_board.c#L49-L70) · Hiện các nút điều khiển trong ván.
+
+<details>
+<summary>Đọc mã và giải thích dòng 49–70</summary>
+
+```c
+  48 │ /* Hiện các nút điều khiển trong ván. */
+  49 │ static void controls(client_ctx_t *ctx) {
+  50 │     terminal_ui_t *ui = ctx->ui;
+  51 │     if (ui->result) {
+  52 │         button(ui, 3, 21, MINT, "Về sảnh [Enter]", A_BACK);
+  53 │         button(ui, 26, 21, PANEL, "Thoát", A_EXIT);
+  54 │         paint(ui, 3, 23, GOLD, BG, "%s", ui->hint);
+  55 │     } else if (ui->confirm) {
+  56 │         button(ui, 3, 21, RED, "Đầu hàng [Y]", A_CONFIRM);
+  57 │         button(ui, 22, 21, PANEL, "Hủy [N]", A_CANCEL);
+  58 │         paint(ui, 3, 23, RED, BG, "Xác nhận bỏ cuộc? Đồng hồ vẫn chạy.");
+  59 │     } else if (ctx->draw_offered_to_me) {
+  60 │         button(ui, 3, 21, MINT, "Đồng ý hòa [Y]", A_DRAW_YES);
+  61 │         button(ui, 24, 21, PANEL, "Từ chối [N]", A_DRAW_NO);
+  62 │         paint(ui, 3, 23, GOLD, BG, "Đối thủ đề nghị hòa.");
+  63 │     } else {
+  64 │         if (!ctx->draw_offered_by_me) button(ui, 3, 21, PANEL, "Xin hòa [D]", A_DRAW);
+  65 │         else paint(ui, 3, 21, FOG, BG, "Đã xin hòa");
+  66 │         button(ui, 23, 21, PANEL, "Đầu hàng [R]", A_RESIGN);
+  67 │         paint(ui, 3, 23, ui->hint[0] ? GOLD : FOG, BG, "%s", ui->hint[0] ? ui->hint :
+  68 │               "Bấm ô trống  /  ← ↑ ↓ → chọn  /  Enter đi");
+  69 │     }
+  70 │ }
+```
+
+</details>
+
+#### M50.5 · `draw_match()`
+
+[`src/client/ansi/tui_board.c:73–101`](../src/client/ansi/tui_board.c#L73-L101) · Vẽ lượt, đồng hồ, bàn cờ và các nút trong trận.
+
+<details>
+<summary>Đọc mã và giải thích dòng 73–101</summary>
+
+```c
+  72 │ /* Vẽ lượt, đồng hồ, bàn cờ và các nút trong trận. */
+  73 │ void draw_match(client_ctx_t *ctx) {
+  74 │     terminal_ui_t *ui = ctx->ui;
+  75 │     bool x = ctx->my_stone == CELL_X;
+  76 │     bool my_turn = ctx->current_turn == ctx->my_stone;
+  77 │     paint(ui, 21, 1, TEXT, PANEL, "Ván #%u", ui->game_id);
+  78 │     paint(ui, ui->width - 10, 1, x ? MINT : GOLD, PANEL, "Bạn: %c", x ? 'X' : 'O');
+  79 │     draw_clocks(ctx);
+  80 │     const char *status = my_turn ? "ĐẾN LƯỢT BẠN" : "CHỜ ĐỐI THỦ";
+  81 │     if (ui->result) status = "ĐÃ KẾT THÚC";
+  82 │     else if (ui->move_sent || ctx->clock.active == '-') status = "ĐANG CHỜ SERVER";
+  83 │     else if ((ctx->clock.active == 'X' && !ctx->clock.x_seconds) || (ctx->clock.active == 'O' && !ctx->clock.o_seconds))
+  84 │         status = "CHỜ KẾT QUẢ";
+  85 │     paint(ui, 3, 3, TEXT, BG, "%s", status);
+  86 │     paint(ui, 28, 3, FOG, BG, "Đã đi: %u nước", ctx->last_seq);
+  87 │     board(ctx);
+  88 │     if (ui->width >= 76) {
+  89 │         paint(ui, 53, 6, FOG, BG, "NƯỚC VỪA ĐI");
+  90 │         if (ctx->last_seq)
+  91 │             paint(ui, 53, 8, TEXT, BG, "%c   %c%d", ctx->last_stone == CELL_X ? 'X' : 'O',
+  92 │                   'A' + ctx->last_col, ctx->last_row + 1);
+  93 │         else paint(ui, 53, 8, TEXT, BG, "X đi trước");
+  94 │         paint(ui, 53, 11, FOG, BG, "LUẬT CHƠI");
+  95 │         paint(ui, 53, 13, TEXT, BG, "5 quân liền hàng");
+  96 │         paint(ui, 53, 14, TEXT, BG, "là thắng.");
+  97 │         paint(ui, 53, 16, TEXT, BG, "Hết giờ là thua.");
+  98 │         paint(ui, 53, 18, FOG, BG, "Giờ tính cả ván.");
+  99 │     }
+ 100 │     controls(ctx);
+ 101 │ }
+```
+
+</details>
+
+[↑ Bảng tệp](#caro-phan-12) · [↑ Mục lục](#caro-muc-luc)
+
+<a id="caro-m51" name="caro-m51"></a>
+
+### M51. Màn hình sảnh, đăng nhập và xếp hạng ANSI
+
+[`src/client/ansi/tui_draw.c`](../src/client/ansi/tui_draw.c) · 9 hàm · [Về bảng tra cứu](#caro-phan-12)
+
+<details>
+<summary>Khai báo ngoài hàm và thư viện của src/client/ansi/tui_draw.c</summary>
+
+```c
+   1 │ /* Các màn hình ngoài ván. Cùng tọa độ dùng để vẽ nút và nhận click. */
+   2 │ #include "tui_draw.h"
+   3 │ #include <string.h>
+   4 │ #include <stdarg.h>
+   5 │ #include <stdio.h>
+```
+
+</details>
+
+#### M51.1 · `cells()`
+
+[`src/client/ansi/tui_draw.c:8–12`](../src/client/ansi/tui_draw.c#L8-L12) · Nhãn tiếng Việt dùng UTF-8 dựng sẵn. Không in mã điều khiển từ tên người chơi.
+
+<details>
+<summary>Đọc mã và giải thích dòng 8–12</summary>
+
+```c
+   7 │ /* Nhãn tiếng Việt dùng UTF-8 dựng sẵn. Không in mã điều khiển từ tên người chơi. */
+   8 │ static int cells(const char *s) {
+   9 │     int width = 0;
+  10 │     while (*s) if (((unsigned char)*s++ & 0xc0) != 0x80) width++;
+  11 │     return width;
+  12 │ }
+```
+
+</details>
+
+#### M51.2 · `paint()`
+
+[`src/client/ansi/tui_draw.c:15–26`](../src/client/ansi/tui_draw.c#L15-L26) · In văn bản đúng độ rộng và màu của vùng vẽ.
+
+<details>
+<summary>Đọc mã và giải thích dòng 15–26</summary>
+
+```c
+  14 │ /* In văn bản đúng độ rộng và màu của vùng vẽ. */
+  15 │ void paint(const terminal_ui_t *ui, int x, int y, int fg, int bg, const char *fmt, ...) {
+  16 │     char buf[512];
+  17 │     va_list args;
+  18 │     va_start(args, fmt);
+  19 │     vsnprintf(buf, sizeof(buf), fmt, args);
+  20 │     va_end(args);
+  21 │     printf("\033[%d;%dH\033[38;5;%d;48;5;%dm", ui->top + y, ui->left + x, fg, bg);
+  22 │     for (const unsigned char *p = (const unsigned char *)buf; *p; p++) {
+  23 │         if ((*p & 0xc0) != 0x80 && x++ > ui->width) break;
+  24 │         putchar(*p < 32 || *p == 127 ? '?' : *p);
+  25 │     }
+  26 │ }
+```
+
+</details>
+
+#### M51.3 · `target()`
+
+[`src/client/ansi/tui_draw.c:29–32`](../src/client/ansi/tui_draw.c#L29-L32) · Lưu vị trí nhận chuột cho thao tác tương ứng.
+
+<details>
+<summary>Đọc mã và giải thích dòng 29–32</summary>
+
+```c
+  28 │ /* Lưu vị trí nhận chuột cho thao tác tương ứng. */
+  29 │ static void target(terminal_ui_t *ui, int x, int y, int width, action_t action, int index) {
+  30 │     if (ui->count < (int)(sizeof(ui->targets) / sizeof(ui->targets[0])))
+  31 │         ui->targets[ui->count++] = (hit_t){x, y, width, action, index};
+  32 │ }
+```
+
+</details>
+
+#### M51.4 · `button()`
+
+[`src/client/ansi/tui_draw.c:35–38`](../src/client/ansi/tui_draw.c#L35-L38) · Vẽ nút và đăng ký vùng bấm.
+
+<details>
+<summary>Đọc mã và giải thích dòng 35–38</summary>
+
+```c
+  34 │ /* Vẽ nút và đăng ký vùng bấm. */
+  35 │ void button(terminal_ui_t *ui, int x, int y, int color, const char *text, action_t action) {
+  36 │     paint(ui, x, y, color == PANEL ? TEXT : INK, color, "  %s  ", text);
+  37 │     target(ui, x, y, cells(text) + 4, action, 0);
+  38 │ }
+```
+
+</details>
+
+#### M51.5 · `field()`
+
+[`src/client/ansi/tui_draw.c:41–45`](../src/client/ansi/tui_draw.c#L41-L45) · Vẽ ô nhập đang được chọn.
+
+<details>
+<summary>Đọc mã và giải thích dòng 41–45</summary>
+
+```c
+  40 │ /* Vẽ ô nhập đang được chọn. */
+  41 │ static void field(terminal_ui_t *ui, int x, int y, action_t act, const char *text, bool focus) {
+  42 │     int skip = strlen(text) > 31 ? (int)strlen(text) - 31 : 0;
+  43 │     paint(ui, x, y, focus ? MINT : TEXT, PANEL, " %s %-32s ", focus ? ">" : " ", text + skip);
+  44 │     target(ui, x, y, 36, act, 0);
+  45 │ }
+```
+
+</details>
+
+#### M51.6 · `login()`
+
+[`src/client/ansi/tui_draw.c:48–62`](../src/client/ansi/tui_draw.c#L48-L62) · Vẽ màn hình đăng ký và đăng nhập.
+
+<details>
+<summary>Đọc mã và giải thích dòng 48–62</summary>
+
+```c
+  47 │ /* Vẽ màn hình đăng ký và đăng nhập. */
+  48 │ static void login(terminal_ui_t *ui) {
+  49 │     int x = (ui->width - 36) / 2 + 1;
+  50 │     char mask[64] = {0};
+  51 │     memset(mask, '*', strlen(ui->password));
+  52 │     paint(ui, x, 4, MINT, BG, "X  O    C  A  R  O    /    15 × 15");
+  53 │     paint(ui, x, 6, TEXT, BG, "Đăng nhập hoặc tạo tài khoản");
+  54 │     paint(ui, x, 8, FOG, BG, "Tên người chơi");
+  55 │     field(ui, x, 9, A_NAME, ui->name, !ui->password_focus);
+  56 │     paint(ui, x, 11, FOG, BG, "Mật khẩu");
+  57 │     field(ui, x, 12, A_PASSWORD, mask, ui->password_focus);
+  58 │     button(ui, x, 15, MINT, "Đăng nhập", A_LOGIN);
+  59 │     button(ui, x + 16, 15, GOLD, "Đăng ký", A_REGISTER);
+  60 │     paint(ui, x, 17, FOG, BG, "Tab chuyển ô  /  Enter đăng nhập");
+  61 │     button(ui, x, 19, PANEL, "Thoát", A_EXIT);
+  62 │ }
+```
+
+</details>
+
+#### M51.7 · `lobby()`
+
+[`src/client/ansi/tui_draw.c:65–94`](../src/client/ansi/tui_draw.c#L65-L94) · Vẽ danh sách đối thủ và các lời mời.
+
+<details>
+<summary>Đọc mã và giải thích dòng 65–94</summary>
+
+```c
+  64 │ /* Vẽ danh sách đối thủ và các lời mời. */
+  65 │ static void lobby(client_ctx_t *ctx) {
+  66 │     terminal_ui_t *ui = ctx->ui;
+  67 │     paint(ui, 3, 3, TEXT, BG, "%.18s  /  %d điểm", ctx->username, ctx->points);
+  68 │     paint(ui, 3, 4, FOG, BG, "Thắng %d     Hòa %d     Thua %d", ctx->wins, ctx->draws, ctx->losses);
+  69 │     if (ctx->state == CLI_STATE_IN_INVITE) {
+  70 │         bool incoming = ctx->pending_invite_id != 0;
+  71 │         paint(ui, 3, 8, GOLD, BG, incoming ? "LỜI MỜI TỪ" : "ĐANG CHỜ PHẢN HỒI TỪ");
+  72 │         paint(ui, 3, 10, TEXT, BG, "%s", ctx->pending_user);
+  73 │         if (incoming) {
+  74 │             button(ui, 3, 13, MINT, "Nhận lời [Y]", A_ACCEPT);
+  75 │             button(ui, 23, 13, PANEL, "Từ chối [N]", A_DECLINE);
+  76 │         }
+  77 │     } else {
+  78 │         paint(ui, 3, 6, MINT, BG, "SẴN SÀNG  /  %d", ui->players_count);
+  79 │         paint(ui, 27, 6, FOG, BG, "Bấm tên để mời đấu");
+  80 │         int first = ui->page * PAGE_SIZE;
+  81 │         if (!ui->players_count) paint(ui, 3, 9, TEXT, BG, "Đang chờ người chơi khác đăng nhập...");
+  82 │         for (int i = first; i < ui->players_count && i < first + PAGE_SIZE; i++) {
+  83 │             int y = 7 + i - first, bg = ui->selected == i ? ACTIVE : PANEL;
+  84 │             paint(ui, 3, y, TEXT, bg, "  %-31s    Mời đấu  ", ui->players[i]);
+  85 │             target(ui, 3, y, 46, A_CHALLENGE, i);
+  86 │         }
+  87 │         if (first > 0) button(ui, 3, 17, PANEL, "< Trước", A_PREV);
+  88 │         if (first + PAGE_SIZE < ui->players_count) button(ui, 18, 17, PANEL, "Sau >", A_NEXT);
+  89 │         button(ui, 3, 19, MINT, "Làm mới [F]", A_REFRESH);
+  90 │         button(ui, 20, 19, GOLD, "Top 10 [T]", A_RANK);
+  91 │     }
+  92 │     button(ui, 37, 19, PANEL, "Thoát [Q]", A_EXIT);
+  93 │     paint(ui, 3, 23, FOG, BG, "Chuột trái  /  ↑ ↓ chọn  /  Enter xác nhận");
+  94 │ }
+```
+
+</details>
+
+#### M51.8 · `ranking()`
+
+[`src/client/ansi/tui_draw.c:97–105`](../src/client/ansi/tui_draw.c#L97-L105) · Vẽ bảng xếp hạng mười người dẫn đầu.
+
+<details>
+<summary>Đọc mã và giải thích dòng 97–105</summary>
+
+```c
+  96 │ /* Vẽ bảng xếp hạng mười người dẫn đầu. */
+  97 │ static void ranking(terminal_ui_t *ui) {
+  98 │     paint(ui, 3, 4, GOLD, BG, "HẠNG   TÊN                 ĐIỂM   T    H    B");
+  99 │     for (int i = 0; i < ui->leaders_count; i++) {
+ 100 │         proto_leaderboard_row_t *r = &ui->leaders[i];
+ 101 │         paint(ui, 3, 6 + i, TEXT, i % 2 ? PANEL : BG, " %2u    %-17.17s %6u %4u %4u %4u",
+ 102 │               r->rank, r->username, r->points, r->wins, r->draws, r->losses);
+ 103 │     }
+ 104 │     button(ui, 3, 19, MINT, "Về sảnh [Enter]", A_BACK);
+ 105 │ }
+```
+
+</details>
+
+#### M51.9 · `tui_draw()`
+
+[`src/client/ansi/tui_draw.c:108–132`](../src/client/ansi/tui_draw.c#L108-L132) · Vẽ màn hình tương ứng với trạng thái phiên.
+
+<details>
+<summary>Đọc mã và giải thích dòng 108–132</summary>
+
+```c
+ 107 │ /* Vẽ màn hình tương ứng với trạng thái phiên. */
+ 108 │ void tui_draw(client_ctx_t *ctx) {
+ 109 │     terminal_ui_t *ui = ctx->ui;
+ 110 │     ui->count = 0;
+ 111 │     ui->small = ui->cols < 54 || ui->rows < UI_ROWS;
+ 112 │     if (ui->small) {
+ 113 │         fputs("\033[0m\033[2J\033[HResize terminal: min 54 x 23", stdout);
+ 114 │         return;
+ 115 │     }
+ 116 │     ui->width = ui->cols >= 78 ? 76 : 52;
+ 117 │     ui->left = (ui->cols - ui->width) / 2;
+ 118 │     ui->top = (ui->rows - UI_ROWS) / 2;
+ 119 │     for (int y = 1; y <= UI_ROWS; y++)
+ 120 │         paint(ui, 1, y, TEXT, y == 1 ? PANEL : BG, "%*s", ui->width, "");
+ 121 │     paint(ui, 2, 1, MINT, PANEL, " CARO  /  ONLINE ");
+ 122 │     if (ctx->state == CLI_STATE_IN_GAME || ui->result) {
+ 123 │         draw_match(ctx);
+ 124 │         return;
+ 125 │     }
+ 126 │     const char *title = !ctx->logged_in ? "Tài khoản" : ui->ranking ? "Xếp hạng" : "Sảnh đấu";
+ 127 │     paint(ui, ui->width - 12, 1, TEXT, PANEL, "%s", title);
+ 128 │     if (!ctx->logged_in) login(ui);
+ 129 │     else if (ui->ranking) ranking(ui);
+ 130 │     else lobby(ctx);
+ 131 │     if (!ui->ranking) paint(ui, 3, 21, GOLD, BG, "%s", ui->hint);
+ 132 │ }
 ```
 
 </details>

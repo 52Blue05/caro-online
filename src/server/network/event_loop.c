@@ -54,7 +54,7 @@ static int prepare_poll(server_t *srv) {
         }
     }
 
-    return poll_timeout;
+    return clock_poll_timeout(srv, poll_timeout);
 }
 
 /* Kiểm tra khung dở, lời mời hết hạn và yêu cầu in thống kê. */
@@ -152,6 +152,7 @@ int server_run(server_t *srv) {
             break;
         }
 
+        clock_check_all(srv);
         check_timeouts_and_diagnostics(srv);
         /* 1. Handle incoming connections on listener */
         if (ret > 0 && (srv->poll_fds[0].revents & POLLIN)) {

@@ -53,7 +53,7 @@ SERVER_OBJS := $(addprefix build/server/, \
     main.o server.o diagnostics.o commands.o responses.o \
     network/event_loop.o network/connections.o network/io.o \
     lobby/auth.o lobby/account_results.o lobby/presence.o lobby/challenge.o \
-    game/game.o game/match_start.o game/match_move.o game/match_end.o game/match_log.o \
+    game/game.o game/match_start.o game/match_clock.o game/match_move.o game/match_end.o game/match_log.o \
     db/db_queue.o db/db_notify.o db/db_jobs.o)
 SERVER_OBJS += $(PROTO_OBJS) build/common/sha256.o $(STORAGE_OBJS)
 
@@ -70,6 +70,14 @@ ifeq ($(TUI),1)
     CPPFLAGS += -DCARO_TUI -D_XOPEN_SOURCE_EXTENDED
     CLIENT_OBJS += build/client/tui/tui.o build/client/tui/tui_draw.o
     CLIENT_LIBS += -lncursesw
+    TUI_TEST := tests/test_tui.py
+else ifeq ($(TUI),ansi)
+    CPPFLAGS += -DCARO_TUI
+    CLIENT_OBJS += $(addprefix build/client/ansi/,tui_terminal.o tui_actions.o tui_board.o tui_draw.o tui_events.o tui_input.o)
+    TUI_TEST := tests/test_tui_ansi.py
+endif
+ifneq ($(TUI_TEST),)
+    CLIENT_OBJS += build/client/clock.o
 endif
 
 TEST_OBJS := $(addprefix build/tests/unit/protocol/,test_protocol.o protocol_framing.o protocol_parsing.o protocol_queries.o) \
@@ -83,7 +91,7 @@ TEST_AUTH_OBJS := build/tests/unit/auth/test_auth.o build/server/lobby/auth.o bu
 ALL_OBJS := $(sort $(SERVER_OBJS) $(CLIENT_OBJS) $(TEST_OBJS) $(TEST_GAME_OBJS) $(TEST_STORAGE_OBJS) $(TEST_AUTH_OBJS))
 OUTPUT_DIRS := $(BIN_DIR) $(sort $(patsubst %/,%,$(dir $(ALL_OBJS))))
 
-.PHONY: all server client test test_game test_storage test_auth test_tui sanitize clean dirs
+.PHONY: all server client test test_game test_storage test_auth test_tui test_clock sanitize clean dirs
 .SECONDARY:
 
 all: dirs server client test
@@ -106,7 +114,14 @@ server: dirs $(SERVER_BIN)
 client: dirs $(CLIENT_BIN)
 
 test_tui: server client
-	$(PYTHON) tests/test_tui.py
+ifeq ($(TUI_TEST),)
+	$(error Choose TUI=1 or TUI=ansi for test_tui)
+else
+	$(PYTHON) $(TUI_TEST)
+endif
+
+test_clock: server
+	$(PYTHON) tests/test_clock.py
 
 test: dirs $(TEST_BIN) $(TEST_GAME_BIN) $(TEST_STORAGE_BIN) $(TEST_AUTH_BIN)
 	@echo [TEST] Executing $(TEST_BIN)...

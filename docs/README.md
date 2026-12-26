@@ -6,6 +6,7 @@
 
 | Câu hỏi | Tài liệu |
 |---|---|
+| Server xử lý hết giờ và mất kết nối thế nào? | [Đồng hồ và chuột](clock_mouse.md) |
 | Bấm ô H8 thì client gửi gì, server ghi gì và khi nào bàn cờ đổi? | [Theo dõi một nước đi](architecture.md) |
 | Các lệnh đăng nhập, mời đấu, đi quân và xem điểm có định dạng gì? | [Giao thức TCP](protocol.md) |
 | Người chơi có thể làm gì ở từng trạng thái? | [Ca sử dụng và kế hoạch thực hiện](use_cases.md) |

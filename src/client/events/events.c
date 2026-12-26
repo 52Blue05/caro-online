@@ -117,9 +117,20 @@ void client_display_server_message(client_ctx_t *ctx, const char *payload, size_
     }
 
 #ifdef CARO_TUI
-    if (ctx->ui) tui_event(ctx, &msg);
+    if (ctx->ui) {
+        if (msg.cmd == CMD_GAME_START) ctx->clock = (client_clock_t){0};
+        if (msg.cmd == CMD_CLOCK && ctx->state == CLI_STATE_IN_GAME &&
+            msg.game_id == ctx->current_game_id)
+            client_clock_sync(&ctx->clock, &msg);
+        tui_event(ctx, &msg);
+    }
 #endif
     switch (msg.cmd) {
+        case CMD_CLOCK:
+            if (!ctx->ui && msg.game_id == ctx->current_game_id && msg.data.clock.active != '-')
+                printf("[CLOCK] X: %us | O: %us | turn: %c\n", (msg.data.clock.x_ms + 999) / 1000,
+                       (msg.data.clock.o_ms + 999) / 1000, msg.data.clock.active);
+            break;
         case CMD_PONG: {
             const char *echo_str = (msg.token_count > 1) ? msg.tokens[1] : "";
             client_notice(ctx, "\n[SERVER] PONG: %s\n", echo_str);

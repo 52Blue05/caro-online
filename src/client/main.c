@@ -8,10 +8,11 @@
 
 /* In các tùy chọn khởi chạy máy khách. */
 static void print_usage(const char *prog_name) {
-    printf("Caro CLI Client (C11 / Linux)\n");
+    printf("Caro Online Client (C11 / Linux)\n");
     printf("Usage:\n");
-    printf("  %s [-h host] [-p port] --tui           : Mouse and keyboard (ncursesw)\n", prog_name);
-    printf("  %s [-h host] [-p port]                 : Run interactive CLI client with poll()\n", prog_name);
+    printf("  %s [-h host] [-p port] --tui           : Mouse and keyboard on Linux/WSL\n", prog_name);
+    printf("  %s [-h host] [-p port] --cli           : Plain CLI (default for pipes)\n", prog_name);
+    printf("  %s [-h host] [-p port]                 : Auto-detect terminal\n", prog_name);
     printf("  %s [-h host] [-p port] --ping <msg>    : Batch mode: send PING <msg> and wait for PONG\n", prog_name);
     printf("  %s --test                              : Run client internal self-tests and exit\n", prog_name);
     printf("  %s --help                              : Display this usage help\n", prog_name);
@@ -23,6 +24,10 @@ int main(int argc, char *argv[]) {
     int port = 8888;
     bool self_test = false;
     bool use_tui = false;
+#ifdef CARO_TUI
+    const char *term = getenv("TERM");
+    use_tui = isatty(STDIN_FILENO) && isatty(STDOUT_FILENO) && term && strcmp(term, "dumb");
+#endif
     const char *batch_ping_msg = NULL;
 
     signal(SIGINT, client_request_stop);
@@ -37,6 +42,8 @@ int main(int argc, char *argv[]) {
             batch_ping_msg = argv[++i];
         } else if (strcmp(argv[i], "--tui") == 0) {
             use_tui = true;
+        } else if (strcmp(argv[i], "--cli") == 0) {
+            use_tui = false;
         } else if (strcmp(argv[i], "--test") == 0) {
             self_test = true;
         } else if (strcmp(argv[i], "--help") == 0) {

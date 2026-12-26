@@ -13,21 +13,22 @@ sequenceDiagram
     participant W as Luồng SQLite
     participant O as Hưng · O
     X->>S: MOVE 12 1 7 7
-    S->>S: Kiểm tra ván, lượt, seq, ô
+    S->>S: Kiểm tra ván, giờ, lượt, seq, ô
     S->>W: DB_REQ_RECORD_MOVE
-    Note over S,W: Ván 12 chờ ghi. Các ván khác vẫn được phục vụ.
+    Note over X,O: CLOCK báo dừng cả hai quỹ trong lúc ván 12 chờ ghi.
     W-->>S: Kết quả qua hàng đợi và tín hiệu đánh thức
     alt Ghi thành công
         S->>S: Đặt X, kiểm tra kết quả
         S-->>X: MOVE_ACK 12 1 7 7
         S-->>O: MOVE_BROADCAST 12 1 7 7
+        Note over X,O: CLOCK chuyển sang O nếu ván còn tiếp diễn
     else Ghi thất bại
         S-->>X: ERR 501
-        Note over S: Giữ nguyên ô, lượt và seq
+        Note over S: Giữ nguyên ô, lượt và seq. CLOCK chạy lại cho X nếu bàn vẫn hoạt động.
     end
 ```
 
-Sơ đồ lược bớt phần đóng khung. Trên TCP, payload thực là `MOVE\t12\t1\t7\t7\n`, dài **14 byte**. Trước payload là 4 byte `00 00 00 0E` theo thứ tự big-endian. Bốn byte này không được tính vào độ dài payload.
+Xem [cách tính giờ từng bên](clock_mouse.md) trong [match_clock.c](../src/server/game/match_clock.c). Sơ đồ lược bớt phần đóng khung. Trên TCP, payload thực là `MOVE\t12\t1\t7\t7\n`, dài **14 byte**. Trước payload là 4 byte `00 00 00 0E` theo thứ tự big-endian. Bốn byte này không được tính vào độ dài payload.
 
 ## 2. Đặt điểm dừng ở đâu?
 

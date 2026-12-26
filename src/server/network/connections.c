@@ -1,6 +1,9 @@
 /* Nhận kết nối và dọn phiên. generation phân biệt các lần dùng lại cùng một slot. */
 #include "server_internal.h"
 #include <string.h>
+#ifndef _WIN32
+#include <netinet/tcp.h>
+#endif
 
 /* Chuyển socket sang chế độ không chặn. */
 int server_set_nonblocking(int fd) {
@@ -67,6 +70,10 @@ int server_accept_new_client(server_t *srv) {
         }
 
         if (slot >= 0) {
+            /* CLOCK và MOVE_ACK là các khung nhỏ liên tiếp. Không chờ ACK TCP
+               của khung trước mới gửi thông báo đổi lượt. */
+            int on = 1;
+            setsockopt(client_fd, IPPROTO_TCP, TCP_NODELAY, (const char *)&on, sizeof(on));
             client_conn_t *c = &srv->clients[slot];
             uint32_t saved_generation = c->generation + 1;
             memset(c, 0, sizeof(*c));

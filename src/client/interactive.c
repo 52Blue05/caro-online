@@ -13,8 +13,12 @@ void client_notice(client_ctx_t *ctx, const char *fmt, ...) {
     va_start(args, fmt);
     if (ctx->ui) {
         while (*fmt == '\n') ++fmt;
-        vsnprintf(ctx->notice, sizeof(ctx->notice), fmt, args);
-        ctx->notice[strcspn(ctx->notice, "\r\n")] = '\0';
+        char text[sizeof(ctx->notice)];
+        vsnprintf(text, sizeof(text), fmt, args);
+        text[strcspn(text, "\r\n")] = '\0';
+#ifdef CARO_TUI
+        tui_notice(ctx, text);
+#endif
     } else {
         vprintf(fmt, args);
     }
@@ -166,8 +170,7 @@ int client_run_interactive_loop(const char *host, int port, bool use_tui) {
         if (use_tui) {
             if (pfds[0].revents & (POLLERR | POLLHUP | POLLNVAL)) break;
             /* wgetch also drains buffered keys and delivers KEY_RESIZE. */
-            if (pfds[1].revents) tui_draw(&ctx);
-            tui_input(&ctx, &running);
+            tui_step(&ctx, (pfds[0].revents & POLLIN) != 0, pfds[1].revents != 0, &running);
             continue;
         }
 #endif

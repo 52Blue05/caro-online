@@ -75,7 +75,7 @@ Mọi thông điệp truyền trên kênh TCP giữa Client và Server bắt bu�
 - **Kiểu dữ liệu:** Số nguyên dương không dấu 32-bit (`uint32_t`, biểu diễn chuỗi số thập phân, ví dụ: `42`).
 - **Mục đích:**
   - Server hỗ trợ đồng thời ít nhất 10 ván cờ độc lập (`game_id = 1, 2, ...`).
-  - Mọi bản tin liên quan đến trận đấu (`GAME_START`, `MOVE`, `MOVE_ACK`, `MOVE_BROADCAST`, `RESIGN`, `OFFER_DRAW`, `DRAW_RESP`, `GAME_OVER`, `GET_GAME_LOG`, `GAME_LOG_HDR`, `GAME_LOG_MOVE`, `GAME_LOG_END`) đều phải mang `game_id`.
+  - Mọi bản tin liên quan đến trận đấu (`GAME_START`, `CLOCK`, `MOVE`, `MOVE_ACK`, `MOVE_BROADCAST`, `RESIGN`, `OFFER_DRAW`, `DRAW_RESP`, `GAME_OVER`, `GET_GAME_LOG`, `GAME_LOG_HDR`, `GAME_LOG_MOVE`, `GAME_LOG_END`) đều phải mang `game_id`.
   - Giúp Server cô lập hoàn toàn các trận đấu: kiểm tra người gửi gói tin có thực sự là một trong hai đấu thủ của `game_id` đó hay không; ngăn chặn việc người chơi gửi nhầm hoặc cố ý can thiệp vào trận cờ của bàn khác.
 
 ### 3.3. Trường `expected_seq` / `seq` (Số thứ tự nước đi)
@@ -168,11 +168,13 @@ ERR\t<code>\t<message>\n            (3 trường khi ref_id == 0: lỗi cú phá
 - `CHALLENGE_END\t<invite_id>\t<EXPIRED|CANCELLED>\n` do server gửi cho người nhận khi hết hạn hoặc người mời thoát. Client chỉ xóa lời mời đang chờ nếu mã trùng khớp. Phản hồi cho người gửi vẫn dùng mã yêu cầu của `CHALLENGE`.
 - `CHALLENGE_RESP\t<invite_id>\t<ACCEPT|DECLINE|1|0>\n` (chấp nhận `"1"`/`"ACCEPT"` và `"0"`/`"DECLINE"`, không phân biệt hoa thường)
 
-#### 3. Diễn biến trận đấu (Tuần 3 & 4)
+#### 3. Diễn biến trận đấu
 
-Khi phát hiện một người rời ván, server chặn lệnh đi quân, đầu hàng và đề nghị hoặc trả lời hòa của ván đó. Sau 3 giây, người còn kết nối nhận kết quả `DISCONNECT`. Nếu cả hai cùng rời trong khoảng chờ, SQLite ghi `INTERRUPTED`, `ABORTED`, `BOTH_DISCONNECTED` và không thay đổi điểm hay số trận thắng, hòa, thua. Nước đi đã gửi cho SQLite trước khi ngắt vẫn được xử lý. Nếu nước đó kết thúc ván, server giữ kết quả theo luật cờ.
+Khi phát hiện một người rời ván trước lúc hết giờ, server dừng đồng hồ và chặn lệnh đi quân, đầu hàng và đề nghị hoặc trả lời hòa của ván đó. Sau 3 giây, người còn kết nối nhận kết quả `DISCONNECT`. Nếu cả hai cùng rời trong khoảng chờ, SQLite ghi `INTERRUPTED`, `ABORTED`, `BOTH_DISCONNECTED` và không thay đổi điểm hay số trận thắng, hòa, thua. Nước đi đã gửi cho SQLite trước khi ngắt vẫn được xử lý. Nếu nước đó kết thúc ván, server giữ kết quả theo luật cờ.
 
 - `GAME_START\t<game_id>\t<your_piece:X|O>\t<opponent_name>\n`
+- `CLOCK\t<game_id>\t<x_ms>\t<o_ms>\t<X|O|->\n` (chỉ server gửi). Hai số là số mili giây còn lại. `X` hoặc `O` chỉ bên đang chạy giờ; `-` là tạm dừng. Server gửi khi bắt đầu, khi chờ ghi, lúc tiếp tục và khi dừng vì mất kết nối.
+  - Ví dụ với `CLOCK\t12\t11750\t15000\tO\n`, X còn 11,75 giây và O đang dùng phần 15 giây của mình. Nếu O không đi kịp, server ghi kết quả và gửi `GAME_OVER\t12\tWIN\tnam\tTIMEOUT\n` cho cả hai (giả sử `nam` cầm X). `MOVE` vẫn chỉ chứa tọa độ, mã ván và số thứ tự. [Chi tiết cách tính giờ](clock_mouse.md).
 - `MOVE\t<game_id>\t<seq>\t<row>\t<col>\n` (tọa độ 0-indexed `0..14`; ngoài biên/không phải số khi phân tích trả về `ERR 102`, ô đã có quân trả về `ERR 402`)
 - `MOVE_ACK\t<game_id>\t<seq>\t<row>\t<col>\n` (Gửi cho người vừa đi)
 - `MOVE_BROADCAST\t<game_id>\t<seq>\t<row>\t<col>\n` (Gửi cho đối thủ)

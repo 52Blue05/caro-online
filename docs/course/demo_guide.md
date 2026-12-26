@@ -2,6 +2,8 @@
 
 **Dự án:** Cờ Caro Trực Tuyến bằng C/Linux (Non-blocking Socket & `poll()`)  
 **Nhóm 8:** Trịnh Ngọc Hoàng Nam (20235793) & Đào Nhật Hưng (20235737)  
+**Demo bằng chuột và đồng hồ:** mở [hướng dẫn 3 cửa sổ](../../README.md) và [kịch bản hết giờ](../clock_mouse.md). Các lệnh bên dưới dành riêng cho chế độ `--cli` để kiểm tra giao thức, lịch sử và demo qua LAN.
+
 **Mục tiêu:** Tài liệu hướng dẫn cài đặt từ repo sạch, sử dụng Client CLI đầy đủ tính năng, và kịch bản demo trực tiếp (1 máy cục bộ & 2 laptop qua mạng LAN) phục vụ bảo vệ đồ án Tuần 6 (Mốc G6).
 
 ---
@@ -79,13 +81,13 @@ Mở **3 cửa sổ Terminal** (Terminal 1 cho Server, Terminal 2 cho **Alice**,
 ### Bước 2: Đăng ký & Đăng nhập 2 tài khoản (Terminal 2 & 3)
 Trên **Terminal 2 (Alice)**:
 ```bash
-./bin/caro_client -h 127.0.0.1 -p 8888
+./bin/caro_client --cli -h 127.0.0.1 -p 8888
 caro> register alice pass123
 caro> login alice pass123
 ```
 Trên **Terminal 3 (Bob)**:
 ```bash
-./bin/caro_client -h 127.0.0.1 -p 8888
+./bin/caro_client --cli -h 127.0.0.1 -p 8888
 caro> register bob pass456
 caro> login bob pass456
 ```
@@ -195,7 +197,7 @@ Khi demo trên 2 máy tính thật kết nối cùng mạng Wi-Fi / LAN:
      ```
    - Mở Terminal thứ 2 trên Laptop 1 để chạy Client 1:
      ```bash
-     ./bin/caro_client -h 127.0.0.1 -p 8888
+     ./bin/caro_client --cli -h 127.0.0.1 -p 8888
      ```
 
 2. **Trên Laptop 2 (Chạy Client 2):**
@@ -205,7 +207,7 @@ Khi demo trên 2 máy tính thật kết nối cùng mạng Wi-Fi / LAN:
      ```
    - Kết nối Client 2 tới IP LAN của Laptop 1:
      ```bash
-     ./bin/caro_client -h 192.168.1.50 -p 8888
+     ./bin/caro_client --cli -h 192.168.1.50 -p 8888
      ```
 
 3. **Kiểm tra trạng thái socket TCP thực tế (trên Laptop 1):**

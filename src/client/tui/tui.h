@@ -4,6 +4,8 @@
 #include "client_internal.h"
 #include <ncursesw/curses.h>
 
+void tui_draw(client_ctx_t *ctx);
+
 enum view { LOBBY, RANKING, HISTORY };
 enum action {
     NONE, USERNAME, PASSWORD, LOGIN, REGISTER, QUIT, REFRESH, RANK, HISTORY_TAB,

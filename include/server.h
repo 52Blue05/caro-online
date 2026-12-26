@@ -37,6 +37,7 @@ extern "C" {
 #endif
 
 /* Default Server Configuration */
+#define DEFAULT_GAME_SECONDS    300
 #define DEFAULT_SERVER_PORT      8888
 #define DEFAULT_SERVER_HOST      "0.0.0.0"
 #define SERVER_MAX_CLIENTS       64
@@ -101,6 +102,7 @@ typedef struct {
     int64_t             invite_timeout_ms;
 
     /* Match tracking */
+    uint32_t            player_time_ms;
     game_slot_t         games[CARO_MAX_GAMES];
     size_t              active_games_count;
 

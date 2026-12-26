@@ -41,6 +41,7 @@ static const cmd_map_t CMD_TABLE[] = {
     { CMD_GAME_LOG_MOVE,    "GAME_LOG_MOVE" },
     { CMD_GAME_LOG_END,     "GAME_LOG_END" },
     { CMD_STATS_UPDATE,     "STATS_UPDATE" },
+    { CMD_CLOCK,            "CLOCK" },
     { CMD_UNKNOWN,          NULL }
 };
 

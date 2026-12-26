@@ -16,7 +16,15 @@ typedef enum {
 } client_cli_state_t;
 
 typedef struct {
+    uint32_t x_ms, o_ms;
+    int64_t synced_ms;
+    int x_seconds, o_seconds;
+    char active;
+} client_clock_t;
+
+typedef struct {
     struct tui *ui;
+    client_clock_t clock;
     char notice[192];
     bool move_pending;
     int sock_fd;
@@ -83,8 +91,10 @@ void client_notice(client_ctx_t *ctx, const char *fmt, ...);
 #ifdef CARO_TUI
 bool tui_start(client_ctx_t *ctx);
 void tui_end(client_ctx_t *ctx);
-void tui_draw(client_ctx_t *ctx);
-void tui_input(client_ctx_t *ctx, bool *running);
+void tui_step(client_ctx_t *ctx, bool readable, bool redraw, bool *running);
+void tui_notice(client_ctx_t *ctx, const char *text);
+void client_clock_sync(client_clock_t *clock, const protocol_msg_t *msg);
+bool client_clock_tick(client_clock_t *clock);
 void tui_event(client_ctx_t *ctx, const protocol_msg_t *msg);
 #endif
 void client_request_stop(int sig);

@@ -118,7 +118,8 @@ void tui_event(client_ctx_t *ctx, const protocol_msg_t *msg) {
                                  !strcmp(msg->tokens[2], "ABORTED") ? "Đã hủy" :
                                  !client_strcasecmp(msg->tokens[3], ctx->username) ? "Bạn thắng" : "Bạn thua";
             const char *reason = msg->tokens[4];
-            if (!strcmp(reason, "FIVE_IN_A_ROW")) reason = "5 quân liên tiếp";
+            if (!strcmp(reason, "TIMEOUT")) reason = "Hết giờ";
+            else if (!strcmp(reason, "FIVE_IN_A_ROW")) reason = "5 quân liên tiếp";
             else if (!strcmp(reason, "BOARD_FULL")) reason = "Bàn đầy";
             else if (!strcmp(reason, "MUTUAL_AGREEMENT")) reason = "Hai bên đồng ý";
             else if (!strcmp(reason, "RESIGNATION")) reason = "Đầu hàng";
@@ -299,6 +300,7 @@ static void keypress(client_ctx_t *ctx, int key, bool *running) {
         if (key < 33 || key > 126 || (key >= '0' && key <= '9')) edit(ui->log_id, sizeof(ui->log_id), key);
     } else if (ctx->state == CLI_STATE_IN_GAME && !ui->confirming) {
         ui->focus = NONE;
+        if (key == ' ') place(ctx);
         if (key == KEY_UP && ui->row > 0) --ui->row;
         if (key == KEY_DOWN && ui->row < CARO_BOARD_SIZE - 1) ++ui->row;
         if (key == KEY_LEFT && ui->col > 0) --ui->col;
@@ -306,8 +308,16 @@ static void keypress(client_ctx_t *ctx, int key, bool *running) {
     }
 }
 
-/* Đọc tối đa 32 sự kiện mỗi lượt rồi nhường thời gian cho xử lý mạng. */
-void tui_input(client_ctx_t *ctx, bool *running) {
+/* Lưu thông báo vào dòng trạng thái ncursesw. */
+void tui_notice(client_ctx_t *ctx, const char *text) {
+    snprintf(ctx->notice, sizeof(ctx->notice), "%s", text);
+}
+
+/* Đọc tối đa 32 sự kiện mỗi lượt và vẽ lại khi số giây thay đổi. */
+void tui_step(client_ctx_t *ctx, bool readable, bool redraw, bool *running) {
+    (void)readable; /* getch cũng có thể còn phím trong bộ đệm riêng. */
+    if (ctx->state == CLI_STATE_IN_GAME && client_clock_tick(&ctx->clock)) redraw = true;
+    if (redraw) tui_draw(ctx);
     /* Return to poll even under sustained input. Never mix read(0) and wgetch. */
     for (int n = 0; n < 32 && *running; ++n) {
         int key = getch();

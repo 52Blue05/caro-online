@@ -99,7 +99,8 @@ typedef enum {
     CMD_GAME_LOG_MOVE,
     CMD_GAME_LOG_END,
     CMD_STATS_UPDATE,
-    CMD_CHALLENGE_END
+    CMD_CHALLENGE_END,
+    CMD_CLOCK
 } proto_cmd_t;
 
 /* Typed Command Payload Structs */
@@ -169,6 +170,7 @@ typedef struct {
     int         move_col;
     /* Typed command payload union */
     union {
+        struct { uint32_t x_ms, o_ms; char active; } clock;
         proto_get_leaderboard_t get_leaderboard;
         proto_leaderboard_hdr_t leaderboard_hdr;
         proto_leaderboard_row_t leaderboard_row;

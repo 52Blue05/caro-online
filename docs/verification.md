@@ -1,8 +1,23 @@
-# Kiểm thử bản ncursesw
+# Kiểm thử Caro Online
 
 [Chọn bài test theo phần vừa sửa](../tests/README.md) · [Hướng dẫn build trên Windows và OneDrive](../README.md#chơi-bằng-chuột-trong-terminal-vs-code)
 
-## Kết quả sau khi sắp xếp thư mục
+## Kết quả sau khi hợp nhất đồng hồ và hai giao diện
+
+Các bài thử chạy trong Docker Linux trên cùng máy, dùng TCP nội bộ và cơ sở dữ liệu tạm. Hai giao diện được kiểm tra bằng terminal mô phỏng. Trước khi trình chiếu, hãy kiểm tra kích thước và cách terminal VS Code nhận chuột.
+
+| Phần kiểm tra | Kết quả |
+|---|---|
+| C và client | 699/699 kiểm tra C và 13/13 kiểm tra client. Bản chỉ có CLI cũng đạt 13/13. |
+| G1 đến G5 | Lần lượt 7/7, 26/26, 28/28, 81/81 và 7/7 |
+| [Đồng hồ server](../tests/test_clock.py) | Giữ quỹ khi chờ SQLite, xử lý nước sai, hết giờ và chơi lại. Mười ván hết giờ đồng thời cho đúng năm bên X thắng, năm bên O thắng và 30 điểm tổng cộng. |
+| Ngắt kết nối khi gần hết giờ | O thoát trước khi X hết quỹ 2 giây. Trong 3 giây chờ, đồng hồ X dừng. X thắng đúng một lần với lý do `DISCONNECT` và nhận 3 điểm. |
+| [ncursesw](../tests/test_tui.py) và [ANSI](../tests/test_tui_ansi.py) | Cả hai qua các bài thử chuột, bàn phím, đổi kích thước terminal và hiển thị kết quả hết giờ. |
+| Kiểm tra bộ nhớ | Bản bật AddressSanitizer và UndefinedBehaviorSanitizer vượt qua các bài C, tự kiểm tra client, đồng hồ và giao diện ncursesw. |
+
+Bài G5 với thời lượng tải đặt 15 giây chạy 20 tài khoản, 10 ván đồng thời và hoàn thành **95 vòng, 950 ván, 8.550 nước**. Từ khi gọi `send_move` đến khi nhận `MOVE_ACK`, trung vị là 9,51 ms, p95 là 15,43 ms và lớn nhất là 58,48 ms. Server có 9 file descriptor cả trước và sau bài tải. Thời gian đo có cả xử lý ứng dụng và SQLite. [Mã đo](../tests/test_g5_suite.py#L76-L87) chờ đối thủ nhận `MOVE_BROADCAST` sau khi đã dừng đồng hồ đo.
+
+## Kết quả sau khi sắp xếp thư mục, trước khi hợp nhất
 
 Đã build lại từ mã nguồn trong Docker Linux, chạy riêng từng bộ G1–G5 và kiểm tra giao diện ncursesw trên hai terminal ảo.
 
@@ -17,7 +32,7 @@ Bài tải G5 đặt thời lượng 15 giây với 20 client và 10 ván đồn
 
 ## Chạy nhanh
 
-Từ thư mục gốc, chạy `docker build -t caro-it4062:tui .` để build và kiểm tra C cùng CLI. Chạy tiếp `docker run --rm --network none caro-it4062:tui make test_tui`. Kịch bản [test_tui.py](../tests/test_tui.py) khởi chạy server với SQLite tạm, đưa tín hiệu chuột xterm và phím vào các terminal ảo, đọc lại màn hình bằng pyte và đối chiếu nước đi với SQLite.
+Từ thư mục gốc, chạy `docker build -t caro-it4062:tui .` để build và kiểm tra C cùng CLI. Chạy tiếp `docker run --rm --network none caro-it4062:tui make test_clock test_tui`. Kịch bản [test_tui.py](../tests/test_tui.py) khởi chạy server với SQLite tạm, đưa tín hiệu chuột xterm và phím vào các terminal ảo, đọc lại màn hình bằng pyte và đối chiếu nước đi với SQLite.
 
 Trên Ubuntu, cài thêm `libncurses-dev python3-pyte` trước khi dùng hướng dẫn bên dưới. Để kiểm tra lỗi bộ nhớ trên Linux, chạy `make sanitize` rồi `./bin/caro_client --test` và `python3 tests/test_tui.py`. Riêng cấu hình sanitizer dùng `-fno-pie -no-pie` do bản ASan mặc định gặp lỗi khởi động ngẫu nhiên trong Docker. Chạy `make clean && make all` để quay lại bản thường.
 

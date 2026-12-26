@@ -11,6 +11,8 @@ Chạy lệnh ở thư mục gốc `caro-online/` trên Linux hoặc WSL. Bắt 
 | Ghi nước đi, cộng điểm, khôi phục dữ liệu | [unit/storage](unit/storage/) | `make test_storage` |
 | Xác thực tài khoản | [unit/auth](unit/auth/) | `make test_auth` |
 | Trạng thái client và đọc tọa độ | [unit/client](unit/client/) | `make client && ./bin/caro_client --test` |
+| Quỹ giờ, SQLite, 10 ván hết giờ và ngắt kết nối | [test_clock.py](test_clock.py) | `make test_clock` |
+| Giao diện ANSI không cần ncursesw | [test_tui_ansi.py](test_tui_ansi.py) | `make clean && make TUI=ansi test_tui` rồi `make clean` trước khi đổi cấu hình |
 | Chuột và bàn phím trên hai terminal ảo | [test_tui.py](test_tui.py) | `make test_tui` |
 
 ## Kiểm tra tích hợp theo mốc môn học

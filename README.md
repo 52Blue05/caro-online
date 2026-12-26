@@ -3,11 +3,14 @@
 **Lập trình mạng IT4062 · Nhóm 8**  
 Trịnh Ngọc Hoàng Nam (20235793) và Đào Nhật Hưng (20235737)
 
-Hai người chơi trên bàn 15×15. Server quản lý lượt, xác nhận nước đi, chấm điểm và lưu lịch sử vào SQLite. Mục tiêu kiểm thử: 20 client cùng chơi 10 trận.
+Hai người chơi trên bàn 15×15. Server quản lý lượt, tính giờ riêng cho X và O, xác nhận nước đi, chấm điểm và lưu lịch sử vào SQLite. Mục tiêu kiểm thử: 20 client cùng chơi 10 trận.
 
-[Chơi trong VS Code](#chơi-bằng-chuột-trong-terminal-vs-code) · [Theo dõi nước H8](docs/architecture.md) · [Chạy test](tests/README.md) · [Tài liệu và ôn bảo vệ](docs/README.md)
+[Chơi trong VS Code](#chơi-bằng-chuột-trong-terminal-vs-code) · [Theo dõi nước H8](docs/architecture.md) · [Đồng hồ thi đấu](docs/clock_mouse.md) · [Chạy test](tests/README.md) · [Tài liệu và ôn bảo vệ](docs/README.md)
 
 ## Học từ đâu?
+
+Mở [tài liệu ôn bảo vệ lập trình mạng](docs/HOC_VA_BAO_VE_LAP_TRINH_MANG.md) để tra từng hàm, khung TCP và câu hỏi vấn đáp. Xem [kết quả kiểm thử](docs/verification.md) để biết phạm vi các phép đo.
+
 
 1. **Luật cờ.** Đọc `game_check_win()` trong [game.c](src/server/game/game.c) và so với các thế cờ trong [game_wins.c](tests/unit/game/game_wins.c).
 2. **Một cú bấm.** Mở [tui.c](src/client/tui/tui.c), tìm `click()` rồi `place()`. Theo [sơ đồ nước H8](docs/architecture.md) để xem khi nào cả hai máy được vẽ quân X.
@@ -57,6 +60,12 @@ Hai client và server dùng TCP nội bộ trong cùng container. Chọn từng 
 4. Thử **Xin hòa**, **Đầu hàng** hoặc chơi đến khi có 5 quân liên tiếp. Về sảnh để xem điểm, **Xếp hạng** và **Lịch sử**. Mã ván nằm ở đầu bàn cờ.
 5. Thoát hai client từ sảnh rồi nhấn Ctrl+C ở server. **Lệnh có `--rm` xóa dữ liệu demo khi server dừng.** Để giữ SQLite qua các lần chạy, bỏ `--rm` khi tạo container và mở lại bằng `docker start -ai caro-demo`.
 
+Mặc định mỗi bên có **300 giây cho cả ván**. Để thử hết giờ trong 15 giây, thay lệnh ở Terminal 1 bằng lệnh dưới. Server dừng cả hai đồng hồ khi ghi nước hợp lệ hoặc chờ xử lý ngắt kết nối.
+
+~~~powershell
+docker run --rm -it --network none --name caro-demo caro-it4062:tui ./bin/caro_server -h 127.0.0.1 --time 15 -d demo.db
+~~~
+
 Hai client phải dùng bản server mới để tự trở về sảnh khi người mời rời mạng hoặc hết hạn. Nếu một bên ngắt kết nối trong ván, server khóa bàn trong 3 giây. Nếu cả hai rời trong khoảng này, ván bị hủy và không cộng điểm. Nếu một người còn lại, người đó nhận 3 điểm.
 
 ## Chạy thử trên Ubuntu hoặc WSL
@@ -87,10 +96,12 @@ TERM=xterm-256color ./bin/caro_client --tui -h 127.0.0.1 -p 8888
 
 Để chạy kiểm thử tích hợp, cài thêm `python3-pyte` và `iproute2`. Chạy `make test_tui` để thử chuột và bàn phím trên hai terminal ảo, xem [kịch bản kiểm tra](tests/test_tui.py). Khi build trên máy không có ncursesw, dùng `make clean && make TUI=0 all` để chỉ dùng CLI. Chạy `make clean` trước khi đổi cấu hình.
 
+Terminal tương tác tự chọn giao diện chuột. Có thể ép dùng giao diện bằng `--tui`. Nếu máy Linux thiếu ncursesw mà vẫn cần chuột, dùng `make clean && make TUI=ansi all` rồi `make TUI=ansi test_tui`. Xem [hai cách hiển thị](docs/clock_mouse.md).
+
 **Chế độ gõ lệnh** vẫn có thể dùng song song với client ncursesw.
 
 ```bash
-./bin/caro_client -h 127.0.0.1 -p 8888
+./bin/caro_client --cli -h 127.0.0.1 -p 8888
 ```
 
 Nhập từng lệnh sau khi nhận phản hồi của lệnh trước. Dòng `caro (guest)>` cho biết chưa đăng nhập. Cần đăng nhập để thách đấu.

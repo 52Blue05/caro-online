@@ -12,13 +12,13 @@
 
 ## 1. TỔNG QUAN & KIẾN TRÚC HỆ THỐNG
 
-Hệ thống Cờ Caro trực tuyến cho phép tối đa **64 kết nối TCP đồng thời** (`SERVER_MAX_CLIENTS`) và **32 ván cờ song song** (`CARO_MAX_GAMES`), hỗ trợ đăng ký/đăng nhập bảo mật, sảnh chờ trực tuyến, thách đấu thời gian thực, chơi cờ Caro 15×15, đầu hàng/xin hòa/xử thua rớt mạng, bảng xếp hạng phân trang và nhật ký ván đấu bền vững qua sự cố.
+Hệ thống Cờ Caro trực tuyến cho phép tối đa **64 kết nối TCP đồng thời** (`SERVER_MAX_CLIENTS`) và **32 ván cờ song song** (`CARO_MAX_GAMES`), hỗ trợ đăng ký/đăng nhập bảo mật, sảnh chờ trực tuyến, thách đấu thời gian thực, chơi cờ Caro 15×15 bằng chuột hoặc bàn phím, đầu hàng, xin hòa, xử thua khi hết giờ hoặc mất kết nối, bảng xếp hạng phân trang và nhật ký ván đấu bền vững qua sự cố.
 
 ### 1.1. Sơ đồ kiến trúc tổng thể
 
 ```mermaid
 flowchart LR
-    subgraph Clients["Client CLI (src/client/interactive.c)"]
+    subgraph Clients["Client TUI và CLI (src/client/interactive.c)"]
         CLI1["Client 1 (poll: stdin + sock_fd)"]
         CLI2["Client N (poll: stdin + sock_fd)"]
     end
@@ -57,7 +57,8 @@ flowchart LR
 | **Luật cờ Caro** | `include/game.h`, `src/server/game/game.c` | Bàn cờ 15×15 độc lập mạng/SQL: đặt quân, kiểm tra thắng 4 hướng (`>= 5` quân, hỗ trợ overline), hòa 225 ô. |
 | **Lưu trữ & Bảo mật** | `include/storage.h`, `schema.sql`, `src/storage/`, `include/auth.h`, `src/server/lobby/auth.c` | SQLite WAL, schema `users`/`games`/`moves`, `BEGIN IMMEDIATE` quyết toán, crash recovery, salt 16B + so sánh constant-time. |
 | **Server Core** | `include/server.h`, `src/server/network/event_loop.c`, `src/server/network/io.c`, `src/server/game/match_move.c`, `src/server/db/db_queue.c` | Vòng lặp `poll()`, I/O non-blocking, budget chống starvation, quản lý lời mời/ván đấu, DB worker & telemetry `[DIAG]`. |
-| **Client CLI** | `src/client/interactive.c` | `poll()` ghép kênh `stdin` và `sock_fd`, tự theo dõi `seq`, nhập tọa độ `row col` hoặc `H8`, bàn cờ ASCII 15×15, `--test` (13/13). |
+| **Client TUI và CLI** | `src/client/interactive.c`, `src/client/tui/`, `src/client/ansi/` | `poll()` theo dõi terminal và socket. Chọn ô bằng chuột hoặc phím. Dùng `--cli` để gõ lệnh. |
+| **Đồng hồ** | `src/server/game/match_clock.c`, `src/client/clock.c` | Server cấp 300 giây mỗi người, dừng khi ghi nước đi hoặc chờ xử lý mất kết nối. Client chỉ hiển thị. [Quy tắc và kiểm thử](../clock_mouse.md). |
 
 ---
 

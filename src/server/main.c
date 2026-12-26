@@ -30,6 +30,7 @@ int main(int argc, char *argv[]) {
     const char *db_path = NULL;
     bool test_mode = false;
     int diag_interval_sec = -1;
+    uint32_t seconds = DEFAULT_GAME_SECONDS;
 
     for (int i = 1; i < argc; ++i) {
         if (strcmp(argv[i], "-p") == 0 && i + 1 < argc) {
@@ -40,11 +41,17 @@ int main(int argc, char *argv[]) {
             db_path = argv[++i];
         } else if (strcmp(argv[i], "--diag-interval") == 0 && i + 1 < argc) {
             diag_interval_sec = atoi(argv[++i]);
+        } else if (strcmp(argv[i], "--time") == 0) {
+            if (++i == argc || !protocol_parse_uint32(argv[i], &seconds) ||
+                seconds < 1 || seconds > 86400) {
+                fputs("Expected --time <1..86400 seconds per player>\n", stderr);
+                return 1;
+            }
         } else if (strcmp(argv[i], "--test") == 0) {
             test_mode = true;
         } else if (strcmp(argv[i], "--help") == 0) {
             printf("Caro Server (C/Linux)\n");
-            printf("Usage: %s [-h host] [-p port] [-d db_path] [--diag-interval sec] [--test]\n", argv[0]);
+            printf("Usage: %s [-h host] [-p port] [-d db_path] [--time seconds-per-player] [--diag-interval sec] [--test]\n", argv[0]);
             return 0;
         }
     }
@@ -63,6 +70,8 @@ int main(int argc, char *argv[]) {
         fprintf(stderr, "[-] Failed to initialize server\n");
         return 1;
     }
+    g_server.player_time_ms = seconds * 1000;
+    printf("[CLOCK] %u seconds per player per game\n", seconds);
     if (diag_interval_sec >= 0) {
         g_server.diag_interval_sec = diag_interval_sec;
     }

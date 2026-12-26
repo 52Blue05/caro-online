@@ -122,6 +122,13 @@ static void lobby(client_ctx_t *ctx) {
     }
 }
 
+/* Tô đỏ đồng hồ ở mười giây cuối của bên đang đi. */
+static void draw_clock(client_ctx_t *ctx, int x, char stone, int seconds) {
+    bool active = ctx->clock.active == stone;
+    int style = active ? (seconds <= 10 ? DANGER : GOOD) : A_NORMAL;
+    label(ctx->ui, 19, x, style, "%c %c  %02d:%02d", active ? '>' : ' ', stone, seconds/60, seconds%60);
+}
+
 /* Vẽ bàn cờ, đánh dấu nước cuối và lưu gốc bàn để xác định ô bấm. */
 static void board(client_ctx_t *ctx) {
     struct tui *u = ctx->ui;
@@ -148,6 +155,10 @@ static void board(client_ctx_t *ctx) {
             label(u, 4+r, gx+c*CELL_WIDTH, style, last ? "[%s]" : " %s ",
                   cell == CELL_X ? "X" : cell == CELL_O ? "O" : "·");
         }
+    }
+    if (ctx->clock.active) {
+        draw_clock(ctx, gx, 'X', ctx->clock.x_seconds);
+        draw_clock(ctx, gx + 24, 'O', ctx->clock.o_seconds);
     }
     if (u->confirming) {
         label(u, 20, 1, DANGER, "Đầu hàng?");

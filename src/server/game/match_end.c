@@ -85,9 +85,12 @@ void game_manager_handle_disconnect(server_t *srv, int disconnected_idx) {
     if (!slot || slot->settled || slot->pending_settle) return;
 
     int64_t now = server_current_time_ms();
+    if (clock_expired(srv, slot, now)) return;
     if (slot->pending_disconnect_idx < 0) {
         slot->pending_disconnect_idx = disconnected_idx;
         slot->disconnect_deadline_ms = now + 3000;
+        /* Đang ghi MOVE thì đồng hồ đã dừng, tránh trừ thời gian lần thứ hai. */
+        if (!slot->pending_move) clock_pause(srv, slot, now);
     } else if (slot->pending_disconnect_idx != disconnected_idx &&
                now <= slot->disconnect_deadline_ms) {
         slot->both_disconnected = true;
