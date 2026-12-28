@@ -69,7 +69,7 @@ static int server_count_open_fds(void) {
         count++;
     }
     closedir(dir);
-    /* Exclude the temporary fd opened by opendir("/proc/self/fd") */
+    /* Loại trừ mô tả tệp tạm do opendir("/proc/self/fd") mở */
     return (count > 0) ? (count - 1) : 0;
 #endif
 }

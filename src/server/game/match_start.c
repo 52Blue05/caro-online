@@ -133,7 +133,7 @@ void game_created(server_t *srv, const db_response_t *resp) {
         return;
     }
 
-    /* Both alive and DB COMMIT succeeded: initialize game & emit GAME_START */
+    /* Cả hai còn kết nối và DB COMMIT thành công: khởi tạo ván và phát GAME_START */
     client_conn_t *cX = &srv->clients[px];
     client_conn_t *cO = &srv->clients[po];
     game_init(&slot->game, gid, cX->fd, cO->fd, cX->user_id, cO->user_id);

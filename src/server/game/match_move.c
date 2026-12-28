@@ -7,7 +7,7 @@ int game_manager_handle_move(server_t *srv, int idx, uint32_t game_id, uint32_t 
     if (!srv || idx < 0 || idx >= SERVER_MAX_CLIENTS) return -1;
     client_conn_t *c = &srv->clients[idx];
 
-    /* Step 1: Session state validation */
+    /* Bước 1: Kiểm tra trạng thái phiên */
     if (c->state != STATE_IN_GAME || c->current_game_id != game_id || game_id == 0) {
         return server_send_err_ref(srv, idx, game_id, ERR_NOT_IN_GAME, "Not currently in this game");
     }
@@ -28,30 +28,30 @@ int game_manager_handle_move(server_t *srv, int idx, uint32_t game_id, uint32_t 
     int64_t now = server_current_time_ms();
     if (clock_expired(srv, slot, now)) return 0;
 
-    /* Step 2: Game membership check */
+    /* Bước 2: Kiểm tra người chơi thuộc ván đấu */
     bool is_x = (slot->player_x_idx == idx && slot->player_x_gen == c->generation);
     bool is_o = (slot->player_o_idx == idx && slot->player_o_gen == c->generation);
     if (!is_x && !is_o) {
         return server_send_err_ref(srv, idx, game_id, ERR_NOT_IN_GAME, "Player not assigned to this match");
     }
 
-    /* Step 3: Turn validation */
+    /* Bước 3: Kiểm tra đúng lượt */
     caro_cell_t mover_stone = is_x ? CELL_X : CELL_O;
     if (slot->game.current_turn != mover_stone) {
         return server_send_err_ref(srv, idx, game_id, ERR_NOT_YOUR_TURN, "Not your turn");
     }
 
-    /* Step 4: Sequence validation */
+    /* Bước 4: Kiểm tra số thứ tự nước đi */
     if (seq != slot->game.expected_seq) {
         return server_send_err_ref(srv, idx, game_id, ERR_SEQ_MISMATCH, "Sequence number mismatch");
     }
 
-    /* Step 5: Coordinate bounds validation [0..14] */
+    /* Bước 5: Kiểm tra tọa độ nằm trong phạm vi [0..14] */
     if (row < 0 || row >= CARO_BOARD_SIZE || col < 0 || col >= CARO_BOARD_SIZE) {
         return server_send_err_ref(srv, idx, game_id, ERR_INVALID_MOVE, "Coordinates out of bounds");
     }
 
-    /* Step 6: Empty cell validation */
+    /* Bước 6: Kiểm tra ô cờ còn trống */
     if (slot->game.board[row][col] != CELL_EMPTY) {
         return server_send_err_ref(srv, idx, game_id, ERR_INVALID_MOVE, "Cell is already occupied");
     }
@@ -98,13 +98,13 @@ void move_recorded(server_t *srv, const db_response_t *resp) {
     uint32_t opp_gen = is_x ? slot->player_o_gen : slot->player_x_gen;
 
     if (resp->status_code != STORAGE_OK) {
-        /* DB write failed: do NOT mutate board/turn/seq */
+        /* Ghi cơ sở dữ liệu thất bại: KHÔNG thay đổi bàn cờ, lượt hoặc số thứ tự */
         if (server_client_alive(srv, mover_idx, mover_gen)) {
             server_send_err_ref(srv, mover_idx, resp->game_id, ERR_DATABASE,
                                 "Database error recording move");
         }
     } else {
-        /* DB COMMIT succeeded: apply move, emit ACK/BROADCAST, log, check win/draw */
+        /* COMMIT cơ sở dữ liệu thành công: áp dụng nước đi, gửi ACK/PHÁT TIN, ghi nhật ký, kiểm tra thắng/hòa */
         game_make_move(&slot->game, slot->pending_move_stone, resp->row, resp->col);
 
         char payload[PROTO_MAX_PAYLOAD_SIZE];
@@ -131,8 +131,8 @@ void move_recorded(server_t *srv, const db_response_t *resp) {
         clock_resume(srv, slot);
     }
 
-    /* A committed winning move takes precedence. The event loop checks
-       any pending disconnect after the worker has finished this move. */
+    /* Nước đi thắng đã được ghi thành công được ưu tiên xử lý trước.
+       Vòng lặp sự kiện sẽ kiểm tra ngắt kết nối đang chờ sau khi luồng worker hoàn tất nước đi này. */
     if (slot->pending_resign_idx >= 0 && slot->game.status != GAME_STATUS_FINISHED) {
         int res_idx = slot->pending_resign_idx;
         slot->pending_resign_idx = -1;

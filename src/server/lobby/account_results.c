@@ -68,7 +68,7 @@ static void login_result(server_t *srv, const db_response_t *resp) {
     auth_throttle_entry_t *th = server_get_or_create_throttle_entry(srv, resp->username);
 
     if (resp->status_code != 0) {
-        /* Login failed: increment failure counter */
+        /* Đăng nhập thất bại: tăng bộ đếm lần đăng nhập sai */
         time_t now = time(NULL);
         th->failed_attempts++;
         th->last_attempt_ts = now;
@@ -83,7 +83,7 @@ static void login_result(server_t *srv, const db_response_t *resp) {
         return;
     }
 
-    /* Single active session check */
+    /* Kiểm tra chỉ có một phiên hoạt động */
     bool already_logged_in = false;
     for (int i = 0; i < SERVER_MAX_CLIENTS; ++i) {
         if (i != idx && srv->clients[i].fd >= 0 &&
@@ -104,11 +104,11 @@ static void login_result(server_t *srv, const db_response_t *resp) {
         return;
     }
 
-    /* Login successful: reset throttling counters */
+    /* Đăng nhập thành công: đặt lại bộ đếm giới hạn đăng nhập sai */
     th->failed_attempts = 0;
     th->lockout_until = 0;
 
-    /* Update client session state */
+    /* Cập nhật trạng thái phiên của máy khách */
     c->user_id = resp->user_id;
     snprintf(c->username, sizeof(c->username), "%s", resp->username);
     c->state = STATE_IN_LOBBY;
@@ -121,7 +121,7 @@ static void login_result(server_t *srv, const db_response_t *resp) {
              resp->user_id, resp->points, resp->wins, resp->draws, resp->losses);
     server_send_ok(srv, idx, resp->req_id, extra);
 
-    /* Broadcast updated online list to lobby */
+    /* Phát danh sách người trực tuyến đã cập nhật tới sảnh */
     server_broadcast_online_list(srv);
 }
 

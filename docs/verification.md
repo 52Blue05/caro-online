@@ -2,6 +2,8 @@
 
 [Chọn bài test theo phần vừa sửa](../tests/README.md) · [Hướng dẫn build trên Windows và OneDrive](../README.md#chơi-bằng-chuột-trong-terminal-vs-code)
 
+**Bản kiểm thử 26/12/2026:** [Kết quả trên mã gốc và bản sửa xử lý hòa](kiem_thu_26122026.md). Số liệu dưới đây thuộc các lần đo trước.
+
 ## Kết quả sau khi hợp nhất đồng hồ và hai giao diện
 
 Các bài thử chạy trong Docker Linux trên cùng máy, dùng TCP nội bộ và cơ sở dữ liệu tạm. Hai giao diện được kiểm tra bằng terminal mô phỏng. Trước khi trình chiếu, hãy kiểm tra kích thước và cách terminal VS Code nhận chuột.

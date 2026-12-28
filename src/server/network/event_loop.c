@@ -18,7 +18,7 @@ static bool server_client_has_pending_frame(const client_conn_t *c) {
 
 /* Lập danh sách cần theo dõi và chọn thời gian chờ cho poll. */
 static int prepare_poll(server_t *srv) {
-    /* Rebuild poll array: Index 0 = listen_fd, Index 1 = db_pipe[0] */
+    /* Tái dựng mảng poll: chỉ mục 0 là listen_fd, chỉ mục 1 là db_pipe[0] */
     srv->poll_fds[0].fd = srv->listen_fd;
     srv->poll_fds[0].events = POLLIN;
     srv->poll_fds[0].revents = 0;
@@ -31,7 +31,7 @@ static int prepare_poll(server_t *srv) {
 
     nfds_t nfds = 2;
 
-    /* Compact active clients into poll_fds starting at index 2 */
+    /* Dồn các máy khách hoạt động vào poll_fds bắt đầu từ chỉ mục 2 */
     for (int i = 0; i < SERVER_MAX_CLIENTS; ++i) {
         if (srv->clients[i].fd >= 0) {
             srv->poll_fds[nfds].fd = srv->clients[i].fd;
@@ -59,7 +59,7 @@ static int prepare_poll(server_t *srv) {
 
 /* Kiểm tra khung dở, lời mời hết hạn và yêu cầu in thống kê. */
 static void check_timeouts_and_diagnostics(server_t *srv) {
-    /* Slowloris attack mitigation: check only clients holding an incomplete frame */
+    /* Giảm thiểu tấn công Slowloris: chỉ kiểm tra máy khách đang giữ khung chưa hoàn chỉnh */
     time_t now = time(NULL);
     for (int i = 0; i < SERVER_MAX_CLIENTS; ++i) {
         client_conn_t *c = &srv->clients[i];
@@ -73,7 +73,7 @@ static void check_timeouts_and_diagnostics(server_t *srv) {
         }
     }
 
-    /* On-demand or periodic server diagnostics */
+    /* Chẩn đoán máy chủ theo yêu cầu hoặc định kỳ */
     if (srv->diag_requested) {
         srv->diag_requested = 0;
         srv->last_diag_ms = server_current_time_ms();
@@ -86,13 +86,13 @@ static void check_timeouts_and_diagnostics(server_t *srv) {
         }
     }
 
-    /* Check challenge invite timeouts */
+    /* Kiểm tra lời mời thách đấu hết hạn */
     challenge_check_timeouts(srv);
 }
 
 /* Xử lý sự kiện đọc, ghi và các khung còn trong bộ đệm. */
 static void process_client_events(server_t *srv, int ret) {
-    /* 3. Handle I/O events on active client sockets (indices 2 .. poll_count - 1) */
+    /* 3. Xử lý sự kiện I/O trên socket máy khách đang hoạt động (chỉ mục 2 .. poll_count - 1) */
     bool client_read_handled[SERVER_MAX_CLIENTS] = {false};
 
     if (ret > 0) {
@@ -122,7 +122,7 @@ static void process_client_events(server_t *srv, int ret) {
         }
     }
 
-    /* 4. Process pending complete frames */
+    /* 4. Xử lý các khung hoàn chỉnh đang chờ */
     for (int i = 0; i < SERVER_MAX_CLIENTS; ++i) {
         if (srv->clients[i].fd >= 0 && !client_read_handled[i]) {
             if (server_client_has_pending_frame(&srv->clients[i])) {
@@ -154,12 +154,12 @@ int server_run(server_t *srv) {
 
         clock_check_all(srv);
         check_timeouts_and_diagnostics(srv);
-        /* 1. Handle incoming connections on listener */
+        /* 1. Xử lý kết nối mới đến trên socket lắng nghe */
         if (ret > 0 && (srv->poll_fds[0].revents & POLLIN)) {
             server_accept_new_client(srv);
         }
 
-        /* 2. Handle DB worker responses on self-pipe */
+        /* 2. Xử lý phản hồi của luồng cơ sở dữ liệu qua đường ống tự đánh thức */
         if (ret > 0 && (srv->poll_fds[1].revents & POLLIN)) {
             server_handle_db_responses(srv);
         }

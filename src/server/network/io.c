@@ -10,13 +10,13 @@ int server_queue_send(server_t *srv, int idx, const uint8_t *data, size_t len) {
     client_conn_t *c = &srv->clients[idx];
     if (c->fd < 0) return -1;
 
-    /* If all queued bytes were already sent, reset offset and length */
+    /* Nếu đã gửi hết byte trong hàng đợi thì đặt lại offset và độ dài */
     if (c->tx_offset >= c->tx_len) {
         c->tx_len = 0;
         c->tx_offset = 0;
     }
 
-    /* If space is tight and dead space exists before tx_offset, compact */
+    /* Nếu gần hết không gian còn vùng trống trước tx_offset thì dồn dữ liệu */
     if (c->tx_len + len > sizeof(c->tx_buf) && c->tx_offset > 0) {
         memmove(c->tx_buf, c->tx_buf + c->tx_offset, c->tx_len - c->tx_offset);
         c->tx_len -= c->tx_offset;
@@ -42,7 +42,7 @@ int server_process_pending_frames(server_t *srv, int idx) {
     client_conn_t *c = &srv->clients[idx];
     if (c->fd < 0) return -1;
 
-    /* Unpack frames from accumulated rx_buf up to SERVER_FRAME_BUDGET */
+    /* Giải mã khung trong rx_buf tích lũy đến giới hạn SERVER_FRAME_BUDGET */
     size_t frames_processed = 0;
     while (c->rx_len > 0 && frames_processed < SERVER_FRAME_BUDGET) {
         char payload[PROTO_MAX_PAYLOAD_SIZE + 1];
@@ -63,7 +63,7 @@ int server_process_pending_frames(server_t *srv, int idx) {
             return -1;
         }
 
-        /* Slide remaining bytes in rx_buf */
+        /* Dời các byte còn lại trong rx_buf */
         if (consumed > 0 && consumed <= c->rx_len) {
             memmove(c->rx_buf, c->rx_buf + consumed, c->rx_len - consumed);
             c->rx_len -= consumed;
@@ -73,10 +73,10 @@ int server_process_pending_frames(server_t *srv, int idx) {
         srv->diag_frames_processed++;
         c->last_active_ts = time(NULL);
 
-        /* Dispatch application message */
+        /* Chuyển thông điệp ứng dụng tới hàm xử lý */
         server_handle_client_payload(srv, idx, payload, payload_len);
 
-        /* Check if handler disconnected the client */
+        /* Kiểm tra hàm xử lý có ngắt kết nối máy khách không */
         if (c->fd < 0) {
             return -1;
         }
@@ -93,7 +93,7 @@ int server_handle_client_read(server_t *srv, int idx) {
 
     size_t total_read = 0;
 
-    /* Non-blocking read until EAGAIN / EWOULDBLOCK or SERVER_READ_BUDGET_BYTES */
+    /* Đọc không chặn cho đến EAGAIN/EWOULDBLOCK hoặc hết SERVER_READ_BUDGET_BYTES */
     while (total_read < SERVER_READ_BUDGET_BYTES) {
         if (c->rx_len >= sizeof(c->rx_buf)) {
             server_disconnect_client(srv, idx, "RX buffer full without valid frame");

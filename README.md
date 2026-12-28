@@ -7,6 +7,28 @@ Hai người chơi trên bàn 15×15. Server quản lý lượt, tính giờ ri�
 
 [Chơi trong VS Code](#chơi-bằng-chuột-trong-terminal-vs-code) · [Theo dõi nước H8](docs/architecture.md) · [Đồng hồ thi đấu](docs/clock_mouse.md) · [Chạy test](tests/README.md) · [Tài liệu và ôn bảo vệ](docs/README.md)
 
+## Chạy nhanh bản đã kiểm thử ngày 26/12/2026
+
+Đây là mã nguồn sạch, không kèm tài khoản, cơ sở dữ liệu hoặc thư mục build cũ. Trong Ubuntu/WSL, mở thư mục có Makefile và chạy:
+
+```bash
+sudo apt update
+sudo apt install -y build-essential libsqlite3-dev libncurses-dev ncurses-base python3
+make clean
+make all
+./bin/caro_server -h 127.0.0.1 -p 8888 -d demo.db --time 15
+```
+
+Giữ server đang chạy, mở hai terminal khác tại cùng thư mục. Trong **mỗi** cửa sổ:
+
+```bash
+TERM=xterm-256color ./bin/caro_client --tui -h 127.0.0.1 -p 8888
+```
+
+Đăng ký rồi đăng nhập bằng hai tên khác nhau. Bên mời đi X. Chơi thử: X lần lượt bấm H8, I8, J8, K8, L8; O xen kẽ H9, I9, J9, K9. Nếu muốn chơi lâu, bỏ `--time 15` lúc khởi động server để có 5 phút mỗi người. Dùng Docker Desktop theo mục **Chơi bằng chuột trong terminal VS Code** bên dưới nếu không dùng Ubuntu/WSL.
+
+**Thay đổi so với tệp gốc:** Server kiểm tra người có quyền trả lời đề nghị hòa. Chạy `python3 tests/test_draw.py` sau khi build. [Kết quả kiểm thử và phạm vi bản sửa](docs/kiem_thu_26122026.md).
+
 ## Học từ đâu?
 
 Mở [tài liệu ôn bảo vệ lập trình mạng](docs/HOC_VA_BAO_VE_LAP_TRINH_MANG.md) để tra từng hàm, khung TCP và câu hỏi vấn đáp. Xem [kết quả kiểm thử](docs/verification.md) để biết phạm vi các phép đo.

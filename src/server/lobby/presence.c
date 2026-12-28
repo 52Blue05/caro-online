@@ -41,7 +41,7 @@ static int send_presence(server_t *srv, int target, uint32_t request_id) {
     }
 
     if (target >= 0) return server_queue_send(srv, target, frame_buf, frame_len);
-    /* Push presence list to clients active in lobby or in invite */
+    /* Gửi danh sách trạng thái tới máy khách đang ở sảnh hoặc đang chờ lời mời */
     for (int i = 0; i < SERVER_MAX_CLIENTS; ++i) {
         if (srv->clients[i].fd >= 0 &&
             (srv->clients[i].state == STATE_IN_LOBBY ||

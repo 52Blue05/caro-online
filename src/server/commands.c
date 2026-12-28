@@ -34,6 +34,43 @@ static int account_request(server_t *srv, int idx, const protocol_msg_t *msg) {
     return server_queue_db_request(srv, &req);
 }
 
+/* Mỗi ván chỉ có một đề nghị hòa. Ghi nhận bên đề nghị trước khi chờ trả lời. */
+static int handle_draw(server_t *srv, game_slot_t *slot, int idx, const protocol_msg_t *msg) {
+    uint32_t gid = slot->game.game_id;
+    bool is_x = idx == slot->player_x_idx;
+    int opponent = is_x ? slot->player_o_idx : slot->player_x_idx;
+    caro_cell_t me = is_x ? CELL_X : CELL_O;
+    caro_cell_t other = is_x ? CELL_O : CELL_X;
+    bool offer = msg->cmd == CMD_OFFER_DRAW;
+    char payload[64];
+
+    if (msg->game_id != gid || msg->token_count != (offer ? 2 : 3))
+        return server_send_err_ref(srv, idx, gid, ERR_INVALID_PARAM, "Invalid draw request");
+    if (offer) {
+        if (slot->draw_offered_by != CELL_EMPTY)
+            return server_send_err_ref(srv, idx, gid, ERR_INVALID_PARAM, "Draw offer already pending");
+        slot->draw_offered_by = me;
+        snprintf(payload, sizeof(payload), "OFFER_DRAW\t%u\n", gid);
+    } else {
+        if (slot->draw_offered_by != other)
+            return server_send_err_ref(srv, idx, gid, ERR_INVALID_PARAM, "No draw offer from opponent");
+        const char *answer = msg->tokens[2];
+        if (!strcmp(answer, "1") || !strcasecmp(answer, "ACCEPT")) {
+            /* Không quyết toán hòa khi nước vừa đi còn có thể kết thúc ván. */
+            if (slot->pending_move)
+                return server_send_err_ref(srv, idx, gid, ERR_DATABASE, "Move pending; try again");
+            return game_manager_conclude(srv, gid, "DRAW", "MUTUAL_AGREEMENT", -1, -1, true);
+        }
+        if (strcmp(answer, "0") && strcasecmp(answer, "DECLINE"))
+            return server_send_err_ref(srv, idx, gid, ERR_INVALID_PARAM, "Invalid draw response");
+        slot->draw_offered_by = CELL_EMPTY;
+        snprintf(payload, sizeof(payload), "DRAW_RESP\t%u\t0\n", gid);
+    }
+    uint32_t generation = is_x ? slot->player_o_gen : slot->player_x_gen;
+    if (!server_client_alive(srv, opponent, generation)) return 0;
+    return server_send_payload_str(srv, opponent, payload);
+}
+
 /* Xử lý đầu hàng, đề nghị hòa và trả lời đề nghị hòa. */
 static int match_control(server_t *srv, int idx, const protocol_msg_t *msg) {
     client_conn_t *c = &srv->clients[idx];
@@ -71,21 +108,7 @@ static int match_control(server_t *srv, int idx, const protocol_msg_t *msg) {
     if (!slot || slot->pending_create || slot->settled || slot->pending_settle)
         return server_send_err_ref(srv, idx, gid, ERR_GAME_NOT_FOUND, "Game not active");
 
-    bool is_x = idx == slot->player_x_idx;
-    int opponent = is_x ? slot->player_o_idx : slot->player_x_idx;
-    uint32_t generation = is_x ? slot->player_o_gen : slot->player_x_gen;
-    char payload[64];
-    if (msg->cmd == CMD_OFFER_DRAW) {
-        snprintf(payload, sizeof(payload), "OFFER_DRAW\t%u\n", gid);
-    } else {
-        const char *answer = msg->token_count > 2 ? msg->tokens[2] : "";
-        if (!strcmp(answer, "1") || !strcasecmp(answer, "ACCEPT"))
-            return game_manager_conclude(srv, gid, "DRAW", "MUTUAL_AGREEMENT", -1, -1, true);
-        snprintf(payload, sizeof(payload), "DRAW_RESP\t%u\t0\n", gid);
-    }
-    if (server_client_alive(srv, opponent, generation))
-        server_send_payload_str(srv, opponent, payload);
-    return 0;
+    return handle_draw(srv, slot, idx, msg);
 }
 
 /* Phân tích thông điệp nhận được và gọi hàm xử lý lệnh tương ứng. */
@@ -97,7 +120,7 @@ int server_handle_client_payload(server_t *srv, int idx, const char *payload, si
     protocol_msg_t msg;
     int parse_res = protocol_parse_msg(payload, len, &msg);
     if (parse_res != PROTO_OK) {
-        /* Check if this was an invalid MOVE command (e.g. coordinates out of bounds >14) */
+        /* Kiểm tra xem đây có phải là lệnh MOVE không hợp lệ không (ví dụ tọa độ vượt quá 14) */
         char temp_tokens[PROTO_MAX_TOKENS][PROTO_MAX_TOKEN_LEN];
         int tok_count = 0;
         if (protocol_tokenize(payload, len, temp_tokens, &tok_count) == PROTO_OK && tok_count >= 2) {

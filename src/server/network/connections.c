@@ -94,7 +94,7 @@ int server_accept_new_client(server_t *srv) {
             server_log_event(stdout, "ACCEPT", "client=%d fd=%d gen=%u addr=%s:%u name=%s",
                              slot, client_fd, c->generation, c->ip_str, c->port, c->username);
 
-            /* Broadcast updated presence list to lobby */
+            /* Phát danh sách trạng thái đã cập nhật tới sảnh */
             server_broadcast_online_list(srv);
         } else {
             server_log_event(stderr, "OVERLOAD", "server_full max_clients=%d rejected_fd=%d",
@@ -120,7 +120,7 @@ void server_disconnect_client(server_t *srv, int idx, const char *reason) {
                      idx, old_fd, old_gen, c->ip_str, c->port, gid,
                      reason ? reason : "Unknown reason");
 
-    /* Close socket and mark disconnected early to prevent re-entrant broadcasts/sends */
+    /* Đóng socket và đánh dấu ngắt sớm để tránh phát tin hoặc gửi dữ liệu đệ quy */
     socket_close(old_fd);
     c->fd = -1;
     c->state = STATE_DISCONNECTED;
@@ -131,15 +131,15 @@ void server_disconnect_client(server_t *srv, int idx, const char *reason) {
         srv->active_clients_count--;
     }
 
-    /* Handle challenge disconnect cleanup */
+    /* Dọn dẹp trạng thái lời mời khi mất kết nối */
     challenge_handle_disconnect(srv, idx);
 
-    /* If client was in an active game, forfeit cleanly and notify opponent via GAME_OVER */
+    /* Nếu máy khách đang trong ván, xử lý thua sạch sẽ và báo đối thủ bằng GAME_OVER */
     if (gid > 0) {
         game_manager_handle_disconnect(srv, idx);
     }
 
-    c->generation++; /* Monotonically increment generation counter to discard stale results */
+    c->generation++; /* Tăng số thế hệ đơn điệu để loại bỏ kết quả cũ */
     c->last_active_ts = 0;
     c->user_id = 0;
     c->username[0] = '\0';
@@ -148,6 +148,6 @@ void server_disconnect_client(server_t *srv, int idx, const char *reason) {
     memset(c->rx_buf, 0, sizeof(c->rx_buf));
     memset(c->tx_buf, 0, sizeof(c->tx_buf));
 
-    /* Broadcast updated presence list to lobby */
+    /* Phát danh sách trạng thái đã cập nhật tới sảnh */
     server_broadcast_online_list(srv);
 }

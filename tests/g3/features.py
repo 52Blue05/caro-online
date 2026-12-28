@@ -281,6 +281,7 @@ def run_tier1_features(suite):
             g_id = c1.current_game_id
 
             c1.offer_draw(g_id)
+            assert c2.wait_for_msg("OFFER_DRAW", ref_id=g_id, timeout=3.0), "Missing draw offer"
             c2.respond_draw(g_id, accept=True)
 
             go1 = c1.wait_for_game_over(g_id, timeout=3.0)

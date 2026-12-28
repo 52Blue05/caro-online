@@ -103,6 +103,8 @@ void client_match_event(client_ctx_t *ctx, const protocol_msg_t *msg) {
 
         case CMD_OFFER_DRAW: {
             if (ctx->state == CLI_STATE_IN_GAME && msg->game_id == ctx->current_game_id) {
+                /* Nếu hai bên cùng bấm, server chỉ chuyển đề nghị đến trước. */
+                ctx->draw_offered_by_me = false;
                 ctx->draw_offered_to_me = true;
                 if (ctx->ui) break;
                 printf("\n======================================================================\n");

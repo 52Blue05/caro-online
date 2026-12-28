@@ -1,0 +1,64 @@
+Caro Online • 26/12/2026 • Trích log thực thi trên Linux
+
+--- g2 ---
+[2026-12-26 18:08:29]     Details: FD Tracking Assertion Failed: Expected 9 FDs after canary connect, got 8
+FINAL OUTCOME: 25 / 26 SUITES PASSED (96.2%) — 1 FAILED
+
+--- g2-retest ---
+[2026-12-26 18:09:22]     Details: Baseline: 6 FDs -> Peak: 28 FDs -> Final: 6 FDs (0 leaked descriptors). Canary peers survived 60 churn cycles unperturbed.
+FINAL OUTCOME: 26 / 26 SUITES PASSED (100.0%) — ALL CRITERIA VERIFIED (PASS)
+
+--- fixbuild ---
+RESULTS: 187 / 187 tests passed
+RESULTS: 134 / 134 tests passed
+RESULTS: 326 / 326 tests passed
+Auth Tests Summary: 52 / 52 passed
+
+--- fclient ---
+[+] All client self-tests passed (13/13)
+
+--- ftui ---
+PASS  masked password, mouse registration and login
+PASS  declined + expired invite, recipient can immediately invite back
+PASS  mouse, arrow + Enter, resize, margins, wrong turn, occupied cell, double click [(1, 'X', 7, 7), (2, 'O', 8, 7), (3, 'X', 0, 0), (4, 'O', 14, 14)]
+PASS  offer, reject, accept draw + history and ranking
+PASS  resign cancel + confirm
+PASS  restored tty, double disconnect without score change ('INTERRUPTED', 'ABORTED', 'BOTH_DISCONNECTED', None) [(1, 0, 1, 1), (4, 1, 1, 0)]
+PASS  inviter exit, frozen board, one disconnect settled after 3.13s (+3)
+PASS  five in a row entirely by mouse, winner and loser agree
+PASS  ncursesw countdown, turn change, TIMEOUT on both screens
+PASS: both clocks, SQLite lock pause, rematch, invalid and late moves, TIMEOUT, SQLite scores
+PASS: 20 clients, 10 simultaneous timeouts, 5 X wins, 5 O wins, 30 points
+PASS: 2s clock suspended through 3s disconnect window, survivor wins once
+
+--- draw ---
+PASS: no draw without an offer
+PASS: cannot accept one's own offer
+PASS: second offer cannot replace first
+PASS: invalid answer keeps pending offer
+PASS: refused offer expires
+PASS: valid draw after a move, one point each
+PASS: new game does not inherit the last offer
+
+--- fansi-clean ---
+PASS: login, challenge, mouse H8 + H9, resize, clocks, timeout, replay, keyboard, draw, restore
+
+--- f1 ---
+[2026-12-26 18:10:58]    FINAL INTEGRATION RESULTS: 7 / 7 SUITES PASSED
+
+--- f2 ---
+[2026-12-26 18:11:14]     Details: Baseline: 6 FDs -> Peak: 28 FDs -> Final: 6 FDs (0 leaked descriptors). Canary peers survived 60 churn cycles unperturbed.
+FINAL OUTCOME: 26 / 26 SUITES PASSED (100.0%) — ALL CRITERIA VERIFIED (PASS)
+
+--- f3 ---
+[2026-12-26 18:12:08] FINAL OUTCOME: 28 / 28 TEST CASES PASSED (100.0%) — ALL CRITERIA VERIFIED (PASS)
+
+--- f4 ---
+[2026-12-26 18:11:34]     Details: 20 clients / 10 concurrent matches settled (27pts); FDs returned to baseline=9
+[2026-12-26 18:11:35] FINAL OUTCOME: 81 / 81 TEST CASES PASSED (100.0%) -- ALL CRITERIA VERIFIED (PASS)
+
+--- f5 ---
+Cannot open netlink socket: Operation not permitted
+[2026-12-26 18:12:42] [PASS] T5H3-01 (299.5 ms) - 2-CLI interactive async invite/move while waiting on stdin + ss -tan + no cross-match leakage | 2-CLI async invite/move OK, no bg_gid=344 leakage, ss -tan verified (LISTEN=1, ESTAB=8)
+G5 SUMMARY: 7/7 tests PASSED
+T5H1 LOAD METRICS: rounds=32, matches=320, moves=2880, p50=25.37ms, p95=71.51ms, avg=31.91ms, max=240.47ms, FDs=9->9

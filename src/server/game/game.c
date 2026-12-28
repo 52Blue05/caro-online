@@ -64,20 +64,20 @@ bool game_check_win(const game_t *game, int row, int col) {
     caro_cell_t target = game->board[row][col];
     if (target == CELL_EMPTY) return false;
 
-    /* 4 directions: {dr, dc} */
+    /* 4 hướng: {dr, dc} */
     static const int dirs[4][2] = {
-        { 0,  1 }, /* Horizontal (-) */
-        { 1,  0 }, /* Vertical (|) */
-        { 1,  1 }, /* Main diagonal (\) */
-        { -1, 1 }  /* Anti-diagonal (/) */
+        { 0,  1 }, /* Ngang (-) */
+        { 1,  0 }, /* Dọc (|) */
+        { 1,  1 }, /* Đường chéo chính (\) */
+        { -1, 1 }  /* Đường chéo phụ (/) */
     };
 
     for (int d = 0; d < 4; ++d) {
         int dr = dirs[d][0];
         int dc = dirs[d][1];
-        int count = 1; /* Count current placed piece */
+        int count = 1; /* Đếm quân vừa đặt */
 
-        /* Count forward */
+        /* Đếm về phía trước */
         int r = row + dr;
         int c = col + dc;
         while (r >= 0 && r < CARO_BOARD_SIZE && c >= 0 && c < CARO_BOARD_SIZE &&
@@ -87,7 +87,7 @@ bool game_check_win(const game_t *game, int row, int col) {
             c += dc;
         }
 
-        /* Count backward */
+        /* Đếm về phía sau */
         r = row - dr;
         c = col - dc;
         while (r >= 0 && r < CARO_BOARD_SIZE && c >= 0 && c < CARO_BOARD_SIZE &&
@@ -97,7 +97,7 @@ bool game_check_win(const game_t *game, int row, int col) {
             c -= dc;
         }
 
-        /* Win condition: >= 5 consecutive pieces */
+        /* Điều kiện thắng: có ít nhất 5 quân liên tiếp */
         if (count >= CARO_WIN_STREAK) {
             return true;
         }
@@ -143,7 +143,7 @@ bool game_make_move(game_t *game, caro_cell_t player, int row, int col) {
         return true;
     }
 
-    /* Switch turn */
+    /* Đổi lượt */
     game->current_turn = (player == CELL_X) ? CELL_O : CELL_X;
     return true;
 }

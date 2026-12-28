@@ -18,7 +18,7 @@ int server_queue_db_request(server_t *srv, const db_request_t *req) {
                          "req_queue_full count=%d/%d client=%d game=%u seq=%u req=%u type=%d",
                          qcount, DB_QUEUE_CAPACITY, req->client_idx,
                          req->game_id, req->seq, req->req_id, (int)req->type);
-        /* Reject on full: immediate non-blocking 500 error */
+        /* Từ chối khi hàng đợi đầy: trả lỗi 500 tức thời, không chặn */
         if (req->client_idx >= 0 && req->client_idx < SERVER_MAX_CLIENTS &&
             srv->clients[req->client_idx].fd >= 0) {
             server_send_err_ref(srv, req->client_idx, req->req_id, ERR_INTERNAL_SERVER, "Server busy, please retry");
@@ -59,17 +59,17 @@ void *server_db_worker_thread(void *arg) {
             break;
         }
 
-        /* Pop request from bounded circular queue */
+        /* Lấy yêu cầu khỏi hàng đợi vòng giới hạn */
         db_request_t req = srv->db_req_queue[srv->db_req_head];
         srv->db_req_head = (srv->db_req_head + 1) % DB_QUEUE_CAPACITY;
         srv->db_req_count--;
         pthread_mutex_unlock(&srv->db_queue_mutex);
 
-        /* Process request outside lock: main thread never blocked */
+        /* Xử lý yêu cầu ngoài vùng khóa: luồng chính không bị chặn */
         db_response_t resp;
         db_execute(&req, &resp);
 
-        /* Push response and notify main loop via self-pipe */
+        /* Đưa phản hồi vào hàng đợi và báo cho vòng lặp chính qua đường ống tự đánh thức */
         pthread_mutex_lock(&srv->db_queue_mutex);
         if (srv->db_resp_count < DB_QUEUE_CAPACITY) {
             srv->db_resp_queue[srv->db_resp_tail] = resp;
@@ -93,10 +93,10 @@ void *server_db_worker_thread(void *arg) {
 void server_handle_db_responses(server_t *srv) {
     if (!srv) return;
 
-    /* Drain notification tokens from self-pipe */
+    /* Đọc hết tín hiệu thông báo trong đường ống tự đánh thức */
     caro_pipe_drain(srv->db_pipe[0]);
 
-    /* Drain completed responses into stack buffer under mutex */
+    /* Đưa các phản hồi đã hoàn tất vào bộ đệm ngăn xếp khi đang giữ mutex */
     db_response_t batch[DB_QUEUE_CAPACITY];
     int batch_count = 0;
 
@@ -108,7 +108,7 @@ void server_handle_db_responses(server_t *srv) {
     }
     pthread_mutex_unlock(&srv->db_queue_mutex);
 
-    /* Process batch on main event loop thread */
+    /* Xử lý toàn bộ lô trên luồng vòng lặp sự kiện chính */
     for (int b = 0; b < batch_count; ++b) {
         db_response_t *resp = &batch[b];
 
@@ -117,8 +117,8 @@ void server_handle_db_responses(server_t *srv) {
             case DB_REQ_RECORD_MOVE: move_recorded(srv, resp); break;
             case DB_REQ_SETTLE_GAME: game_settled(srv, resp); break;
             case DB_REQ_ABORT_GAME:
-                /* An aborted active match owns a slot until SQLite confirms it.
-                   A failed pending creation has already released its slot. */
+                /* Ván đang hoạt động bị hủy vẫn chiếm ô cho đến khi SQLite xác nhận.
+                   Ván tạo đang chờ mà thất bại đã giải phóng ô của nó. */
                 if (server_find_game(srv, resp->game_id)) game_settled(srv, resp);
                 printf("[DB] Abort game %u (status=%d)\n", resp->game_id, resp->status_code);
                 break;

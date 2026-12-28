@@ -10,13 +10,13 @@ int game_manager_conclude(server_t *srv, uint32_t game_id, const char *outcome,
     game_slot_t *slot = server_find_game(srv, game_id);
     if (!slot) return -1;
 
-    /* 1. Idempotency guard: ensure conclusion executes exactly once per match */
+    /* 1. Cơ chế bảo vệ tính nhất quán: kết luận ván chỉ được thực thi một lần */
     if (slot->settled || slot->pending_settle) {
         printf("[*] Game %u already settled or pending commit (idempotent no-op)\n", game_id);
         return 0;
     }
 
-    /* 2. Resolve winner and loser IDs and names */
+    /* 2. Xác định mã và tên người thắng, người thua */
     uint32_t winner_uid = 0;
     uint32_t loser_uid = 0;
     const char *winner_name = "NONE";
@@ -44,7 +44,7 @@ int game_manager_conclude(server_t *srv, uint32_t game_id, const char *outcome,
         }
     }
 
-    /* Authenticated DB-backed match: defer GAME_OVER & LOBBY until DB COMMIT */
+    /* Ván dùng cơ sở dữ liệu đã xác thực: trì hoãn GAME_OVER và LOBBY đến khi DB COMMIT */
     slot->pending_settle = true;
     slot->pending_winner_uid = winner_uid;
     snprintf(slot->pending_outcome, sizeof(slot->pending_outcome), "%s", outcome ? outcome : "UNKNOWN");

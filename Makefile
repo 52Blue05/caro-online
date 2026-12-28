@@ -64,9 +64,30 @@ CLIENT_OBJS := $(addprefix build/client/, \
 CLIENT_OBJS += $(PROTO_OBJS) build/tests/unit/client/client_selftest.o build/tests/unit/client/client_messages.o
 
 ifneq ($(OS),Windows_NT)
-    TUI ?= 1
+    # Auto-select a usable Linux client UI.  ANSI needs no ncurses
+    # development package, while ncursesw is checked explicitly before
+    # it is selected as the default.
+    ifeq ($(origin TUI),undefined)
+        NCURSES_WIDE_AVAILABLE := $(shell printf '\#include <ncursesw/curses.h>\nint main(void){return 0;}\n' | $(CC) $(CPPFLAGS) -D_XOPEN_SOURCE_EXTENDED -x c - -lncursesw -o /dev/null >/dev/null 2>&1 && echo 1)
+        ifeq ($(NCURSES_WIDE_AVAILABLE),1)
+            TUI := 1
+        else
+            TUI := ansi
+            $(warning ncursesw is unavailable; defaulting to the dependency-free ANSI TUI)
+        endif
+    endif
 endif
 ifeq ($(TUI),1)
+    NCURSES_WIDE_AVAILABLE := $(shell printf '\#include <ncursesw/curses.h>\nint main(void){return 0;}\n' | $(CC) $(CPPFLAGS) -D_XOPEN_SOURCE_EXTENDED -x c - -lncursesw -o /dev/null >/dev/null 2>&1 && echo 1)
+    ifneq ($(NCURSES_WIDE_AVAILABLE),1)
+        NCURSES_H_AVAILABLE := $(shell printf '\#include <ncurses.h>\nint main(void){return 0;}\n' | $(CC) $(CPPFLAGS) -D_XOPEN_SOURCE_EXTENDED -x c - -lncursesw -o /dev/null >/dev/null 2>&1 && echo 1)
+    endif
+    ifneq ($(NCURSES_WIDE_AVAILABLE)$(NCURSES_H_AVAILABLE),)
+        NCURSES_WIDE_AVAILABLE := 1
+    endif
+    ifneq ($(NCURSES_WIDE_AVAILABLE),1)
+        $(error ncursesw is unavailable. Install libncurses-dev, or build TUI=ansi or TUI=0)
+    endif
     CPPFLAGS += -DCARO_TUI -D_XOPEN_SOURCE_EXTENDED
     CLIENT_OBJS += build/client/tui/tui.o build/client/tui/tui_draw.o
     CLIENT_LIBS += -lncursesw

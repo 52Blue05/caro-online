@@ -63,7 +63,7 @@ int auth_generate_salt(char *salt_hex, size_t max_len) {
     }
     salt_hex[AUTH_SALT_HEX_LEN] = '\0';
 
-    /* Sanitize raw random bytes from stack */
+    /* Làm sạch byte ngẫu nhiên thô trên ngăn xếp */
     memset(raw_salt, 0, sizeof(raw_salt));
     return AUTH_OK;
 }
@@ -80,7 +80,7 @@ int auth_hash_password(const char *password, const char *salt_hex,
         return AUTH_ERR_INVALID;
     }
 
-    /* Stream: SHA-256(password + salt_hex) without intermediate heap allocation */
+    /* Luồng xử lý: SHA-256(password + salt_hex) không cấp phát heap trung gian */
     sha256_ctx_t ctx;
     uint8_t digest[SHA256_DIGEST_SIZE];
 
@@ -110,17 +110,17 @@ bool auth_verify_password(const char *password, const char *salt_hex,
         return false;
     }
 
-    /* Constant-time comparison: evaluate all 64 characters unconditionally */
+    /* So sánh hằng thời gian: luôn kiểm tra đủ 64 ký tự */
     volatile unsigned char diff = 0;
     for (size_t i = 0; i < AUTH_HASH_HEX_LEN; ++i) {
         unsigned char c1 = (unsigned char)candidate_hash[i];
         unsigned char c2 = (unsigned char)stored_hash_hex[i];
-        /* Lowercase normalization in case stored_hash_hex was uppercase */
+        /* Chuẩn hóa chữ thường phòng trường hợp stored_hash_hex đang viết hoa */
         if (c2 >= 'A' && c2 <= 'Z') c2 = (unsigned char)(c2 + ('a' - 'A'));
         diff |= (c1 ^ c2);
     }
 
-    /* Sanitize candidate hash */
+    /* Làm sạch mã băm ứng viên */
     memset(candidate_hash, 0, sizeof(candidate_hash));
     return (diff == 0);
 }

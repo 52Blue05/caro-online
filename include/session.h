@@ -79,6 +79,8 @@ typedef struct {
     uint32_t        x_ms, o_ms;
     int64_t         turn_since_ms;
     int64_t         timeout_retry_ms;
+    /* CELL_EMPTY khi chưa có đề nghị; chỉ bên đối diện được trả lời. */
+    caro_cell_t     draw_offered_by;
     /* Pending move details awaiting DB COMMIT */
     int             pending_move_idx;
     uint32_t        pending_move_gen;

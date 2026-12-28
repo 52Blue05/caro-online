@@ -84,6 +84,10 @@ int client_match_command(client_ctx_t *ctx, const char *cmd) {
         if (client_send_msg(ctx->sock_fd, payload) == 0)
             client_notice(ctx, ctx->ui ? "Đang kết thúc ván #%u…" : "[*] Resigning from match #%u...\n", ctx->current_game_id);
     } else if (offer) {
+        if (ctx->draw_offered_to_me) {
+            client_notice(ctx, "Please accept or decline the existing draw offer first.\n");
+            return 0;
+        }
         if (ctx->draw_offered_by_me) {
             client_notice(ctx, "[!] You have already offered a draw. Waiting for opponent response.\n");
             return 0;

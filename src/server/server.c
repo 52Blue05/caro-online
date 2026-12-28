@@ -41,7 +41,7 @@ static void configure(server_t *srv, const char *host, int port, const char *db_
         }
     }
 
-    /* Diagnostics configuration */
+    /* Cấu hình chẩn đoán */
     srv->diag_interval_sec = 10;
     const char *env_diag = getenv("CARO_DIAG_INTERVAL");
     if (env_diag && *env_diag) {
@@ -55,21 +55,21 @@ static void configure(server_t *srv, const char *host, int port, const char *db_
 
 /* Mở SQLite, xử lý ván dở và khởi động luồng cơ sở dữ liệu. */
 static int start_database(server_t *srv) {
-    /* Synchronously initialize SQLite storage & recover crashed games */
+    /* Khởi tạo SQLite đồng bộ và khôi phục các ván bị gián đoạn */
     if (storage_init(srv->db_path) != STORAGE_OK) {
         fprintf(stderr, "[-] Failed to initialize database: %s\n", srv->db_path);
         return -1;
     }
     storage_recover_crashed_games();
 
-    /* Create DB worker self-pipe */
+    /* Tạo đường ống tự đánh thức cho luồng cơ sở dữ liệu */
     if (caro_pipe_create(srv->db_pipe) != 0) {
         fprintf(stderr, "[-] Failed to create DB self-pipe\n");
         storage_close();
         return -1;
     }
 
-    /* Initialize DB worker synchronization */
+    /* Khởi tạo cơ chế đồng bộ của luồng cơ sở dữ liệu */
     pthread_mutex_init(&srv->db_queue_mutex, NULL);
     pthread_cond_init(&srv->db_queue_cond, NULL);
 
@@ -87,7 +87,7 @@ static int start_database(server_t *srv) {
 
 /* Tạo socket TCP không chặn để lắng nghe kết nối mới. */
 static int start_listener(server_t *srv) {
-    /* Create TCP listener socket */
+    /* Tạo socket lắng nghe TCP */
     int listen_fd = (int)socket(AF_INET, SOCK_STREAM, 0);
     if (listen_fd < 0) {
         perror("[-] socket creation failed");
@@ -177,20 +177,20 @@ void server_cleanup(server_t *srv) {
 
     server_log_diagnostics(srv, "shutdown");
 
-    /* 1. Disconnect all clients */
+    /* 1. Ngắt kết nối toàn bộ máy khách */
     for (int i = 0; i < SERVER_MAX_CLIENTS; ++i) {
         if (srv->clients[i].fd >= 0) {
             server_disconnect_client(srv, i, "Server shutting down");
         }
     }
 
-    /* 2. Close TCP listener */
+    /* 2. Đóng socket lắng nghe TCP */
     if (srv->listen_fd >= 0) {
         socket_close(srv->listen_fd);
         srv->listen_fd = -1;
     }
 
-    /* 3. Stop DB worker thread cleanly */
+    /* 3. Dừng luồng cơ sở dữ liệu một cách an toàn */
     if (srv->db_worker_started) {
         pthread_mutex_lock(&srv->db_queue_mutex);
         srv->db_worker_shutdown = true;
@@ -201,21 +201,21 @@ void server_cleanup(server_t *srv) {
         srv->db_worker_started = false;
     }
 
-    /* 4. Close self-pipe */
+    /* 4. Đóng đường ống tự đánh thức */
     caro_pipe_close(srv->db_pipe);
 
-    /* 4b. Free any unread heap-allocated query results in db_resp_queue */
+    /* 4b. Giải phóng kết quả truy vấn cấp phát trên heap còn chưa đọc trong db_resp_queue */
     while (srv->db_resp_count > 0) {
         server_free_db_response_mem(&srv->db_resp_queue[srv->db_resp_head]);
         srv->db_resp_head = (srv->db_resp_head + 1) % DB_QUEUE_CAPACITY;
         srv->db_resp_count--;
     }
 
-    /* 5. Destroy mutex and condition variable */
+    /* 5. Hủy mutex và biến điều kiện */
     pthread_mutex_destroy(&srv->db_queue_mutex);
     pthread_cond_destroy(&srv->db_queue_cond);
 
-    /* 6. Close SQLite storage (worker thread joined, serialized) */
+    /* 6. Đóng SQLite; luồng worker đã được chờ và tuần tự hóa */
     storage_close();
 
     srv->running = false;

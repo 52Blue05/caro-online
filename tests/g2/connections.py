@@ -163,7 +163,21 @@ def run_fd_baseline_recovery_and_canaries(suite):
                             "Linux /proc/<pid>/fd baseline recovery after churn storm & canary survival (AC 3)")
     start_time = time.time()
 
+    # Chờ lệnh đóng socket của ca trước được xử lý trước khi lấy mốc.
     initial_fds = suite.get_process_fds()
+    stable_since = time.monotonic()
+    deadline = stable_since + 2.0
+    while initial_fds is not None and time.monotonic() - stable_since < 0.20:
+        time.sleep(0.025)
+        current = suite.get_process_fds()
+        if current != initial_fds:
+            initial_fds = current
+            stable_since = time.monotonic()
+        if time.monotonic() >= deadline:
+            result.details = "Server FD baseline did not stabilize within 2s"
+            result.passed = False
+            suite.record_result(result)
+            return
     if initial_fds is None:
         # If not running on Linux procfs or PID unavailable, fallback test
         result.duration_ms = (time.time() - start_time) * 1000.0
@@ -181,18 +195,16 @@ def run_fd_baseline_recovery_and_canaries(suite):
         # 1. Establish 2 Persistent Canary Clients
         canary_a = suite.connect_socket(timeout=3.0)
         canary_b = suite.connect_socket(timeout=3.0)
-        time.sleep(0.05)
-
-        canary_fds = suite.get_process_fds()
-        if len(canary_fds) != baseline_count + 2:
-            raise AssertionError(f"Expected {baseline_count + 2} FDs after canary connect, got {len(canary_fds)}")
-
         # Verify initial Canary PING
         canary_a.sendall(suite.pack_frame("PING\tcanary_a_init"))
         canary_b.sendall(suite.pack_frame("PING\tcanary_b_init"))
         if (suite.unpack_frame(canary_a) != "PONG\tcanary_a_init\n" or
             suite.unpack_frame(canary_b) != "PONG\tcanary_b_init\n"):
             raise AssertionError("Canary initial PING/PONG failed")
+
+        canary_fds = suite.get_process_fds()
+        if len(canary_fds) != baseline_count + 2:
+            raise AssertionError(f"Expected {baseline_count + 2} FDs after canary connect, got {len(canary_fds)}")
 
         # 2. Trigger Churn Storm:
         # Wave 1: 20 concurrent connections

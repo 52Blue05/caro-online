@@ -179,7 +179,7 @@ Khi phát hiện một người rời ván trước lúc hết giờ, server d�
 - `MOVE_ACK\t<game_id>\t<seq>\t<row>\t<col>\n` (Gửi cho người vừa đi)
 - `MOVE_BROADCAST\t<game_id>\t<seq>\t<row>\t<col>\n` (Gửi cho đối thủ)
 - `RESIGN\t<game_id>\n`
-- `OFFER_DRAW\t<game_id>\n`
+- `OFFER_DRAW\t<game_id>\n`. Server ghi nhận bên xin hòa riêng cho mỗi ván. Chỉ đối thủ được trả lời khi có đề nghị còn hiệu lực. Từ chối xóa đề nghị. Không có đề nghị, tự trả lời, đề nghị trùng hoặc sai cú pháp: `ERR 102`, không chốt hòa. Khi chờ ghi nước đi, phản hồi đồng ý nhận `ERR 501` và có thể thử lại nếu ván vẫn tiếp diễn.
 - `DRAW_RESP\t<game_id>\t<ACCEPT|DECLINE|1|0>\n` (chấp nhận `"1"`/`"ACCEPT"` và `"0"`/`"DECLINE"`; khi từ chối, server chuyển tiếp `DRAW_RESP\t<game_id>\t0\n` tới đối thủ)
 - `GAME_OVER\t<game_id>\t<outcome>\t<winner_name>\t<reason>\n` (5 trường cố định; `winner_name` là `"NONE"` nếu hòa hoặc hủy trận)
 
